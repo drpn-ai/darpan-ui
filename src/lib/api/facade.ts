@@ -12,8 +12,11 @@ import type {
 import type {
   GetAuditFindingResponse,
   GetAuditCheckExtractsResponse,
-  AuditAcknowledgement,
-  AuditFeedbackNote,
+  AcknowledgeFindingResponse,
+  UpdateAcknowledgementResponse,
+  ReopenAcknowledgementResponse,
+  SendFindingFeedbackResponse,
+  GetFindingFeedbackResponse,
   GetAuditFindingsByOrderResponse,
   GetAuditReportResponse,
   GetAuditSettingsResponse,
@@ -743,21 +746,20 @@ export const auditFacade = {
     return callService<GetAuditFindingsByOrderResponse>(AUDIT.getAuditFindingsByOrder, payload, signal)
   },
   // DAR-UI-144. Acknowledge a row with a note and a remind choice; change it; reopen it; tell Darpan about a finding.
-  acknowledgeFinding(findingId: string, note: string, remind: boolean, signal?: AbortSignal): Promise<{ ok?: boolean; errors?: string[]; acknowledgement?: AuditAcknowledgement }> {
-    return callService(AUDIT.acknowledgeFinding, { findingId, note, remind }, signal)
+  acknowledgeFinding(findingId: string, note: string, remind: boolean, signal?: AbortSignal): Promise<AcknowledgeFindingResponse> {
+    return callService<AcknowledgeFindingResponse>(AUDIT.acknowledgeFinding, { findingId, note, remind }, signal)
   },
-  updateAcknowledgement(findingId: string, note: string, remind: boolean, signal?: AbortSignal): Promise<{ ok?: boolean; errors?: string[]; acknowledgement?: AuditAcknowledgement }> {
-    return callService(AUDIT.updateAcknowledgement, { findingId, note, remind }, signal)
+  updateAcknowledgement(findingId: string, note: string, remind: boolean, signal?: AbortSignal): Promise<UpdateAcknowledgementResponse> {
+    return callService<UpdateAcknowledgementResponse>(AUDIT.updateAcknowledgement, { findingId, note, remind }, signal)
   },
-  reopenAcknowledgement(findingId: string, signal?: AbortSignal): Promise<{ ok?: boolean; errors?: string[] }> {
-    return callService(AUDIT.reopenAcknowledgement, { findingId }, signal)
+  reopenAcknowledgement(findingId: string, signal?: AbortSignal): Promise<ReopenAcknowledgementResponse> {
+    return callService<ReopenAcknowledgementResponse>(AUDIT.reopenAcknowledgement, { findingId }, signal)
   },
-  // S99-104: darpan d5ceeff1 names the note's record in the reply; an older server leaves it out.
-  sendFindingFeedback(findingId: string, note: string, signal?: AbortSignal): Promise<{ ok?: boolean; errors?: string[]; feedback?: Omit<AuditFeedbackNote, 'record'> & { record?: string | null } }> {
-    return callService(AUDIT.sendFindingFeedback, { findingId, note }, signal)
+  sendFindingFeedback(findingId: string, note: string, signal?: AbortSignal): Promise<SendFindingFeedbackResponse> {
+    return callService<SendFindingFeedbackResponse>(AUDIT.sendFindingFeedback, { findingId, note }, signal)
   },
-  getFindingFeedback(findingId: string, signal?: AbortSignal): Promise<{ ok?: boolean; errors?: string[]; notes: AuditFeedbackNote[]; shownDays: number }> {
-    return callService(AUDIT.getFindingFeedback, { findingId }, signal)
+  getFindingFeedback(findingId: string, signal?: AbortSignal): Promise<GetFindingFeedbackResponse> {
+    return callService<GetFindingFeedbackResponse>(AUDIT.getFindingFeedback, { findingId }, signal)
   },
   getAuditCheckExtracts(payload: Params<'GetAuditCheckExtracts'>, signal?: AbortSignal): Promise<GetAuditCheckExtractsResponse> {
     return callService<GetAuditCheckExtractsResponse>(AUDIT.getAuditCheckExtracts, payload, signal)

@@ -1,9 +1,9 @@
 // DAR-UI-058. The audit run's JSON (darpan.audit.report/v1, darpan.audit.finding/v1) as the backend assembler writes
 // it and facade.AuditFacadeServices hands it over unchanged: keyed objects, codes not ids. The contract and every
 // key's meaning: darpan-master docs/superpowers/specs/2026-10-21-audit-run-json-contract.md.
-// Flat payloads and envelopes are aliases into the generated contract; the report, finding, settings and progress
-// documents stay hand-written, because the contract types a nested map as Record<string, never> and a list of maps as
-// string[] (DAR-OPS-029 U05c).
+// Every reply takes its envelope from the generated contract (Narrow below); the report, finding, settings and progress
+// documents stay hand-written, because the contract (version 7) types a nested map as an open object and a list of maps
+// as unknown[] (DAR-OPS-029 U05c, S99-132).
 
 import type { Schemas } from './generated'
 
@@ -340,28 +340,30 @@ export interface AuditListItem {
   period: string | null
 }
 
-interface AuditEnvelope {
-  ok?: boolean
-  messages?: string[]
-  errors?: string[]
-}
+/**
+ * DAR-OPS-029 S99-132. The contract's reply with the given fields typed as the audit pages read them. Every field typed
+ * must be one the contract declares, so a field the backend drops or never sends fails to compile.
+ */
+export type Narrow<Contract, Typed extends { [Field in keyof Typed]: Field extends keyof Contract ? unknown : never }> =
+  Omit<Contract, keyof Typed> & Typed
+type Result<Name extends string> = Schemas[`${Name}Result` & keyof Schemas]
 
-export interface GetAuditsResponse extends AuditEnvelope {
+export type GetAuditsResponse = Narrow<Result<'GetAudits'>, {
   audits?: AuditListItem[]
-}
+}>
 
-export interface GetAuditReportResponse extends AuditEnvelope {
+export type GetAuditReportResponse = Narrow<Result<'GetAuditReport'>, {
   report?: AuditReport | null
-}
+}>
 
-export interface GetAuditFindingResponse extends AuditEnvelope {
+export type GetAuditFindingResponse = Narrow<Result<'GetAuditFinding'>, {
   finding?: AuditFindingDocument | null
-}
+}>
 
 // DAR-UI-075. Every open finding of an audit and period, one per order (get#AuditFindingsByOrder).
-export interface GetAuditFindingsByOrderResponse extends AuditEnvelope {
+export type GetAuditFindingsByOrderResponse = Narrow<Result<'GetAuditFindingsByOrder'>, {
   findings?: AuditFindingListItem[]
-}
+}>
 
 // DAR-UI-072. What each system's read wrote for a check's morning (get#AuditCheckExtracts); read via get#GeneratedOutput.
 export interface AuditCheckExtract {
@@ -370,9 +372,9 @@ export interface AuditCheckExtract {
   filePath: string
 }
 
-export interface GetAuditCheckExtractsResponse extends AuditEnvelope {
+export type GetAuditCheckExtractsResponse = Narrow<Result<'GetAuditCheckExtracts'>, {
   extracts?: AuditCheckExtract[]
-}
+}>
 
 // A findings row (get#AuditFindingsByOrder): the report's summary plus where it sits and, DAR-UI-073, its cause in words.
 export interface AuditFindingListItem extends AuditFindingSummary {
@@ -448,9 +450,9 @@ export interface AuditSettings {
   statements: AuditSettingsStatement[]
 }
 
-export interface GetAuditSettingsResponse extends AuditEnvelope {
+export type GetAuditSettingsResponse = Narrow<Result<'GetAuditSettings'>, {
   settings?: AuditSettings | null
-}
+}>
 
 // DAR-UI-085. What the audit's checks are doing right now (facade.AuditFacadeServices get#AuditProgress), for Run health
 // while a play or the morning run is going. Health is the backend's call (RunHealth); the page never re-derives it.
@@ -501,16 +503,16 @@ export interface AuditProgress {
   active: AuditProgressRun[]
 }
 
-export interface GetAuditProgressResponse extends AuditEnvelope {
+export type GetAuditProgressResponse = Narrow<Result<'GetAuditProgress'>, {
   progress?: AuditProgress | null
-}
+}>
 
 // DAR-UI-086. "Retry from last read" (facade.AuditFacadeServices retry#AuditCheck): the check's failed run of that morning
 // runs again from the extracts it read; a refusal arrives as an error, in words.
-export interface RetryAuditCheckResponse extends AuditEnvelope {
+export type RetryAuditCheckResponse = Narrow<Result<'RetryAuditCheck'>, {
   submitted?: boolean
   extracts?: { side: string; fileName: string; recordCount: number | null }[]
-}
+}>
 
 export interface SaveAuditSettingsPayload {
   audit: string
@@ -531,9 +533,9 @@ export interface CreateAuditPayload {
   period: 'day' | 'month' | 'quarter'
 }
 
-export interface CreateAuditResponse extends AuditEnvelope {
+export type CreateAuditResponse = Narrow<Result<'CreateAudit'>, {
   audit?: AuditListItem | null
-}
+}>
 
 export interface AddAuditStatementPayload {
   audit: string
@@ -542,26 +544,32 @@ export interface AddAuditStatementPayload {
   weight?: 'firm' | 'derived'
 }
 
-export interface AddAuditStatementResponse extends AuditEnvelope {
+export type AddAuditStatementResponse = Narrow<Result<'AddAuditStatement'>, {
   statement?: AuditSettingsStatement | null
-}
+}>
 
 export type RunAuditPayload = Schemas['RunAuditParams']
 
-export interface RunAuditResponse extends AuditEnvelope {
+export type RunAuditResponse = Narrow<Result<'RunAudit'>, {
   runs?: Array<{ automationId: string | null; savedRunId: string | null; submitted: boolean; error: string | null }>
-}
+}>
 
 // DAR-BE-123. Resolve: one finding re-checked in the background; get#AuditFinding shows it once lastChecked moves.
 export type VerifyAuditFindingResponse = Schemas['VerifyAuditFindingResult']
 
 // DAR-BE-369. Re-check all: every open finding of a statement (or of the audit) re-checked in the background, one run per
 // automation; get#AuditRecheckProgress counts the ones checked since checkedSince.
-export interface VerifyAuditFindingsResponse extends AuditEnvelope {
-  findings?: number
-  runs?: number
-  skipped?: number
-  checkedSince?: string
-}
+/** All scalars: the contract's own reply. */
+export type VerifyAuditFindingsResponse = Result<'VerifyAuditFindings'>
 
 export type GetAuditRecheckProgressResponse = Schemas['GetAuditRecheckProgressResult']
+
+// DAR-OPS-029 S99-131. The finding row's acknowledge / feedback replies (DAR-UI-144), typed once instead of inline in facade.ts.
+export type AcknowledgeFindingResponse = Narrow<Result<'AcknowledgeAuditFinding'>, { acknowledgement?: AuditAcknowledgement }>
+export type UpdateAcknowledgementResponse = Narrow<Result<'UpdateAuditFindingAcknowledgement'>, { acknowledgement?: AuditAcknowledgement }>
+export type ReopenAcknowledgementResponse = Result<'DeleteAuditFindingAcknowledgement'>
+/** S99-104: darpan d5ceeff1 names the note's record in the reply; an older server leaves it out. */
+export type SendFindingFeedbackResponse = Narrow<Result<'SendAuditFindingFeedback'>, {
+  feedback?: Omit<AuditFeedbackNote, 'record'> & { record?: string | null }
+}>
+export type GetFindingFeedbackResponse = Narrow<Result<'GetAuditFindingFeedback'>, { notes: AuditFeedbackNote[]; shownDays: number }>
