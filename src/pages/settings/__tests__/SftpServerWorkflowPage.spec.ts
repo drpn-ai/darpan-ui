@@ -81,6 +81,7 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import SftpServerWorkflowPage from '../SftpServerWorkflowPage.vue'
+import { declarationsFor, hasRule } from '../../../test/cssRules'
 
 describe('SftpServerWorkflowPage', () => {
   beforeEach(() => {
@@ -446,15 +447,13 @@ describe('SftpServerWorkflowPage', () => {
     await flushPromises()
 
     const privateKeyField = wrapper.get('textarea[name="privateKey"]')
-    const source = readFileSync('src/style.css', 'utf8')
     const pageSource = readFileSync('src/pages/settings/SftpServerWorkflowPage.vue', 'utf8')
 
     expect(privateKeyField.attributes('rows')).toBe('1')
     expect(privateKeyField.classes()).toContain('workflow-form-textarea')
     expect(privateKeyField.classes()).toContain('workflow-form-textarea--single-row')
     expect(pageSource).toContain('workflow-form-textarea--single-row')
-    expect(source).toContain('.workflow-form-textarea--single-row {')
-    expect(source).toContain('min-height: 2.2rem;')
+    expect(declarationsFor('src/style.css', '.workflow-form-textarea--single-row')['min-height']).toBe('2.2rem')
   })
 
   it('shrinks single-page edit workflows with a smaller edit-only typography contract', async () => {
@@ -485,24 +484,25 @@ describe('SftpServerWorkflowPage', () => {
     await flushPromises()
 
     const workflowForm = wrapper.get('form')
-    const source = readFileSync('src/style.css', 'utf8')
-    const workflowSource = readFileSync('src/components/workflow/WorkflowStepForm.vue', 'utf8')
+    const workflowStepForm = 'src/components/workflow/WorkflowStepForm.vue'
 
     expect(workflowForm.classes()).toContain('workflow-form--edit-single-page')
-    expect(source).toContain('.workflow-form--edit-single-page {')
-    expect(source).toContain('--workflow-form-question-size: 1.85rem;')
-    expect(source).toContain('--workflow-form-question-mobile-size: 1.5rem;')
-    expect(source).toContain('--workflow-form-answer-size: clamp(0.89rem, 1.05vw, 1.09rem);')
-    expect(source).toContain('--workflow-form-context-label-size: 0.76rem;')
-    expect(workflowSource).toContain('--workflow-form-question-size: var(--workflow-question-size);')
-    expect(workflowSource).toContain('--workflow-form-question-mobile-size: clamp(1.35rem, 6vw, 1.75rem);')
-    expect(workflowSource).toContain('--workflow-form-question-size: 1.85rem;')
-    expect(workflowSource).toContain('--workflow-form-question-mobile-size: 1.5rem;')
-    expect(workflowSource).toContain('--workflow-form-context-label-size: 0.78rem;')
-    expect(workflowSource).toContain('--workflow-form-context-label-size: 0.76rem;')
-    expect(workflowSource).toContain('font-size: var(--workflow-form-question-size);')
-    expect(workflowSource).toContain('font-size: var(--workflow-form-context-label-size);')
-    expect(workflowSource).toContain('font-size: var(--workflow-form-question-mobile-size);')
+    // S99-225: the edit-only sizes live in WorkflowStepForm's scoped rule (the global copy lost to it and is gone).
+    expect(hasRule('src/style.css', '.workflow-form--edit-single-page')).toBe(false)
+    expect(declarationsFor(workflowStepForm, '.wizard-question-shell')).toMatchObject({
+      '--workflow-form-question-size': 'var(--workflow-question-size)',
+      '--workflow-form-question-mobile-size': 'clamp(1.35rem, 6vw, 1.75rem)',
+      '--workflow-form-context-label-size': '0.78rem',
+    })
+    expect(declarationsFor(workflowStepForm, '.wizard-question-shell.workflow-form--edit-single-page')).toMatchObject({
+      '--workflow-form-question-size': '1.85rem',
+      '--workflow-form-question-mobile-size': '1.5rem',
+      '--workflow-form-answer-size': 'clamp(0.89rem, 1.05vw, 1.09rem)',
+      '--workflow-form-context-label-size': '0.76rem',
+    })
+    expect(declarationsFor(workflowStepForm, '.wizard-question')['font-size']).toBe('var(--workflow-form-question-size)')
+    expect(declarationsFor(workflowStepForm, '.wizard-question', '@media (max-width: 768px)')['font-size']).toBe('var(--workflow-form-question-mobile-size)')
+    expect(declarationsFor(workflowStepForm, '.wizard-question-shell :deep(.workflow-context-label)')['font-size']).toBe('var(--workflow-form-context-label-size)')
   })
 
 })

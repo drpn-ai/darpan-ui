@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../../lib/uiEvents'
 import WorkflowStepForm from '../WorkflowStepForm.vue'
+import { declarationsFor, hasRule, rootTokens } from '../../../test/cssRules'
 
 describe('WorkflowStepForm', () => {
   afterEach(() => {
@@ -17,24 +18,22 @@ describe('WorkflowStepForm', () => {
       },
     })
 
-    const globalSource = readFileSync('src/style.css', 'utf8')
-
     expect(wrapper.get('form').classes()).toContain('wizard-question-shell')
-    expect(globalSource).toContain('.workflow-form--edit-single-page {')
-    expect(globalSource).toContain('.workflow-page--edit .workflow-shell {')
-    expect(globalSource).toContain('padding-top: var(--workflow-form-top-offset);')
-    expect(globalSource).toContain('--workflow-form-top-offset: var(--space-6);')
-    expect(globalSource).toContain('--workflow-form-top-offset: var(--space-5);')
+    // S99-225: the edit form's sizes are WorkflowStepForm's own scoped rule; a global .workflow-form--edit-single-page
+    // rule lost to it on every property (lower specificity) and is gone.
+    expect(hasRule('src/style.css', '.workflow-form--edit-single-page')).toBe(false)
+    expect(hasRule('src/components/workflow/WorkflowStepForm.vue', '.wizard-question-shell.workflow-form--edit-single-page')).toBe(true)
+    expect(declarationsFor('src/style.css', '.workflow-page--edit .workflow-shell')['padding-top']).toBe('var(--workflow-form-top-offset)')
+    expect(rootTokens()['--workflow-form-top-offset']).toBe('var(--space-6)')
+    expect(declarationsFor('src/style.css', ':root', '@media (max-width: 768px)')['--workflow-form-top-offset']).toBe('var(--space-5)')
   })
 
   it('keeps popup workflow prompt typography visually twice the modal title size', () => {
     const source = readFileSync('src/components/workflow/WorkflowStepForm.vue', 'utf8')
-    const globalSource = readFileSync('src/style.css', 'utf8')
-
     expect(source).toContain('.wizard-question-shell.workflow-form--popup-compact')
-    expect(globalSource).toContain('--popup-workflow-title-size: 0.875rem;')
-    expect(globalSource).toContain('--popup-workflow-prompt-size: 1.5rem;')
-    expect(globalSource).toContain('font-size: var(--popup-workflow-title-size);')
+    expect(declarationsFor('src/style.css', '.popup-workflow-modal.workflow-panel'))
+      .toMatchObject({ '--popup-workflow-title-size': '0.875rem', '--popup-workflow-prompt-size': '1.5rem' })
+    expect(declarationsFor('src/style.css', '.popup-workflow-modal .workflow-panel-header h2')['font-size']).toBe('var(--popup-workflow-title-size)')
     expect(source).toContain('--workflow-form-question-size: var(--popup-workflow-prompt-size, 1.5rem);')
   })
 

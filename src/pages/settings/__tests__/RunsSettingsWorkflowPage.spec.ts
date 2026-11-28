@@ -95,6 +95,7 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import RunsSettingsWorkflowPage from '../RunsSettingsWorkflowPage.vue'
 import { ApiCallError } from '../../../lib/api/client'
 import { useMascotStore } from '../../../stores/mascot'
+import { declarationsFor } from '../../../test/cssRules'
 
 async function chooseAppSelectOption(
   wrapper: ReturnType<typeof mount>,
@@ -1267,8 +1268,7 @@ describe('RunsSettingsWorkflowPage', () => {
   })
 
   it('lets a long select label truncate inside its own grid cell', () => {
-    const styleSource = readFileSync('src/style.css', 'utf8')
-    expect(styleSource).toMatch(/\.workflow-form-grid--two > \.wizard-input-shell \{\s*min-width: 0;/)
+    expect(declarationsFor('src/style.css', '.workflow-form-grid--two > .wizard-input-shell')['min-width']).toBe('0')
   })
 
   it('uses the shared app select controls and no page-local scoped styles', () => {

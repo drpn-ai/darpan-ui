@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { readFileSync } from 'node:fs'
 
 const route = vi.hoisted(() => ({
   params: { nsAuthConfigId: 'auth-primary' } as Record<string, string>,
@@ -66,6 +65,7 @@ import { ApiCallError } from '../../../lib/api/client'
 import { invalidateReadCache } from '../../../lib/api/readCache'
 import NetSuiteAuthDashboardPage from '../NetSuiteAuthDashboardPage.vue'
 import { resolveExplainTarget } from '../../../lib/mascotTargets'
+import { declarationsFor } from '../../../test/cssRules'
 
 function authConfigsResponse(overrides: Record<string, unknown> = {}) {
   return {
@@ -148,7 +148,7 @@ describe('NetSuiteAuthDashboardPage', () => {
       'Config ID', 'Auth Type', 'Scope', 'Active', 'Token URL',
     ])
     expect(cardElements.at(-1)?.classes()).toContain('static-page-summary-card--full')
-    expect(readFileSync('src/style.css', 'utf8')).toMatch(/\.static-page-summary-card--full\s*\{\s*grid-column: 1 \/ -1;/)
+    expect(declarationsFor('src/style.css', '.static-page-summary-card--full')['grid-column']).toBe('1 / -1')
     // The client ID is masked in the edit wizard; a read-only page must not print it in the clear.
     expect(wrapper.text()).not.toContain('secret-client-id')
 

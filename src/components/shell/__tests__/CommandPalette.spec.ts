@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import CommandPalette from '../CommandPalette.vue'
 import type { CommandAction } from '../../../lib/types/ux'
+import { declarationsFor, rootTokens } from '../../../test/cssRules'
 
 const actions: CommandAction[] = [
   {
@@ -167,14 +167,10 @@ describe('CommandPalette', () => {
         actions,
       },
     })
-    const styleSource = readFileSync('src/style.css', 'utf8')
-
     expect(wrapper.get('.command-overlay').classes()).toContain('app-popup-backdrop')
-    expect(styleSource).toContain('--popup-background-blur: 3px;')
-    expect(styleSource).toContain('--popup-background-opacity: 0.5;')
-    expect(styleSource).toContain('.app-shell--popup-open {')
-    expect(styleSource).toContain('filter: blur(var(--popup-background-blur));')
-    expect(styleSource).toContain('opacity: var(--popup-background-opacity);')
+    expect(rootTokens()).toMatchObject({ '--popup-background-blur': '3px', '--popup-background-opacity': '0.5' })
+    expect(declarationsFor('src/style.css', '.app-shell--popup-open'))
+      .toMatchObject({ filter: 'blur(var(--popup-background-blur))', opacity: 'var(--popup-background-opacity)' })
   })
   describe('slash commands', () => {
     const slashContext = {

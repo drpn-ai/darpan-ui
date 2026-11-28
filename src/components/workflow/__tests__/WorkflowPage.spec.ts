@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import WorkflowPage from '../WorkflowPage.vue'
+import { declarationsFor } from '../../../test/cssRules'
 
 describe('WorkflowPage', () => {
   it('shows the progress bar for guided workflows', () => {
@@ -45,8 +45,6 @@ describe('WorkflowPage', () => {
   })
 
   it('keeps the workflow shell pinned to the second grid row so edit layouts stay vertically aligned without a visible progress bar', () => {
-    const styleSource = readFileSync('src/style.css', 'utf8')
-
-    expect(styleSource).toMatch(/\.workflow-shell\s*\{[^}]*grid-row: 2;/)
+    expect(declarationsFor('src/style.css', '.workflow-shell')['grid-row']).toBe('2')
   })
 })

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ApiCallError } from '../../../lib/api/client'
@@ -180,6 +179,7 @@ import {
   notAllowed,
   type WebAuthnStub,
 } from '../../../test/webauthn'
+import { declarationsFor } from '../../../test/cssRules'
 
 function mountPage() {
   return mount(UserSettingsPage)
@@ -252,8 +252,6 @@ describe('UserSettingsPage', () => {
 
   it('uses the shared static-page contracts for the user settings surface', () => {
     const wrapper = mountPage()
-    const styleSource = readFileSync('src/style.css', 'utf8')
-
     expect(wrapper.find('.static-page-frame').exists()).toBe(true)
     expect(wrapper.find('.static-page-hero h1').text()).toBe('User Settings')
     expect(wrapper.find('.static-page-hero .static-page-section-description').exists()).toBe(false)
@@ -275,10 +273,11 @@ describe('UserSettingsPage', () => {
     expect(wrapper.get('.user-settings-card-grid').classes()).toContain('static-page-summary-grid')
     // Before the two-factor status reads: Timezone, Notifications, then Password, Recovery email, Last sign-in.
     expect(wrapper.findAll('.user-settings-stretch-card')).toHaveLength(5)
-    expect(styleSource).toMatch(/\.static-page-summary-grid\s*\{[^}]*align-items: start;/)
-    expect(styleSource).toMatch(/\.user-settings-card-grid\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*align-items: stretch;/)
-    expect(styleSource).toMatch(/\.user-settings-stretch-card\s*\{[^}]*height: 100%;/)
-    expect(styleSource).toMatch(/@media \(max-width: 768px\) \{\s*\.user-settings-card-grid\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/)
+    expect(declarationsFor('src/style.css', '.static-page-summary-grid')['align-items']).toBe('start')
+    expect(declarationsFor('src/style.css', '.user-settings-card-grid'))
+      .toMatchObject({ 'grid-template-columns': 'repeat(2, minmax(0, 1fr))', 'align-items': 'stretch' })
+    expect(declarationsFor('src/style.css', '.user-settings-stretch-card').height).toBe('100%')
+    expect(declarationsFor('src/style.css', '.user-settings-card-grid', '@media (max-width: 768px)')['grid-template-columns']).toBe('minmax(0, 1fr)')
     expect(wrapper.get('[data-testid="user-notification-default-card"]').text()).toContain('No default space')
   })
 

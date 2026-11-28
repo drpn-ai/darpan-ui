@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { useMascotStore } from '../stores/mascot'
 import { installLocalStorageStub } from '../test/localStorage'
+import { declarationsFor, hasRule, rootTokens } from '../test/cssRules'
 import { COMMAND_PALETTE_OPEN_REQUEST_EVENT, DISMISS_INLINE_MENUS_EVENT, WORKFLOW_CANCEL_REQUEST_EVENT, WORKFLOW_HINT_REQUEST_EVENT } from '../lib/uiEvents'
 
 const ensureAuthenticated = vi.hoisted(() => vi.fn().mockResolvedValue(true))
@@ -229,6 +230,11 @@ vi.mock('../composables/useTheme', () => ({
 }))
 
 import App from '../App.vue'
+
+// S99-225: style checks read the parsed rule for one selector, never the stylesheet as text (a whole-file toContain
+// passed on any rule that had the words).
+const STYLE = 'src/style.css'
+const rule = (selector: string) => declarationsFor(STYLE, selector)
 
 function mountApp() {
   const wrapper = mount(App, { attachTo: document.body })
@@ -574,28 +580,24 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('reserves the lane only while a notice is up, and never lets it cover content', () => {
-    const styleSource = readFileSync('src/style.css', 'utf8')
-
     // The lane the shell reserves and the pill's own ceiling come from the same tokens, so the two
     // cannot drift apart into an overlap.
-    expect(styleSource).toContain('--notice-pill-max-height:')
-    expect(styleSource).toMatch(
-      /--notice-lane-height: calc\(var\(--notice-lane-top\) \+ var\(--notice-pill-max-height\)/,
-    )
+    const tokens = rootTokens()
+    expect(tokens['--notice-pill-max-height']).toBeTruthy()
+    expect(tokens['--notice-lane-height']).toMatch(/^calc\(var\(--notice-lane-top\) \+ var\(--notice-pill-max-height\)/)
     // The reserve hangs off the notice-open modifier, never off .app-shell itself: a standing
     // reserve is an empty band on every page, which is what this replaced.
-    expect(styleSource).toMatch(
-      /\.app-shell--notice-open:not\(\.app-shell--workflow\) \{[^}]*padding-top: var\(--notice-lane-height\);/,
-    )
-    expect(styleSource).not.toMatch(/\.app-shell \{[^}]*padding: var\(--notice-lane-height\)/)
+    expect(rule('.app-shell--notice-open:not(.app-shell--workflow)')['padding-top']).toBe('var(--notice-lane-height)')
+    expect(rule('.app-shell').padding).not.toMatch(/--notice-lane-height/)
     // Twice: once at desktop, once restated inside the <=1020px block, whose padding shorthand
     // resets padding-top and wins on order. Drop the second and the reserve dies on narrow screens.
-    expect(styleSource.match(/\.app-shell--notice-open:not\(\.app-shell--workflow\) \{/g)).toHaveLength(2)
+    expect(declarationsFor(STYLE, '.app-shell--notice-open:not(.app-shell--workflow)', '@media (max-width: 1020px)')['padding-top'])
+      .toBe('var(--notice-lane-height)')
     // Never bare: .app-shell--workflow zeroes padding and this rule sits after it, so an unguarded
     // selector would un-zero a workflow surface the moment the class leaked onto one.
-    expect(styleSource).not.toMatch(/\.app-shell--notice-open \{/)
-    expect(styleSource).toMatch(/\.workflow-escape-hint \{[^}]*max-height: var\(--notice-pill-max-height\);/)
-    expect(styleSource).toMatch(/\.workflow-escape-hint--static \{[^}]*top: var\(--notice-lane-top\);/)
+    expect(hasRule(STYLE, '.app-shell--notice-open')).toBe(false)
+    expect(rule('.workflow-escape-hint')['max-height']).toBe('var(--notice-pill-max-height)')
+    expect(rule('.workflow-escape-hint--static').top).toBe('var(--notice-lane-top)')
   })
 
   it('dismisses open inline menus before opening Ask Darpan', async () => {
@@ -732,77 +734,52 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('uses a reduced gap between the floating quick actions and Ask Darpan bubble', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('--floating-actions-gap: calc(var(--space-4) / 2);')
+    expect(rootTokens()['--floating-actions-gap']).toBe('calc(var(--space-4) / 2)')
   })
 
   it('keeps dashboard tile copy centered through the shared static-page tile contract', () => {
-    const sharedStyleSource = readFileSync('src/style.css', 'utf8')
     const homeSource = readFileSync('src/pages/HomePage.vue', 'utf8')
     const runHistorySource = readFileSync('src/pages/reconciliation/ReconciliationRunHistoryPage.vue', 'utf8')
 
-    expect(sharedStyleSource).toContain('.static-page-tile,')
-    expect(sharedStyleSource).toContain('align-items: center;')
-    expect(sharedStyleSource).toContain('justify-content: center;')
-    expect(sharedStyleSource).toContain('text-align: center;')
-    expect(sharedStyleSource).toContain('max-width: 100%;')
+    expect(rule('.static-page-tile')).toMatchObject({ 'align-items': 'center', 'justify-content': 'center', 'text-align': 'center' })
+    expect(rule('.static-page-tile-title')['max-width']).toBe('100%')
     expect(homeSource).not.toContain('.static-page-tile {')
     expect(homeSource).not.toContain('.static-page-tile-title {')
     // The run-history tile's left-aligned override moved into the shared stylesheet (DAR-UI-050).
-    // Read that one rule block, not the whole file, so an unrelated rule cannot satisfy the check.
-    const runHistoryTileRule = sharedStyleSource.match(/\n\.run-history-tile \{([^}]*)\}/)?.[1] ?? ''
     expect(runHistorySource).toContain('run-history-tile')
-    expect(runHistoryTileRule).toContain('align-items: flex-start;')
-    expect(runHistoryTileRule).toContain('text-align: left;')
+    expect(rule('.run-history-tile')).toMatchObject({ 'align-items': 'flex-start', 'text-align': 'left' })
   })
 
   it('anchors static-page board content to the top so single-section dashboards do not stretch internal spacing', () => {
-    const sharedStyleSource = readFileSync('src/style.css', 'utf8')
-
-    expect(sharedStyleSource).toContain('.static-page-frame {')
-    expect(sharedStyleSource).toContain('justify-items: center;')
-    expect(sharedStyleSource).toContain('align-items: start;')
-    expect(sharedStyleSource).toContain('.static-page-board {')
-    expect(sharedStyleSource).toContain('align-content: start;')
-    expect(sharedStyleSource).toContain('min-height: var(--static-board-min-height);')
+    expect(rule('.static-page-frame')).toMatchObject({ 'justify-items': 'center', 'align-items': 'start' })
+    expect(rule('.static-page-board')).toMatchObject({ 'align-content': 'start', 'min-height': 'var(--static-board-min-height)' })
   })
 
   it('does not apply an accent focus highlight to editable form controls in the shared design system', () => {
-    const source = readFileSync('src/style.css', 'utf8')
     const textFieldFocusSelector =
       "input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not([type='color']):focus"
+    const quiet = { outline: 'none', 'box-shadow': 'none', 'border-color': 'var(--border)' }
 
-    expect(source).toContain(textFieldFocusSelector)
-    expect(source).toContain('select:focus,')
-    expect(source).toContain("textarea:focus-visible")
-    expect(source).toContain('select option:checked')
-    expect(source).toContain('outline: none;')
-    expect(source).toContain('box-shadow: none;')
-    expect(source).toContain('border-color: var(--border);')
-    expect(source).not.toContain('input:focus-visible,')
-    expect(source).not.toContain('select:focus-visible,\nbutton:focus-visible,')
+    for (const selector of [textFieldFocusSelector, 'select:focus', 'select:focus-visible', 'textarea:focus-visible']) {
+      expect(rule(selector), selector).toMatchObject(quiet)
+    }
+    expect(hasRule(STYLE, 'select option:checked')).toBe(true)
+    // No accent ring on a field: only buttons carry one.
+    expect(hasRule(STYLE, 'input:focus-visible')).toBe(false)
   })
 
   it('keeps shared checkbox and radio controls on grayscale accent tokens', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain("input[type='checkbox']")
-    expect(source).toContain("input[type='radio']")
-    expect(source).toContain('accent-color: var(--text-soft);')
+    expect(rule("input[type='checkbox']")['accent-color']).toBe('var(--text-soft)')
+    expect(rule("input[type='radio']")['accent-color']).toBe('var(--text-soft)')
   })
 
   it('uses a shared chevron-style select arrow inset away from the right border', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('select:not([multiple]):not([size])')
-    expect(source).toContain('appearance: none;')
-    expect(source).toContain('background-image:')
-    expect(source).toContain('transparent 43%')
-    expect(source).toContain('calc(100% - 1.03rem)')
-    expect(source).toContain('padding-right: 2.2rem;')
-    expect(source).toContain('.app-table td select')
-    expect(source).toContain('padding-right: 2rem;')
+    const select = rule('select:not([multiple]):not([size])')
+    expect(select.appearance).toBe('none')
+    expect(select['background-image']).toContain('transparent 43%')
+    expect(select['background-position']).toContain('calc(100% - 1.03rem)')
+    expect(select['padding-right']).toBe('2.2rem')
+    expect(rule('.app-table td select')['padding-right']).toBe('2rem')
   })
 
   it('routes current editable dropdown surfaces through app-controlled select components instead of native select menus', () => {
@@ -891,23 +868,19 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('provides shared settings-dashboard layout utilities while static pages inherit dynamic board height globally', () => {
-    const source = readFileSync('src/style.css', 'utf8')
     const staticFrameSource = readFileSync('src/components/ui/StaticPageFrame.vue', 'utf8')
     const sftpPageSource = readFileSync('src/pages/settings/SftpServersPage.vue', 'utf8')
     const netsuiteSource = readFileSync('src/pages/settings/NetSuiteSettingsPage.vue', 'utf8')
     const recordListSource = readFileSync('src/pages/settings/SettingsRecordListSection.vue', 'utf8')
 
-    expect(source).toContain('--static-board-min-height: 0;')
+    expect(rootTokens()['--static-board-min-height']).toBe('0')
     expect(staticFrameSource).toContain('<div v-if="$slots.actions" class="static-page-actions">')
-    expect(source).toContain('.static-page-actions {')
-    expect(source).toMatch(/\.static-page-actions\s*\{[^}]*width: min\(var\(--static-frame-width\), 100%\);/)
-    expect(source).toMatch(/\.static-page-actions\s*\{[^}]*justify-content: center;/)
-    expect(source).toContain('.static-page-record-grid {')
-    expect(source).toContain('.static-page-record-grid--fixed {')
-    expect(source).toContain('.static-page-record-tile {')
-    expect(source).toContain('min-height: var(--static-tile-min-height);')
-    expect(source).toContain('.static-page-create-action {')
-    expect(source).toContain('width: calc((100% - (var(--static-tile-gap) * 2)) / 3);')
+    expect(rule('.static-page-actions')).toMatchObject({ width: 'min(var(--static-frame-width), 100%)', 'justify-content': 'center' })
+    expect(hasRule(STYLE, '.static-page-record-grid')).toBe(true)
+    expect(hasRule(STYLE, '.static-page-record-grid--fixed')).toBe(true)
+    expect(rule('.static-page-record-tile')['min-height']).toBe('var(--static-tile-min-height)')
+    expect(hasRule(STYLE, '.static-page-create-action')).toBe(true)
+    expect(rule('.static-page-action-tile').width).toBe('calc((100% - (var(--static-tile-gap) * 2)) / 3)')
     expect(sftpPageSource).not.toContain('static-page-frame--records')
     expect(sftpPageSource).not.toContain('<style scoped>')
     expect(netsuiteSource).toContain('<ConnectionListPage')
@@ -916,8 +889,7 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('provides a shared compact workflow-form contract for multi-input settings workflows', () => {
-    const styleSource = readFileSync('src/style.css', 'utf8')
-    const workflowSource = readFileSync('src/components/workflow/WorkflowStepForm.vue', 'utf8')
+    const workflowForm = 'src/components/workflow/WorkflowStepForm.vue'
     const runsWorkflowSource = readFileSync('src/pages/settings/RunsSettingsWorkflowPage.vue', 'utf8')
     const sftpWorkflowSource = readFileSync('src/pages/settings/SftpServerWorkflowPage.vue', 'utf8')
     const tenantSettingsSource = readFileSync('src/pages/settings/TenantSettingsPage.vue', 'utf8')
@@ -925,16 +897,16 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     const shopifyWorkflowSource = readFileSync('src/pages/settings/ShopifyAuthWorkflowPage.vue', 'utf8')
     const omsWorkflowSource = readFileSync('src/pages/settings/OmsRestSourceWorkflowPage.vue', 'utf8')
 
-    expect(styleSource).toContain('.workflow-form-grid {')
-    expect(styleSource).toContain('.workflow-form-grid--two {')
-    expect(styleSource).toContain('.workflow-form-grid--compact {')
-    expect(styleSource).toContain('.workflow-form-grid--shopify-compact {')
-    expect(styleSource).toContain('grid-template-rows: auto 2.2rem;')
-    expect(styleSource).toContain('.workflow-form-textarea {')
-    expect(workflowSource).toContain('--workflow-form-answer-size: var(--workflow-answer-size);')
-    expect(workflowSource).toContain('--workflow-form-select-size: var(--workflow-select-size);')
-    expect(workflowSource).toContain('font-size: var(--workflow-form-answer-size);')
-    expect(workflowSource).toContain('font-size: var(--workflow-form-select-size);')
+    for (const selector of ['.workflow-form-grid', '.workflow-form-grid--two', '.workflow-form-grid--compact', '.workflow-form-grid--shopify-compact', '.workflow-form-textarea']) {
+      expect(hasRule(STYLE, selector), selector).toBe(true)
+    }
+    expect(rule('.workflow-form-grid--shopify-compact .wizard-input-shell')['grid-template-rows']).toBe('auto 2.2rem')
+    expect(declarationsFor(workflowForm, '.wizard-question-shell')).toMatchObject({
+      '--workflow-form-answer-size': 'var(--workflow-answer-size)',
+      '--workflow-form-select-size': 'var(--workflow-select-size)',
+    })
+    expect(declarationsFor(workflowForm, '.wizard-question-shell :deep(.wizard-answer-control)')['font-size']).toBe('var(--workflow-form-answer-size)')
+    expect(declarationsFor(workflowForm, '.wizard-question-shell :deep(select.wizard-answer-control)')['font-size']).toBe('var(--workflow-form-select-size)')
     expect(runsWorkflowSource).toContain("'workflow-form--edit-single-page'")
     expect(runsWorkflowSource).toContain('edit-surface')
     expect(runsWorkflowSource).toContain(':show-enter-hint="false"')
@@ -953,41 +925,28 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('left-aligns checkbox-only table controls in the shared table system', () => {
-    const source = readFileSync('src/style.css', 'utf8')
     const schemaEditorSource = readFileSync('src/pages/jsonschema/JsonSchemaEditorPage.vue', 'utf8')
 
-    expect(source).toContain('.checkbox-inline--control-only')
-    expect(source).toContain('justify-content: flex-start;')
-    expect(source).toContain('.checkbox-inline input:not(.app-table__checkbox)')
-    expect(source).toContain('.app-table__checkbox')
-    expect(source).toMatch(/\.app-table__checkbox\s*\{[^}]*appearance: none;/)
-    expect(source).toMatch(/\.app-table__checkbox\s*\{[^}]*width: 2.2rem;/)
-    expect(source).toMatch(/\.app-table__checkbox\s*\{[^}]*height: 2.2rem;/)
-    expect(source).toMatch(/\.app-table__checkbox\s*\{[^}]*padding: 0;/)
-    expect(source).toMatch(/\.app-table__checkbox\s*\{[^}]*border-radius: var\(--icon-container-radius\);/)
-    expect(source).toContain('.app-table__checkbox::after')
+    expect(rule('.checkbox-inline--control-only')['justify-content']).toBe('flex-start')
+    expect(hasRule(STYLE, '.checkbox-inline input:not(.app-table__checkbox)')).toBe(true)
+    expect(rule('.app-table__checkbox')).toMatchObject({
+      appearance: 'none', width: '2.2rem', height: '2.2rem', padding: '0', 'border-radius': 'var(--icon-container-radius)',
+    })
+    expect(hasRule(STYLE, '.app-table__checkbox::after')).toBe(true)
     expect(schemaEditorSource).toContain('class="app-table__checkbox"')
   })
 
   it('vertically centers shared table action cells for icon-only row actions', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toMatch(/\.app-table td\.app-table__action-cell\s*\{[^}]*vertical-align: middle;/)
-    expect(source).toMatch(/\.app-table td\.app-table__action-cell\s*\{[^}]*line-height: 0;/)
+    expect(rule('.app-table td.app-table__action-cell')).toMatchObject({ 'vertical-align': 'middle', 'line-height': '0' })
   })
 
   it('provides a shared control-cell contract for vertically centering boxed controls within table rows', () => {
-    const source = readFileSync('src/style.css', 'utf8')
     const schemaEditorSource = readFileSync('src/pages/jsonschema/JsonSchemaEditorPage.vue', 'utf8')
 
-    expect(source).toContain('.app-table__control-cell')
-    expect(source).toMatch(/\.app-table td\.app-table__control-cell\s*\{[^}]*vertical-align: middle;/)
-    expect(source).toContain('.app-table__control-wrap')
-    expect(source).toContain('align-items: center;')
-    expect(source).toContain('min-height: 2.2rem;')
-    expect(source).toMatch(/\.app-table__control-wrap\s*\{[^}]*line-height: 0;/)
-    expect(source).toContain('.app-table__control-wrap--start')
-    expect(source).toContain('.app-table__control-wrap--end')
+    expect(rule('.app-table td.app-table__control-cell')['vertical-align']).toBe('middle')
+    expect(rule('.app-table__control-wrap')).toMatchObject({ 'align-items': 'center', 'min-height': '2.2rem', 'line-height': '0' })
+    expect(rule('.app-table__control-wrap--start')['justify-content']).toBe('flex-start')
+    expect(rule('.app-table__control-wrap--end')['justify-content']).toBe('flex-end')
     expect(schemaEditorSource).toContain("cellClass: 'app-table__control-cell'")
     expect(schemaEditorSource).toContain('app-table__control-wrap app-table__control-wrap--start')
     expect(schemaEditorSource).toContain('app-table__control-wrap app-table__control-wrap--end')
@@ -995,20 +954,16 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('provides shared static-page list, module, summary, and pager contracts for future settings migrations', () => {
-    const styleSource = readFileSync('src/style.css', 'utf8')
     const sftpPageSource = readFileSync('src/pages/settings/SftpServersPage.vue', 'utf8')
     const netsuiteSource = readFileSync('src/pages/settings/NetSuiteSettingsPage.vue', 'utf8')
     const recordListSource = readFileSync('src/pages/settings/SettingsRecordListSection.vue', 'utf8')
     const browseSource = readFileSync('src/pages/jsonschema/JsonSchemaBrowsePage.vue', 'utf8')
     const editorSource = readFileSync('src/pages/jsonschema/JsonSchemaEditorPage.vue', 'utf8')
 
-    expect(styleSource).toContain('.static-page-pager')
-    expect(styleSource).toContain('.static-page-list-tile')
-    expect(styleSource).toContain('.static-page-list-tile__meta')
-    expect(styleSource).toContain('.static-page-summary-grid')
-    expect(styleSource).toMatch(/\.static-page-summary-grid\s*\{[^}]*align-items: start;/)
-    expect(styleSource).toContain('.static-page-summary-card')
-    expect(styleSource).toContain('.static-page-summary-label')
+    for (const selector of ['.static-page-pager', '.static-page-list-tile', '.static-page-list-tile__meta', '.static-page-summary-card', '.static-page-summary-label']) {
+      expect(hasRule(STYLE, selector), selector).toBe(true)
+    }
+    expect(rule('.static-page-summary-grid')['align-items']).toBe('start')
     expect(recordListSource).toContain('<AppListPager')
     expect(sftpPageSource).toContain("pagerAriaLabel: 'SFTP server pages'")
     expect(netsuiteSource).toContain("pagerAriaLabel: 'NetSuite auth pages'")
@@ -1022,54 +977,36 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   it('centers shared append-row actions inside the table frame', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('.app-table__append-action')
-    expect(source).toContain('justify-content: center;')
+    expect(rule('.app-table__append-action')['justify-content']).toBe('center')
   })
 
   it('uses a shared rectangular radius token for shared icon containers without changing floating FABs', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('--icon-container-radius: var(--radius-sm);')
-    expect(source).toMatch(/\.app-table__header-action\s*\{[^}]*border-radius: var\(--icon-container-radius\);/)
-    expect(source).toMatch(
-      /\.app-table__header-action\s*\{[^}]*color: color-mix\(in oklab, var\(--danger\) 82%, var\(--text\)\);/,
-    )
-    expect(source).toMatch(/\.app-icon-action,\s*\.app-table__icon-action\s*\{[^}]*border-radius: var\(--icon-container-radius\);/)
-    expect(source).toMatch(
-      /\.app-icon-action,\s*\.app-table__icon-action\s*\{[^}]*color: color-mix\(in oklab, var\(--danger\) 82%, var\(--text\)\);/,
-    )
-    expect(source).toContain('--radius-pill: 999px;')
+    const iconContainer = { 'border-radius': 'var(--icon-container-radius)', color: 'color-mix(in oklab, var(--danger) 82%, var(--text))' }
+    expect(rootTokens()['--icon-container-radius']).toBe('var(--radius-sm)')
+    for (const selector of ['.app-table__header-action', '.app-icon-action', '.app-table__icon-action']) {
+      expect(rule(selector), selector).toMatchObject(iconContainer)
+    }
+    expect(rootTokens()['--radius-pill']).toBe('999px')
   })
 
   it('keeps the semantic primary save-action class without dedicated icon-action overrides', () => {
-    const source = readFileSync('src/style.css', 'utf8')
     const saveActionSource = readFileSync('src/components/ui/AppSaveAction.vue', 'utf8')
 
     expect(saveActionSource).toContain('app-icon-action--primary')
-    expect(source).not.toContain('.app-icon-action--primary')
-    expect(source).not.toContain('.app-icon-action--primary:hover')
-    expect(source).not.toContain('.app-icon-action--primary:disabled')
+    for (const selector of ['.app-icon-action--primary', '.app-icon-action--primary:hover', '.app-icon-action--primary:disabled']) {
+      expect(hasRule(STYLE, selector), selector).toBe(false)
+    }
   })
 
   it('provides a shared large icon action variant for oversized footer controls', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('.app-icon-action--large')
-    expect(source).toContain('width: 2.8rem;')
-    expect(source).toContain('min-height: 2.8rem;')
-    expect(source).toContain('.app-icon-action--large svg')
-    expect(source).toContain('width: 1.35rem;')
-    expect(source).toContain('height: 1.35rem;')
+    expect(rule('.app-icon-action--large')).toMatchObject({ width: '2.8rem', 'min-height': '2.8rem' })
+    expect(rule('.app-icon-action--large svg')).toMatchObject({ width: '1.35rem', height: '1.35rem' })
   })
 
   it('provides a shared danger icon action variant for destructive icon-only controls', () => {
-    const source = readFileSync('src/style.css', 'utf8')
-
-    expect(source).toContain('.app-icon-action--danger')
-    expect(source).toContain('.app-table__icon-action--danger')
-    expect(source).toContain('color: color-mix(in oklab, var(--danger) 82%, var(--text));')
+    for (const selector of ['.app-icon-action--danger', '.app-table__icon-action--danger']) {
+      expect(rule(selector).color, selector).toBe('color-mix(in oklab, var(--danger) 82%, var(--text))')
+    }
   })
 
   it('keeps the shared theme palette strictly grayscale in both light and dark modes', () => {
@@ -1091,19 +1028,11 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
       '--warning',
       '--danger',
     ]
-    const themeBlocks = [
-      source.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1],
-      source.match(/:root\[data-theme='light']\s*\{([\s\S]*?)\n\}/)?.[1],
-    ]
+    const themeBlocks = [rootTokens(), rule(":root[data-theme='light']")]
 
     themeBlocks.forEach((block) => {
-      expect(block).toBeTruthy()
-
       grayscaleTokens.forEach((token) => {
-        const match = block?.match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`))
-        expect(match).toBeTruthy()
-
-        const value = match?.[1] ?? ''
+        const value = block[token] ?? ''
         const channels = value.match(/^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/)
 
         expect(channels).toBeTruthy()

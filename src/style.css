@@ -281,11 +281,6 @@ b {
   min-height: 100vh;
 }
 
-.app-shell--popup-open {
-  filter: blur(var(--popup-background-blur));
-  opacity: var(--popup-background-opacity);
-}
-
 .skip-link {
   position: fixed;
   top: var(--space-2);
@@ -745,7 +740,6 @@ button:disabled {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  overflow-wrap: break-word;
 }
 
 /* One micro-label role, one rule. This was written out three times — here, on the run-result step
@@ -793,11 +787,9 @@ button:disabled {
   justify-content: center;
 }
 
-.user-settings-page--popup-open {
-  filter: blur(var(--popup-background-blur));
-  opacity: var(--popup-background-opacity);
-}
-
+/* What sits behind an open popup: blurred and dimmed (S99-225: one rule, it was written three times). */
+.app-shell--popup-open,
+.user-settings-page--popup-open,
 .static-page-frame--popup-open {
   filter: blur(var(--popup-background-blur));
   opacity: var(--popup-background-opacity);
@@ -1031,14 +1023,6 @@ button:disabled {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.workflow-form--edit-single-page {
-  --workflow-form-question-size: 1.85rem;
-  --workflow-form-question-mobile-size: 1.5rem;
-  --workflow-form-answer-size: clamp(0.89rem, 1.05vw, 1.09rem);
-  --workflow-form-select-size: var(--workflow-form-answer-size);
-  --workflow-form-context-label-size: 0.76rem;
 }
 
 .workflow-form-grid {

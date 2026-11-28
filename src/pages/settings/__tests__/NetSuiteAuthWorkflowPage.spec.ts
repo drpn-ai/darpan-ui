@@ -87,6 +87,9 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import NetSuiteAuthWorkflowPage from '../NetSuiteAuthWorkflowPage.vue'
+import { declarationsFor, hasRule } from '../../../test/cssRules'
+
+const STYLE = 'src/style.css'
 
 describe('NetSuiteAuthWorkflowPage', () => {
   beforeEach(() => {
@@ -444,7 +447,6 @@ describe('NetSuiteAuthWorkflowPage', () => {
     await flushPromises()
 
     const scopeOptions = wrapper.findAll('.workflow-choice-option--filter')
-    const source = readFileSync('src/style.css', 'utf8')
     const pageSource = readFileSync('src/pages/settings/NetSuiteAuthWorkflowPage.vue', 'utf8')
     const runResultSource = readFileSync('src/pages/reconciliation/ReconciliationRunResultPage.vue', 'utf8')
 
@@ -453,19 +455,17 @@ describe('NetSuiteAuthWorkflowPage', () => {
       expect(option.classes()).toContain('workflow-choice-option--active')
     })
     expect(pageSource.match(/workflow-choice-option--filter/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
-    expect(source).toContain('.workflow-choice-option--filter {')
-    expect(source).toContain('.workflow-choice-option--filter.workflow-choice-option--active {')
-    expect(source).toContain('max-width: min(100%, 14rem);')
-    // Now on the spacing scale (0.6/0.8rem -> --space-1-5/--space-2). What this test guards is that
-    // the scope choices look like the run-result filter boxes, which is the border, background and
-    // checkbox treatment asserted below - the padding literal was never part of that contract.
-    expect(source).toContain('padding: var(--space-1-5) var(--space-2);')
-    expect(source).toContain(".workflow-choice-option--filter input[type='checkbox']:not(.app-table__checkbox) {")
-    expect(source).toContain('width: 1rem;')
-    expect(source).toContain('height: 1rem;')
-    expect(source).toContain('border: 1px solid var(--border-soft);')
-    expect(source).toContain('background: color-mix(in oklab, var(--surface-2) 95%, white);')
-    expect(source).not.toContain('.workflow-choice-option--filter:hover {')
+    // The scope choices look like the run-result filter boxes: border, background and checkbox treatment.
+    expect(declarationsFor(STYLE, '.workflow-choice-option')['max-width']).toBe('min(100%, 14rem)')
+    expect(declarationsFor(STYLE, '.workflow-choice-option--filter')).toMatchObject({
+      padding: 'var(--space-1-5) var(--space-2)',
+      border: '1px solid var(--border-soft)',
+      background: 'color-mix(in oklab, var(--surface-2) 95%, white)',
+    })
+    expect(hasRule(STYLE, '.workflow-choice-option--filter.workflow-choice-option--active')).toBe(true)
+    expect(declarationsFor(STYLE, ".workflow-choice-option--filter input[type='checkbox']:not(.app-table__checkbox)"))
+      .toMatchObject({ width: '1rem', height: '1rem' })
+    expect(hasRule(STYLE, '.workflow-choice-option--filter:hover')).toBe(false)
     expect(runResultSource).toContain('.reconciliation-diff-bucket {')
     expect(runResultSource).toContain('border: 1px solid var(--border-soft);')
     expect(runResultSource).toContain('background: color-mix(in oklab, var(--surface-2) 95%, white);')
@@ -502,14 +502,14 @@ describe('NetSuiteAuthWorkflowPage', () => {
     await flushPromises()
 
     const workflowForm = wrapper.get('form')
-    const source = readFileSync('src/style.css', 'utf8')
     const pageSource = readFileSync('src/pages/settings/NetSuiteAuthWorkflowPage.vue', 'utf8')
 
     expect(workflowForm.classes()).toContain('workflow-form--edit-single-page')
     expect(pageSource).toContain('v-bind="formBindings"')
     expect(readFileSync('src/pages/settings/useConnectionWorkflow.ts', 'utf8')).toContain("'workflow-form--edit-single-page': isEditing.value")
-    expect(source).toContain('.workflow-form--edit-single-page {')
-    expect(source).toContain('--workflow-form-answer-size: clamp(0.89rem, 1.05vw, 1.09rem);')
+    // S99-225: WorkflowStepForm's scoped rule carries the edit sizes (a global copy lost to it and is gone).
+    expect(declarationsFor('src/components/workflow/WorkflowStepForm.vue', '.wizard-question-shell.workflow-form--edit-single-page')['--workflow-form-answer-size'])
+      .toBe('clamp(0.89rem, 1.05vw, 1.09rem)')
   })
 
   it('keeps the private key PEM field collapsed to a single visible row by default', async () => {
@@ -543,15 +543,13 @@ describe('NetSuiteAuthWorkflowPage', () => {
     await flushPromises()
 
     const privateKeyField = wrapper.get('textarea[name="privateKeyPem"]')
-    const source = readFileSync('src/style.css', 'utf8')
     const pageSource = readFileSync('src/pages/settings/NetSuiteAuthWorkflowPage.vue', 'utf8')
 
     expect(privateKeyField.attributes('rows')).toBe('1')
     expect(privateKeyField.classes()).toContain('workflow-form-textarea')
     expect(privateKeyField.classes()).toContain('workflow-form-textarea--single-row')
     expect(pageSource).toContain('workflow-form-textarea--single-row')
-    expect(source).toContain('.workflow-form-textarea--single-row {')
-    expect(source).toContain('min-height: 2.2rem;')
+    expect(declarationsFor(STYLE, '.workflow-form-textarea--single-row')['min-height']).toBe('2.2rem')
   })
 
   // DAR-BE-005 Task 12 — the affects-N-tenants save gate. sharedEditWarning() returns null for an

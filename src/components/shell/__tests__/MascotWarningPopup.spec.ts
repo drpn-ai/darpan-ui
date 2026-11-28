@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import MascotWarningPopup from '../MascotWarningPopup.vue'
 import { useMascotStore } from '../../../stores/mascot'
+import { declarationsFor } from '../../../test/cssRules'
 
 /**
  * The warning's own surface. It used to share the speech bubble, which meant a hint and a
@@ -248,12 +248,8 @@ describe('MascotWarningPopup', () => {
     // The failure this guards: the template carried .wizard-question / .wizard-actions, which live
     // in WorkflowStepForm's <style scoped> block and therefore never reached this component. The
     // names read as reuse, the prompt got no size at all, and the actions sat hard against the copy.
-    const styleSource = readFileSync('src/style.css', 'utf8')
-
-    expect(styleSource).toContain('.mascot-warning-prompt {')
-    expect(styleSource).toContain('font-size: var(--popup-workflow-prompt-size);')
-    expect(styleSource).toContain('.mascot-warning-actions {')
-    expect(styleSource).toContain('margin-top: 0.85rem;')
+    expect(declarationsFor('src/style.css', '.mascot-warning-prompt')['font-size']).toBe('var(--popup-workflow-prompt-size)')
+    expect(declarationsFor('src/style.css', '.mascot-warning-actions')['margin-top']).toBe('0.85rem')
 
     const wrapper = mountPopup()
     const mascot = useMascotStore()

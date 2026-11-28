@@ -72,6 +72,9 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import SftpServersPage from '../SftpServersPage.vue'
+import { declarationsFor, rootTokens } from '../../../test/cssRules'
+
+const STYLE = 'src/style.css'
 
 describe('SftpServersPage', () => {
   beforeEach(() => {
@@ -256,7 +259,6 @@ describe('SftpServersPage', () => {
     const pageSource = readFileSync('src/pages/settings/SftpServersPage.vue', 'utf8')
     const listPageSource = readFileSync('src/pages/settings/ConnectionListPage.vue', 'utf8')
     const recordListSource = readFileSync('src/pages/settings/SettingsRecordListSection.vue', 'utf8')
-    const sharedStyleSource = readFileSync('src/style.css', 'utf8')
 
     expect(pageSource).toContain('<ConnectionListPage')
     expect(listPageSource).toContain('<StaticPageFrame>')
@@ -272,17 +274,14 @@ describe('SftpServersPage', () => {
     expect(recordListSource).toContain('class="static-page-action-tile static-page-create-action"')
     expect(pageSource).not.toContain('<style scoped>')
     expect(listPageSource).not.toContain('<style scoped>')
-    expect(sharedStyleSource).toContain('--static-board-min-height: 0;')
-    expect(sharedStyleSource).toContain('.static-page-record-tile {')
-    expect(sharedStyleSource).toContain('width: 100%;')
-    expect(sharedStyleSource).toContain('min-height: var(--static-tile-min-height);')
-    expect(sharedStyleSource).toContain('.static-page-create-action {')
-    expect(sharedStyleSource).toContain('height: var(--static-tile-min-height);')
-    expect(sharedStyleSource).toContain('.static-page-record-grid--fixed {')
-    expect(sharedStyleSource).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));')
-    expect(sharedStyleSource).toContain('width: calc((100% - (var(--static-tile-gap) * 2)) / 3);')
-    expect(sharedStyleSource).toContain('@media (max-width: 1020px)')
-    expect(sharedStyleSource).toContain('@media (max-width: 768px)')
+    expect(rootTokens()['--static-board-min-height']).toBe('0')
+    expect(declarationsFor(STYLE, '.static-page-record-tile')).toMatchObject({ width: '100%', 'min-height': 'var(--static-tile-min-height)' })
+    expect(declarationsFor(STYLE, '.static-page-create-action').height).toBe('var(--static-tile-min-height)')
+    expect(declarationsFor(STYLE, '.static-page-action-tile').width).toBe('calc((100% - (var(--static-tile-gap) * 2)) / 3)')
+    // Three across, two under 1020px, one under 768px.
+    expect(declarationsFor(STYLE, '.static-page-record-grid--fixed')['grid-template-columns']).toBe('repeat(3, minmax(0, 1fr))')
+    expect(declarationsFor(STYLE, '.static-page-record-grid--fixed', '@media (max-width: 1020px)')['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))')
+    expect(declarationsFor(STYLE, '.static-page-record-grid--fixed', '@media (max-width: 768px)')['grid-template-columns']).toBe('1fr')
   })
 
   it('shows the last visit\'s list at once on a revisit, before the network answers (DAR-UI-051)', async () => {

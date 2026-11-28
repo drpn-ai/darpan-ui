@@ -94,6 +94,7 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 
 import ReconciliationRunHistoryPage from '../ReconciliationRunHistoryPage.vue'
 import { useRunResultsStore } from '../../../stores/runResults'
+import { declarationsFor } from '../../../test/cssRules'
 
 // Calls the production formatter rather than re-implementing it. The previous version duplicated
 // the Intl options inline, so it asserted the tile matched a SECOND copy of the format instead of
@@ -535,9 +536,8 @@ describe('ReconciliationRunHistoryPage', () => {
     expect(wrapper.findAll('[data-testid="run-history-result-tile"]')).toHaveLength(1)
 
     const pageSource = readFileSync('src/pages/reconciliation/ReconciliationRunHistoryPage.vue', 'utf8')
-    const globalStyles = readFileSync('src/style.css', 'utf8')
     expect(pageSource).not.toMatch(/\.run-history-grid\s*\{[^}]*auto-fit/s)
-    expect(globalStyles).toMatch(/\.static-page-tile-grid\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/s)
+    expect(declarationsFor('src/style.css', '.static-page-tile-grid')['grid-template-columns']).toBe('repeat(3, minmax(0, 1fr))')
   })
 
   it('shows locally submitted unfinished runs as Running in run history', async () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { sync as glob } from 'fast-glob'
 import { describe, expect, it } from 'vitest'
+import { declarationsFor } from '../test/cssRules'
 
 /**
  * S99-109: the run pages' soft panel (a bordered box a shade lighter than the page) is one class in style.css. Four
@@ -10,12 +11,9 @@ const SOFT_TINT = /color-mix\(in oklab, var\(--surface-2\) (?:82|92)%, white\)/
 
 describe('soft panel', () => {
   it('lives once in style.css', () => {
-    const css = readFileSync('src/style.css', 'utf-8')
-    const rule = css.match(/\.app-soft-panel \{[^}]*\}/)?.[0] ?? ''
-    expect(rule, '.app-soft-panel is missing from style.css').not.toBe('')
-    expect(rule).toMatch(SOFT_TINT)
-    expect(rule).toContain('border: 1px solid var(--border-soft)')
-    expect(rule).toContain('border-radius: var(--radius-md)')
+    const rule = declarationsFor('src/style.css', '.app-soft-panel')
+    expect(rule.background).toMatch(SOFT_TINT)
+    expect(rule).toMatchObject({ border: '1px solid var(--border-soft)', 'border-radius': 'var(--radius-md)' })
   })
 
   it('is mixed by no page of its own', () => {
