@@ -131,6 +131,7 @@ describe('every button in the app has an answer', () => {
    */
   const COMPUTED_NAMES: Readonly<Record<string, string>> = {
     'pages/settings/ConnectionDashboard.vue': 'edit/delete/back names are props; each page\'s literal names are swept with the wrappers below (DAR-OPS-029 U11)',
+    'components/reconciliation/ConclusionPart.vue': 'fieldLabel prop; the conclusions editor\'s six Change … names are swept with the wrappers below (S99-115)',
     'components/ui/AppCancelAction.vue': "label prop, default 'Cancel' — the entry answers it",
     'components/ui/AppSaveAction.vue': "label prop, default 'Save'; callers pass Save rule / Save exclusion",
     'components/ui/AppToggleSwitch.vue': 'label prop; the automation running/paused pair is entered',
@@ -337,11 +338,12 @@ describe('every button in the app has an answer', () => {
     return answered
   }
 
-  const WRAPPERS: Readonly<Record<string, string | null>> = { AppSaveAction: 'Save', AppCancelAction: 'Cancel', AppToggleSwitch: null, StaticRecordTitle: null, AuditPopover: null, ConnectionDashboard: null }
+  const WRAPPERS: Readonly<Record<string, string | null>> = { AppSaveAction: 'Save', AppCancelAction: 'Cancel', AppToggleSwitch: null, StaticRecordTitle: null, AuditPopover: null, ConnectionDashboard: null, ConclusionPart: null }
   /** The prop(s) each wrapper names its buttons by: the settings-page title (DAR-UI-126) names its switch by toggle-label. */
   const NAME_PROP: Readonly<Record<string, string | readonly string[]>> = {
     StaticRecordTitle: 'toggle-label',
     ConnectionDashboard: ['edit-aria-label', 'delete-aria-label', 'back-aria-label'],
+    ConclusionPart: 'field-label',
   }
 
   function wrapperTags(source: string): { component: string, tag: string }[] {

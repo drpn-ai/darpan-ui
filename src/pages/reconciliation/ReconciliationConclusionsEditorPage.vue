@@ -65,129 +65,107 @@
 
           <div v-if="open === index" class="concl__body" data-testid="conclusions-editor-open">
             <!-- Name: picked from the tenant's names, never a free rename, since one name can serve several runs. -->
-            <div v-if="isEditing('name')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-name">
-              <span class="concl-part__key">Name</span>
-              <div class="concl-part__control">
-                <div class="concl-part__picker">
-                  <AppSelect
-                    class="concl-part__grow"
-                    :model-value="node.conclusion"
-                    :options="catalogOptions"
-                    placeholder="Pick a name"
-                    searchable
-                    search-placeholder="Search conclusions"
-                    :disabled="saving"
-                    test-id="conclusions-editor-name-select"
-                    @update:model-value="updateConclusion(node.uid, { conclusion: $event })"
-                  />
-                  <button
-                    type="button"
-                    class="app-icon-action"
-                    aria-label="New conclusion code"
-                    :aria-expanded="newCodeOpen ? 'true' : 'false'"
-                    :disabled="saving || creating"
-                    data-testid="conclusions-editor-new-code"
-                    @click="toggleNewCode"
-                  >
-                    <AppIcon name="plus" />
-                  </button>
-                </div>
-                <div v-if="newCodeOpen" class="concl-part__picker" data-testid="conclusions-editor-new-code-row">
-                  <input
-                    v-model="newCodeLabel"
-                    class="concl-part__input"
-                    type="text"
-                    placeholder="new conclusion"
-                    aria-label="New conclusion code"
-                    maxlength="255"
-                    data-autofocus
-                    :disabled="saving || creating"
-                    data-testid="conclusions-editor-new-code-label"
-                    @keydown.enter.prevent="void addCode(node.uid)"
-                  />
-                  <button
-                    type="button"
-                    class="app-icon-action"
-                    aria-label="Add conclusion code"
-                    :disabled="saving || creating || !newCodeLabel.trim()"
-                    data-testid="conclusions-editor-new-code-add"
-                    @click="void addCode(node.uid)"
-                  >
-                    <AppIcon name="plus" />
-                  </button>
-                </div>
-                <InlineValidation
-                  v-for="(message, codeIndex) in newCodeErrors"
-                  :key="`${codeIndex}-${message}`"
-                  tone="error"
-                  :message="message"
-                  data-testid="conclusions-editor-new-code-error"
-                />
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change name: ${rowName(node)}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-name"
-              @click="edit('name')"
+            <ConclusionPart
+              label="Name"
+              :field-label="`Change name: ${rowName(node)}`"
+              :editing="isEditing('name')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-name"
+              field-test-id="conclusions-editor-field-name"
+              @edit="edit('name')"
+              @done="done"
             >
-              <span class="concl-part__key">Name</span>
+              <template #edit>
+                <div class="concl-part__control">
+                  <div class="concl-part__picker">
+                    <AppSelect
+                      class="concl-part__grow"
+                      :model-value="node.conclusion"
+                      :options="catalogOptions"
+                      placeholder="Pick a name"
+                      searchable
+                      search-placeholder="Search conclusions"
+                      :disabled="saving"
+                      test-id="conclusions-editor-name-select"
+                      @update:model-value="updateConclusion(node.uid, { conclusion: $event })"
+                    />
+                    <button
+                      type="button"
+                      class="app-icon-action"
+                      aria-label="New conclusion code"
+                      :aria-expanded="newCodeOpen ? 'true' : 'false'"
+                      :disabled="saving || creating"
+                      data-testid="conclusions-editor-new-code"
+                      @click="toggleNewCode"
+                    >
+                      <AppIcon name="plus" />
+                    </button>
+                  </div>
+                  <div v-if="newCodeOpen" class="concl-part__picker" data-testid="conclusions-editor-new-code-row">
+                    <input
+                      v-model="newCodeLabel"
+                      class="concl-part__input"
+                      type="text"
+                      placeholder="new conclusion"
+                      aria-label="New conclusion code"
+                      maxlength="255"
+                      data-autofocus
+                      :disabled="saving || creating"
+                      data-testid="conclusions-editor-new-code-label"
+                      @keydown.enter.prevent="void addCode(node.uid)"
+                    />
+                    <button
+                      type="button"
+                      class="app-icon-action"
+                      aria-label="Add conclusion code"
+                      :disabled="saving || creating || !newCodeLabel.trim()"
+                      data-testid="conclusions-editor-new-code-add"
+                      @click="void addCode(node.uid)"
+                    >
+                      <AppIcon name="plus" />
+                    </button>
+                  </div>
+                  <InlineValidation
+                    v-for="(message, codeIndex) in newCodeErrors"
+                    :key="`${codeIndex}-${message}`"
+                    tone="error"
+                    :message="message"
+                    data-testid="conclusions-editor-new-code-error"
+                  />
+                </div>
+              </template>
               <span class="concl-part__value" :class="{ 'concl-part__value--blank': !node.conclusion }">
                 {{ conclusionLabel(node) || 'pick a name' }}
               </span>
-            </button>
+            </ConclusionPart>
 
             <!-- Explains: which failed check it is tried on. -->
-            <div v-if="isEditing('bucket')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-bucket">
-              <span class="concl-part__key">Explains</span>
-              <div class="concl-part__control">
-                <AppSelect
-                  :model-value="node.bucket"
-                  :options="bucketOptions"
-                  :disabled="saving"
-                  test-id="conclusions-editor-bucket-select"
-                  @update:model-value="updateConclusion(node.uid, { bucket: $event })"
-                />
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change what it explains: ${explainsLabel(node.bucket, lineContext)}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-bucket"
-              @click="edit('bucket')"
+            <ConclusionPart
+              label="Explains"
+              :field-label="`Change what it explains: ${explainsLabel(node.bucket, lineContext)}`"
+              :editing="isEditing('bucket')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-bucket"
+              field-test-id="conclusions-editor-field-bucket"
+              @edit="edit('bucket')"
+              @done="done"
             >
-              <span class="concl-part__key">Explains</span>
+              <template #edit>
+                <div class="concl-part__control">
+                  <AppSelect
+                    :model-value="node.bucket"
+                    :options="bucketOptions"
+                    :disabled="saving"
+                    test-id="conclusions-editor-bucket-select"
+                    @update:model-value="updateConclusion(node.uid, { bucket: $event })"
+                  />
+                </div>
+              </template>
               <span class="concl-part__value">{{ explainsLabel(node.bucket, lineContext) }}</span>
-            </button>
+            </ConclusionPart>
 
             <!-- When: one plain sentence per line, joined by "and"; only the clicked line becomes a row. -->
-            <div class="concl-part concl-part--lines">
+            <div class="concl-part concl-part--lines app-plain-row">
               <span class="concl-part__key concl-part__key--lines">When</span>
               <div class="concl-part__lines">
                 <ConclusionLine
@@ -221,129 +199,96 @@
             </div>
 
             <!-- Asks: the question it answers, one line. -->
-            <div v-if="isEditing('question')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-question">
-              <span class="concl-part__key">Asks</span>
-              <div class="concl-part__control">
-                <input
-                  :value="node.question"
-                  class="concl-part__input"
-                  type="text"
-                  placeholder="the question this answers"
-                  aria-label="Question"
-                  data-autofocus
-                  :disabled="saving"
-                  data-testid="conclusions-editor-question-input"
-                  @input="updateConclusion(node.uid, { question: inputValue($event) })"
-                  @keydown.enter.prevent="done"
-                />
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change the question: ${node.question.trim() || 'none'}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-question"
-              @click="edit('question')"
+            <ConclusionPart
+              label="Asks"
+              :field-label="`Change the question: ${node.question.trim() || 'none'}`"
+              :editing="isEditing('question')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-question"
+              field-test-id="conclusions-editor-field-question"
+              @edit="edit('question')"
+              @done="done"
             >
-              <span class="concl-part__key">Asks</span>
+              <template #edit>
+                <div class="concl-part__control">
+                  <input
+                    :value="node.question"
+                    class="concl-part__input"
+                    type="text"
+                    placeholder="the question this answers"
+                    aria-label="Question"
+                    data-autofocus
+                    :disabled="saving"
+                    data-testid="conclusions-editor-question-input"
+                    @input="updateConclusion(node.uid, { question: inputValue($event) })"
+                    @keydown.enter.prevent="done"
+                  />
+                </div>
+              </template>
               <span class="concl-part__value" :class="{ 'concl-part__value--blank': !node.question.trim() }">
                 {{ node.question.trim() || 'the question this answers' }}
               </span>
-            </button>
+            </ConclusionPart>
 
             <!-- Shows as: what it does to a row it names. -->
-            <div v-if="isEditing('outcome')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-outcome">
-              <span class="concl-part__key">Shows as</span>
-              <div class="concl-part__control concl-part__picker">
-                <AppSelect
-                  class="concl-part__outcome-select"
-                  :model-value="node.outcome"
-                  :options="OUTCOME_OPTIONS"
-                  :disabled="saving"
-                  test-id="conclusions-editor-outcome-select"
-                  @update:model-value="updateConclusion(node.uid, { outcome: toOutcome($event) })"
-                />
-                <span class="concl-part__gloss">{{ OUTCOME_GLOSS[node.outcome] }}</span>
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change how it shows: ${outcomeLabel(node.outcome)}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-outcome"
-              @click="edit('outcome')"
+            <ConclusionPart
+              label="Shows as"
+              :field-label="`Change how it shows: ${outcomeLabel(node.outcome)}`"
+              :editing="isEditing('outcome')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-outcome"
+              field-test-id="conclusions-editor-field-outcome"
+              @edit="edit('outcome')"
+              @done="done"
             >
-              <span class="concl-part__key">Shows as</span>
+              <template #edit>
+                <div class="concl-part__control concl-part__picker">
+                  <AppSelect
+                    class="concl-part__outcome-select"
+                    :model-value="node.outcome"
+                    :options="OUTCOME_OPTIONS"
+                    :disabled="saving"
+                    test-id="conclusions-editor-outcome-select"
+                    @update:model-value="updateConclusion(node.uid, { outcome: toOutcome($event) })"
+                  />
+                  <span class="concl-part__gloss">{{ OUTCOME_GLOSS[node.outcome] }}</span>
+                </div>
+              </template>
               <span class="concl-part__value">
                 {{ outcomeLabel(node.outcome) }} <span class="concl-part__gloss">{{ OUTCOME_GLOSS[node.outcome] }}</span>
               </span>
-            </button>
+            </ConclusionPart>
 
             <!-- Fix: the user's own words; Darpan never writes them. -->
-            <div v-if="isEditing('fix')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-fix">
-              <span class="concl-part__key">Fix</span>
-              <div class="concl-part__control">
-                <textarea
-                  :value="node.fix ?? ''"
-                  class="concl-part__input concl-part__textarea"
-                  rows="2"
-                  :placeholder="FIX_PLACEHOLDER"
-                  aria-label="Fix"
-                  data-autofocus
-                  :disabled="saving"
-                  data-testid="conclusions-editor-fix-input"
-                  @input="updateConclusion(node.uid, { fix: inputValue($event) || null })"
-                />
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change the fix: ${node.fix?.trim() || 'none'}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-fix"
-              @click="edit('fix')"
+            <ConclusionPart
+              label="Fix"
+              :field-label="`Change the fix: ${node.fix?.trim() || 'none'}`"
+              :editing="isEditing('fix')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-fix"
+              field-test-id="conclusions-editor-field-fix"
+              @edit="edit('fix')"
+              @done="done"
             >
-              <span class="concl-part__key">Fix</span>
+              <template #edit>
+                <div class="concl-part__control">
+                  <textarea
+                    :value="node.fix ?? ''"
+                    class="concl-part__input concl-part__textarea"
+                    rows="2"
+                    :placeholder="FIX_PLACEHOLDER"
+                    aria-label="Fix"
+                    data-autofocus
+                    :disabled="saving"
+                    data-testid="conclusions-editor-fix-input"
+                    @input="updateConclusion(node.uid, { fix: inputValue($event) || null })"
+                  />
+                </div>
+              </template>
               <span class="concl-part__value concl-part__value--fix" :class="{ 'concl-part__value--blank': !node.fix?.trim() }">
                 {{ node.fix?.trim() || FIX_PLACEHOLDER }}
               </span>
-            </button>
+            </ConclusionPart>
 
             <div class="concl__tools">
               <button
@@ -408,44 +353,33 @@
           </button>
 
           <div v-if="open === UNEXPLAINED" class="concl__body" data-testid="conclusions-editor-open">
-            <div v-if="isEditing('outcome')" class="concl-part concl-part--edit" data-testid="conclusions-editor-edit-outcome">
-              <span class="concl-part__key">Shows as</span>
-              <div class="concl-part__control concl-part__picker">
-                <AppSelect
-                  class="concl-part__outcome-select"
-                  :model-value="unexplained"
-                  :options="UNEXPLAINED_OPTIONS"
-                  :disabled="saving"
-                  test-id="conclusions-editor-outcome-select"
-                  @update:model-value="setUnexplained"
-                />
-                <span class="concl-part__gloss">{{ OUTCOME_GLOSS[unexplained] }}</span>
-              </div>
-              <button
-                type="button"
-                class="app-icon-action concl-part__done"
-                aria-label="Done with this line"
-                title="Done with this line"
-                :disabled="saving"
-                @click="done"
-              >
-                <AppIcon name="check" />
-              </button>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="concl-part"
-              :aria-label="`Change how it shows: ${outcomeLabel(unexplained)}`"
-              :disabled="saving"
-              data-testid="conclusions-editor-field-outcome"
-              @click="edit('outcome')"
+            <ConclusionPart
+              label="Shows as"
+              :field-label="`Change how it shows: ${outcomeLabel(unexplained)}`"
+              :editing="isEditing('outcome')"
+              :saving="saving"
+              edit-test-id="conclusions-editor-edit-outcome"
+              field-test-id="conclusions-editor-field-outcome"
+              @edit="edit('outcome')"
+              @done="done"
             >
-              <span class="concl-part__key">Shows as</span>
+              <template #edit>
+                <div class="concl-part__control concl-part__picker">
+                  <AppSelect
+                    class="concl-part__outcome-select"
+                    :model-value="unexplained"
+                    :options="UNEXPLAINED_OPTIONS"
+                    :disabled="saving"
+                    test-id="conclusions-editor-outcome-select"
+                    @update:model-value="setUnexplained"
+                  />
+                  <span class="concl-part__gloss">{{ OUTCOME_GLOSS[unexplained] }}</span>
+                </div>
+              </template>
               <span class="concl-part__value">
                 {{ outcomeLabel(unexplained) }} <span class="concl-part__gloss">{{ OUTCOME_GLOSS[unexplained] }}</span>
               </span>
-            </button>
+            </ConclusionPart>
           </div>
         </section>
       </div>
@@ -507,6 +441,7 @@
 </template>
 
 <script setup lang="ts">
+import ConclusionPart from '../../components/reconciliation/ConclusionPart.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink, onBeforeRouteLeave, useRouter } from 'vue-router'
@@ -897,34 +832,13 @@ onBeforeUnmount(() => {
   padding: 0 var(--space-3) var(--space-3) calc(2.6rem + var(--space-3) * 2);
 }
 
+/* The frame, press and tint are .app-plain-row (style.css, S99-115). */
 .concl-part {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-}
-
-button.concl-part {
-  cursor: pointer;
-  /* Read-plain hover is a tint and nothing else (playbook: Motion). */
-  transition: background-color var(--motion-base) var(--ease-out);
-}
-
-button.concl-part:hover:not(:disabled),
-button.concl-part:focus-visible {
-  background: color-mix(in oklab, var(--text) 5%, transparent);
-}
-
-button.concl-part:disabled {
-  cursor: default;
 }
 
 .concl-part--edit {
@@ -939,11 +853,12 @@ button.concl-part:disabled {
   padding-right: 0;
 }
 
-.concl-part__key {
+/* :deep, because ConclusionPart renders its key and Done itself (S99-115); the page's own lines part has them too. */
+:deep(.concl-part__key) {
   color: var(--text-muted);
 }
 
-.concl-part--edit .concl-part__key,
+.concl-part--edit :deep(.concl-part__key),
 .concl-part__key--lines {
   padding-top: var(--space-2);
 }
@@ -995,7 +910,7 @@ button.concl-part:disabled {
   resize: vertical;
 }
 
-.concl-part__done {
+:deep(.concl-part__done) {
   margin-top: var(--space-1);
 }
 
@@ -1042,7 +957,7 @@ button.concl-part:disabled {
     gap: var(--space-1);
   }
 
-  .concl-part--edit .concl-part__done {
+  .concl-part--edit :deep(.concl-part__done) {
     justify-self: start;
   }
 

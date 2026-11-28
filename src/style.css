@@ -435,6 +435,34 @@ button.app-pill-tab[aria-pressed='true'] {
   background: color-mix(in oklab, var(--surface-2) 80%, var(--text) 20%);
 }
 
+/* A line that reads as plain text and becomes its editor when pressed: a conclusion's condition line and its parts
+   (S99-115; each drew it). button.app-plain-row adds the press: the cursor, a tint and nothing else (playbook:
+   Motion), and a border kept transparent on hover, as each scoped rule once outranked button:hover. */
+.app-plain-row {
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.app-plain-row {
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+button.app-plain-row:hover:not(:disabled),
+button.app-plain-row:focus-visible {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+}
+
+button.app-plain-row:disabled {
+  cursor: default;
+}
+
 .app-shell {
   max-width: 1220px;
   margin: 0 auto;

@@ -5,7 +5,7 @@
   <button
     v-if="!editing"
     type="button"
-    class="conclusion-line"
+    class="conclusion-line app-plain-row"
     :disabled="disabled"
     :aria-label="`Change this line: ${text}`"
     data-testid="conclusion-line"
@@ -437,30 +437,12 @@ function emitNumber(event: Event): void {
 </script>
 
 <style scoped>
+/* The frame, press and tint are .app-plain-row (style.css, S99-115). */
 .conclusion-line {
   width: 100%;
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  /* Read-plain hover is a tint and nothing else (playbook: Motion). */
-  transition: background-color var(--motion-base) var(--ease-out);
-}
-
-.conclusion-line:hover:not(:disabled),
-.conclusion-line:focus-visible {
-  background: color-mix(in oklab, var(--text) 5%, transparent);
-}
-
-.conclusion-line:disabled {
-  cursor: default;
 }
 
 .conclusion-line__conn {
