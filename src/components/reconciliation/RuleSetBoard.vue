@@ -75,7 +75,7 @@
         role="button"
         tabindex="0"
         :class="[
-          'ruleset-field-item',
+          'ruleset-field-item', 'app-field-pill',
           {
             'ruleset-field-item--connection-active': isConnectionFieldHighlighted(side, field.fieldPath),
             'ruleset-field-item--rule-active': isActiveRuleField(side, field.fieldPath),
@@ -1769,11 +1769,7 @@ onBeforeUnmount(() => {
   gap: 0.12rem;
   min-height: 2.75rem;
   width: 100%;
-  padding: var(--space-1-5) var(--space-2);
-  border-radius: var(--radius-pill);
-  /* The pill is a div, not a <button>, so it does not pick up the global button border: it is spelled out here. */
-  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--text) 20%);
-  background: color-mix(in oklab, var(--surface-2) 88%, var(--surface));
+  /* The pill itself (padding, border, radius, background, hover) is .app-field-pill (style.css, S99-138). */
   text-align: center;
   cursor: var(--ruleset-pen-cursor) !important;
   user-select: none;
@@ -1789,10 +1785,6 @@ onBeforeUnmount(() => {
 .ruleset-field-item:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 68%, transparent);
   outline-offset: 2px;
-}
-
-.ruleset-field-item:hover {
-  background: color-mix(in oklab, var(--surface-2) 80%, var(--text) 20%);
 }
 
 .ruleset-field-item--connection-active {

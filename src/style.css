@@ -422,6 +422,19 @@ button.app-pill-tab[aria-pressed='true'] {
   color: var(--accent-ink);
 }
 
+/* A field or question pill: the rules board's field and the run flowchart's question node (S99-138; the node copied
+   the field). Spelled out because the field is a div, not a <button>. Each keeps its layout, size and states. */
+.app-field-pill {
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--text) 20%);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--surface-2) 88%, var(--surface));
+}
+
+.app-field-pill:hover {
+  background: color-mix(in oklab, var(--surface-2) 80%, var(--text) 20%);
+}
+
 .app-shell {
   max-width: 1220px;
   margin: 0 auto;

@@ -23,7 +23,7 @@
         <button
           v-if="box.kind !== 'finding'"
           type="button"
-          :class="['flowchart-node', { 'flowchart-node--selected': box.questionId === selectedId }]"
+          :class="['flowchart-node', 'app-field-pill', { 'flowchart-node--selected': box.questionId === selectedId }]"
           :style="boxStyle(box)"
           :title="nodeTitle(box.questionId)"
           :data-testid="`flowchart-box-${box.questionId}`"
@@ -165,7 +165,7 @@ function edgeLabel(edge: FlowchartEdge): string {
 .flowchart-edge--no, .flowchart-edge--why { stroke-dasharray: 7 7; }
 .flowchart-edge-label { fill: var(--text-muted); font-size: var(--type-table-head-size); font-variant-numeric: tabular-nums; }
 
-/* Question node: the rules board's field pill (.ruleset-field-item), one line, ellipsis. */
+/* Question node: the rules board's field pill (.app-field-pill, style.css), one line, ellipsis. */
 .flowchart-node {
   position: absolute;
   display: flex;
@@ -173,16 +173,12 @@ function edgeLabel(edge: FlowchartEdge): string {
   justify-content: space-between;
   gap: var(--space-2);
   min-height: 0;
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--text) 20%);
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--surface-2) 88%, var(--surface));
   color: var(--text);
   text-align: left;
 }
+/* On hover the node's border darkens too (the pill's hover background comes from .app-field-pill). */
 .flowchart-node:hover {
   border-color: color-mix(in oklab, var(--border) 64%, var(--text) 36%);
-  background: color-mix(in oklab, var(--surface-2) 80%, var(--text) 20%);
 }
 .flowchart-node--selected {
   border-color: color-mix(in oklab, var(--accent) 42%, var(--text));
