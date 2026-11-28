@@ -172,6 +172,8 @@ import {
 } from '../../lib/reconciliationAutomationDraft'
 import {
   buildCreateRuleSetRunPayload,
+  missingPathRefusal,
+  rulesMissingAPath,
   fieldSharesRecordRoot,
   type ReconciliationCreateFlowStepId,
   type ReconciliationRuleSetDraft,
@@ -1746,10 +1748,17 @@ async function createRun(): Promise<void> {
   submitController = new AbortController()
   const submitSignal = submitController.signal
 
+  // rules/exclusions live only on the shared draft store by the time we get here — the board
+  // that drew them takes no props and emits nothing (see boardDraftExtras above).
+  const draftForPayload: ReconciliationRuleSetDraft = { ...activeDraft.value, ...boardDraftExtras() }
+  // DAR-OPS-029 S99-101 (OC222): a rule missing a field is never sent half; the board marks it and the create waits.
+  const incomplete = rulesMissingAPath(draftForPayload)
+  if (incomplete.length) {
+    pageError.value = missingPathRefusal(incomplete)
+    return
+  }
+
   try {
-    // rules/exclusions live only on the shared draft store by the time we get here — the board
-    // that drew them takes no props and emits nothing (see boardDraftExtras above).
-    const draftForPayload: ReconciliationRuleSetDraft = { ...activeDraft.value, ...boardDraftExtras() }
     const response = await reconciliationFacade.createRuleSetRun(buildCreateRuleSetRunPayload(draftForPayload), submitSignal)
     if (!response.savedRun?.savedRunId) {
       throw new Error('Missing saved run identifier.')

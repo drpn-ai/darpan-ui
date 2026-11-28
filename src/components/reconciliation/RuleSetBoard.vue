@@ -1,6 +1,22 @@
 <template>
   <InlineValidation v-if="loadError" tone="error" :message="loadError" />
 
+  <!-- DAR-OPS-029 S99-101 (OC222): a stored rule missing a field has no line to draw, so it is named here with its delete; the
+       save waits until every rule has a field on both sides. -->
+  <ul v-if="incompleteRules.length" class="ruleset-incomplete-rules" aria-label="Rules missing a field">
+    <li v-for="rule in incompleteRules" :key="`incomplete-${rule.id}`" class="ruleset-incomplete-rule">
+      <span>#{{ rule.sequenceNum }}{{ rule.ruleName ? ` ${rule.ruleName}` : '' }} needs a field on both sides</span>
+      <button
+        type="button"
+        class="app-icon-action app-icon-action--danger"
+        aria-label="Delete rule"
+        @click="deleteRule(rule.id)"
+      >
+        <AppIcon name="trash" />
+      </button>
+    </li>
+  </ul>
+
   <div
     ref="boardRef"
     :class="[
@@ -23,7 +39,7 @@
       aria-hidden="true"
     >
       <path
-        v-for="rule in orderedRules"
+        v-for="rule in drawnRules"
         :key="rule.id"
         :class="['ruleset-editor-line', { 'ruleset-editor-line--active': isRuleActive(rule) }]"
         :d="ruleLinePath(rule)"
@@ -125,7 +141,7 @@
     </section>
 
     <button
-      v-for="rule in orderedRules"
+      v-for="rule in drawnRules"
       :key="`operator-${rule.id}`"
       type="button"
       :aria-label="`Edit rule ${rule.sequenceNum}`"
@@ -541,6 +557,10 @@ const file2Title = computed(() => reconciliationSystemTitle(draft.value, 'file2'
 const file1Fields = computed(() => withPrimaryField(loadedFields.value.file1, draft.value?.file1PrimaryIdExpression?.[0]))
 const file2Fields = computed(() => withPrimaryField(loadedFields.value.file2, draft.value?.file2PrimaryIdExpression?.[0]))
 const orderedRules = computed(() => [...rules.value].sort((left, right) => left.sequenceNum - right.sequenceNum || left.id.localeCompare(right.id)))
+/** DAR-OPS-029 S99-101 (OC222): a rule is drawn only with a field on both sides; one missing a field is listed instead. */
+const isCompleteRule = (rule: RuleConnection): boolean => Boolean(rule.file1FieldPath?.trim() && rule.file2FieldPath?.trim())
+const drawnRules = computed(() => orderedRules.value.filter(isCompleteRule))
+const incompleteRules = computed(() => orderedRules.value.filter((rule) => !isCompleteRule(rule)))
 const boardMinHeight = computed(() => Math.max(430, FIELD_ROW_TOP + (Math.max(file1Fields.value.length, file2Fields.value.length, 3) * FIELD_ROW_PITCH) + 96))
 const isDrawing = computed(() => pendingConnection.value?.drawing === true)
 const editingRule = computed(() => orderedRules.value.find((rule) => rule.id === editingRuleId.value) ?? null)
@@ -1433,13 +1453,17 @@ function applyRuleEdit(): void {
   closeRuleEditor()
 }
 
+function deleteRule(ruleId: string): void {
+  rules.value = normalizeRuleSequences(rules.value.filter((candidate) => candidate.id !== ruleId))
+  void nextTick(updateLineLayout)
+}
+
 function deleteEditingRule(): void {
   const rule = editingRule.value
   if (!rule) return
 
-  rules.value = normalizeRuleSequences(rules.value.filter((candidate) => candidate.id !== rule.id))
   closeRuleEditor()
-  void nextTick(updateLineLayout)
+  deleteRule(rule.id)
 }
 
 function handleWindowPointerDown(event: Event): void {
@@ -1723,6 +1747,22 @@ onBeforeUnmount(() => {
 /* Bare text under the line, not a bordered box centred on it. A box with a background sat exactly
    where the ghost runs, so it hid the line it was captioning; a box with a border and a radius on a
    board of rounded pills read as a third field rather than as a hint. */
+.ruleset-incomplete-rules {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.ruleset-incomplete-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--type-table-head-size);
+}
+
 .ruleset-ghost-caption {
   position: absolute;
   z-index: 2;

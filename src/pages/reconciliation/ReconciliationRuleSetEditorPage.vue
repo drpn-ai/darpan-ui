@@ -53,9 +53,10 @@ import { reconciliationFacade } from '../../lib/api/facade'
 import type { SaveRuleSetRunResponse } from '../../lib/api/types'
 import {
   buildSaveRuleSetRunPayload,
+  missingPathRefusal,
+  rulesMissingAPath,
   savedRunRuleToDraftRule,
   type ReconciliationRuleSetDraft,
-  type ReconciliationRuleSetDraftRule,
 } from '../../lib/reconciliationRuleSetDraft'
 import { useMascotStore } from '../../stores/mascot'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
@@ -101,9 +102,7 @@ function adoptSavedRules(savedRunId: string, edits: BoardEdits, response: SaveRu
   if (!Array.isArray(savedRules) || !held || !stillHolds(savedRunId, edits)) return
   draftStore.setRuleSetDraft({
     ...held.draft,
-    rules: savedRules
-      .map(savedRunRuleToDraftRule)
-      .filter((rule): rule is ReconciliationRuleSetDraftRule => rule !== null),
+    rules: savedRules.map(savedRunRuleToDraftRule),
   }, held.resumeStepId)
 }
 
@@ -147,6 +146,12 @@ async function raiseRefusedSave(leaving: Promise<unknown>, error: unknown, edite
 
 async function finishRuleEdit(): Promise<void> {
   if (!draft.value || loadingFields.value) return
+  // DAR-OPS-029 S99-101 (OC222): a rule missing a field stays on the board, marked; the save waits until each has both.
+  const incomplete = rulesMissingAPath(draft.value)
+  if (incomplete.length) {
+    pageError.value = missingPathRefusal(incomplete)
+    return
+  }
 
   loadingFields.value = true
   pageError.value = null

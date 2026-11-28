@@ -194,11 +194,14 @@ export function readReconciliationRuleExpressionPreActions(expression: string | 
   return readRuleExpression(expression).preActions ?? []
 }
 
-/** A stored rule as the board edits it; a rule missing either field path is left out. */
-export function savedRunRuleToDraftRule(rule: SavedRunRule, index: number): ReconciliationRuleSetDraftRule | null {
-  const file1FieldPath = rule.file1FieldPath?.trim()
-  const file2FieldPath = rule.file2FieldPath?.trim()
-  if (!file1FieldPath || !file2FieldPath) return null
+/**
+ * A stored rule as the board edits it: the one stored-rule mapper (savedRunEditorRoute reuses it). DAR-OPS-029 S99-101
+ * (OC222): a rule missing a field path (blank or whitespace) is kept with that path empty, never left out: the board marks
+ * it, and a save refuses until it has a path on both sides or is deleted (rulesMissingAPath), so no save deletes it unseen.
+ */
+export function savedRunRuleToDraftRule(rule: SavedRunRule, index: number): ReconciliationRuleSetDraftRule {
+  const file1FieldPath = rule.file1FieldPath?.trim() ?? ''
+  const file2FieldPath = rule.file2FieldPath?.trim() ?? ''
 
   const preActions = normalizePreActions(rule.preActions)
   return {
@@ -305,9 +308,30 @@ export function buildSaveRuleSetRunPayload(draft: ReconciliationRuleSetDraft): S
   }
 }
 
-export function buildRuleSetRulePayloads(draft: ReconciliationRuleSetDraft): RuleSetRulePayload[] {
+/** DAR-OPS-029 S99-101 (OC222). The rules a save refuses on: a live rule (sequenceNum above 0) missing a field path on either side. */
+export function rulesMissingAPath(draft: Pick<ReconciliationRuleSetDraft, 'rules'>): ReconciliationRuleSetDraftRule[] {
   return [...(draft.rules ?? [])]
-    .filter((rule) => rule.sequenceNum > 0 && rule.file1FieldPath.trim() && rule.file2FieldPath.trim())
+    .filter((rule) => rule.sequenceNum > 0 && (!rule.file1FieldPath?.trim() || !rule.file2FieldPath?.trim()))
+    .sort((left, right) => left.sequenceNum - right.sequenceNum)
+}
+
+/** What a refused save says, naming each rule by its number (and name, when it has one). */
+export function missingPathRefusal(rules: ReadonlyArray<ReconciliationRuleSetDraftRule>): string {
+  const names = rules.map((rule) => `#${rule.sequenceNum}${rule.ruleName?.trim() ? ` (${rule.ruleName.trim()})` : ''}`)
+  if (names.length === 1) return `Rule ${names[0]} needs a field on both sides. Draw it again or delete it, then save.`
+  const listed = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `Rules ${listed} need a field on both sides. Draw them again or delete them, then save.`
+}
+
+/**
+ * The rules as save#RuleSetRun takes them. A rule missing a path is never dropped (that deleted it on the server unseen):
+ * every save site refuses first with missingPathRefusal, and this throws as the last guard if one ever does not.
+ */
+export function buildRuleSetRulePayloads(draft: ReconciliationRuleSetDraft): RuleSetRulePayload[] {
+  const incomplete = rulesMissingAPath(draft)
+  if (incomplete.length) throw new Error(missingPathRefusal(incomplete))
+  return [...(draft.rules ?? [])]
+    .filter((rule) => rule.sequenceNum > 0)
     .sort((left, right) => left.sequenceNum - right.sequenceNum)
     .map((rule, index) => {
       const operator = normalizeRuleOperator(rule.operator)

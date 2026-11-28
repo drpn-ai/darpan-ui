@@ -5,9 +5,8 @@ import { readQueryOnce } from './api/readCache'
 import type { SourceExtractOptions } from './api/authoringTypes'
 import type { SavedRunSummary, SavedRunSystemOption } from './api/types'
 import {
-  normalizePreActions,
-  readReconciliationRuleExpressionPreActions,
   type ReconciliationRuleSetDraft,
+  savedRunRuleToDraftRule,
 } from './reconciliationRuleSetDraft'
 import { normalizeExcludeFilters, type SourceExcludeFilter } from './sourceExcludeFilters'
 import { resolveRecordLabel } from './utils/recordLabel'
@@ -141,27 +140,8 @@ export function buildRuleSetDraft(row: SavedRunSummary): ReconciliationRuleSetDr
     file2PrimaryIdExpression,
     file1ExtractOptions: storedExtractOptions(file1Option),
     file2ExtractOptions: isSingleSided ? undefined : storedExtractOptions(file2Option),
-    rules: row.rules?.map((rule, index) => {
-      const directPreActions = normalizePreActions(rule.preActions)
-      const preActions = directPreActions.length
-        ? directPreActions
-        : readReconciliationRuleExpressionPreActions(rule.expression)
-      return {
-        ruleId: rule.ruleId,
-        file1FieldPath: rule.file1FieldPath ?? '',
-        file2FieldPath: rule.file2FieldPath ?? '',
-        operator: rule.operator || '=',
-        sequenceNum: rule.sequenceNum ?? index + 1,
-        preActions: preActions.length ? preActions : undefined,
-        ruleName: rule.ruleName ?? undefined,
-        ruleText: rule.ruleText,
-        ruleLogic: rule.ruleLogic,
-        ruleType: rule.ruleType,
-        expression: rule.expression,
-        enabled: rule.enabled,
-        severity: rule.severity,
-      }
-    }).filter((rule) => rule.file1FieldPath && rule.file2FieldPath),
+    // DAR-OPS-029 S99-101 (OC222): the one stored-rule mapper; a rule missing a path is kept for the board to mark.
+    rules: row.rules?.map(savedRunRuleToDraftRule),
     // Hydrate persisted exclusions. `undefined` (key absent from the wire) must stay `undefined`
     // rather than becoming `[]`: the save contract reads an explicit empty array as "clear this
     // side", so defaulting here would let merely opening a run wipe its exclusions. Leaving these

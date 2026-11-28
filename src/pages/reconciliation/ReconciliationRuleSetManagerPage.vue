@@ -317,6 +317,8 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
 import {
   buildSaveRuleSetRunPayload,
+  missingPathRefusal,
+  rulesMissingAPath,
   draftSideValue,
   formatReconciliationFieldKey,
   normalizeReconciliationFieldPath,
@@ -619,6 +621,12 @@ function setReadOption(row: ReadOptionRow, on: boolean): void {
   const draftValue = draft.value
   if (!draftValue || !canEditTenantSettings.value) return
   readOptionError.value = ''
+  // DAR-OPS-029 S99-101 (OC222): this save sends the run's rules too, so it waits while any rule is missing a field.
+  const incomplete = rulesMissingAPath(draftValue)
+  if (incomplete.length) {
+    readOptionError.value = missingPathRefusal(incomplete)
+    return
+  }
   // The run this switch was pressed on: a save still queued when another run's draft opens must not save that one.
   const runId = draftValue.savedRunId
   draftStore.setRuleSetDraft(withReadOption(draftValue, row, on), draftState.value?.resumeStepId ?? null)

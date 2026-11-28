@@ -98,6 +98,38 @@ describe('RuleSetBoard with CSV column lists', () => {
     wrapper.unmount()
   })
 
+  // DAR-OPS-029 S99-101 (OC222): a stored rule missing a field is kept, listed by name with its delete, and never drawn.
+  it('lists a rule missing a field instead of drawing it, and its delete removes it from the draft', async () => {
+    flattenJsonSchema.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      fieldList: [{ fieldPath: 'orderId', type: 'string', required: true }, { fieldPath: 'status', type: 'string', required: false }],
+    })
+    const draft = {
+      runName: 'CSV vs CSV',
+      file1SystemEnumId: 'SHOPIFY', file1SystemLabel: 'SHOPIFY', file1FileTypeEnumId: 'DftCsv', file1JsonSchemaId: 'SchemaFlatCsvOne',
+      file1SchemaFileName: 'orders-a.csv', file1PrimaryIdExpression: ['orderId'],
+      file2SystemEnumId: 'OMS', file2SystemLabel: 'OMS', file2FileTypeEnumId: 'DftCsv', file2JsonSchemaId: 'SchemaFlatCsvTwo',
+      file2SchemaFileName: 'orders-b.csv', file2PrimaryIdExpression: ['orderId'],
+      rules: [
+        { ruleId: 'R1', file1FieldPath: 'orderId', file2FieldPath: 'orderId', operator: '=', sequenceNum: 1 },
+        { ruleId: 'R2', file1FieldPath: '', file2FieldPath: 'status', operator: '=', sequenceNum: 2, ruleName: 'Totals' },
+      ],
+    }
+    draftStoreState.ruleSetDraftState = { resumeStepId: null, draft }
+
+    const wrapper = mount(RuleSetBoard)
+    await flushPromises()
+
+    expect(wrapper.findAll('.ruleset-incomplete-rule').map((row) => row.text())).toEqual(['#2 Totals needs a field on both sides'])
+    expect(wrapper.find('[data-testid="ruleset-rule-operator-R1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ruleset-rule-operator-R2"]').exists()).toBe(false)
+
+    await wrapper.get('.ruleset-incomplete-rule button[aria-label="Delete rule"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.ruleset-incomplete-rules').exists()).toBe(false)
+    expect((draft.rules as Array<{ ruleId: string }>).map((rule) => rule.ruleId)).toEqual(['R1'])
+  })
+
   it('titles each column with the system family, not the endpoint it reads through', async () => {
     // Endpoint-level systems (OMS_RETURNS, SHOPIFY_RETURN_REFS) make the side's own systemLabel
     // name the ENDPOINT -- "HotWax Returns (Reconciliation API)". The board asks how to compare two
@@ -251,7 +283,9 @@ describe('RuleSetBoard with SuiteQL query sides', () => {
       file1PrimaryIdExpression: ['$.records[*].amount'],
       file2SystemEnumId: 'NETSUITE_SUITEQL', file2SourceTypeEnumId: 'AUT_SRC_API', file2SourceConfigId: 'NS_RETURN_MEMO',
       file2PrimaryIdExpression: ['$.records[*].amount'],
+      // A draft rule carries its paths at the top level, as savedRunRuleToDraftRule maps them (OC222: one missing them is listed, not drawn).
       rules: [{ id: 'r1', ruleId: 'r1', sequenceNum: 1, ruleType: 'FIELD_COMPARISON', enabled: 'Y', ruleText: 'amount = amount',
+        file1FieldPath: '$.records[*].amount', file2FieldPath: '$.records[*].amount', operator: '=',
         expression: JSON.stringify({ type: 'FIELD_COMPARISON', file1FieldPath: '$.records[*].amount', file2FieldPath: '$.records[*].amount', operator: '=' }) }],
     } }
     const wrapper = mount(RuleSetBoard, { attachTo: document.body })

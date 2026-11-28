@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildRuleSetDraft, storedExtractOptions } from '../savedRunEditorRoute'
-import { buildRuleSetRulePayloads, buildSaveRuleSetRunPayload } from '../reconciliationRuleSetDraft'
-import type { SavedRunSummary, SavedRunSystemOption } from '../api/types'
+import { buildRuleSetRulePayloads, buildSaveRuleSetRunPayload, missingPathRefusal, rulesMissingAPath, savedRunRuleToDraftRule } from '../reconciliationRuleSetDraft'
+import type { SavedRunRule, SavedRunSummary, SavedRunSystemOption } from '../api/types'
 
 function createSystemOption(overrides: Partial<SavedRunSystemOption> = {}): SavedRunSystemOption {
   return {
@@ -284,5 +284,40 @@ describe('buildRuleSetDraft', () => {
 
     expect(named?.ruleName).toBe('Fulfillment Sync')
     expect(unnamed).not.toHaveProperty('ruleName')
+  })
+})
+
+// DAR-OPS-029 S99-101 (OC222). One stored-rule mapper (reconciliationRuleSetDraft's); a rule missing a path is kept, so the
+// board can mark it and a save refuses instead of deleting it.
+describe('stored rules with a blank path (OC222)', () => {
+  const stored = [
+    { ruleId: 'R1', file1FieldPath: 'orderId', file2FieldPath: 'id', operator: '=', sequenceNum: 1 },
+    { ruleId: 'R2', file1FieldPath: '  ', file2FieldPath: 'total', operator: '=', sequenceNum: 2, ruleName: 'Totals' },
+    { ruleId: 'R3', file1FieldPath: 'sku', file2FieldPath: undefined, operator: ' > ', sequenceNum: 3 },
+  ]
+  const run = () => createSavedRun({
+    rules: stored,
+    systemOptions: [
+      createSystemOption({ enumId: 'OMS', fileSide: 'FILE_1', idFieldExpression: 'orderId' }),
+      createSystemOption({ enumId: 'SHOPIFY', fileSide: 'FILE_2', idFieldExpression: 'id' }),
+    ],
+  } as Partial<SavedRunSummary>)
+
+  it('keeps every stored rule, a blank or whitespace path as an empty one, exactly as the single mapper maps it', () => {
+    const draft = buildRuleSetDraft(run())!
+    expect(draft.rules?.map((rule) => [rule.ruleId, rule.file1FieldPath, rule.file2FieldPath])).toEqual([
+      ['R1', 'orderId', 'id'], ['R2', '', 'total'], ['R3', 'sku', ''],
+    ])
+    expect(draft.rules).toEqual(stored.map((rule, index) => savedRunRuleToDraftRule(rule as SavedRunRule, index)))
+    expect(draft.rules?.[2]?.operator).toBe('>')
+  })
+
+  it('names the rules missing a path, and a save refuses rather than dropping them', () => {
+    const draft = buildRuleSetDraft(run())!
+    expect(rulesMissingAPath(draft).map((rule) => rule.sequenceNum)).toEqual([2, 3])
+    expect(missingPathRefusal(rulesMissingAPath(draft))).toBe('Rules #2 (Totals) and #3 need a field on both sides. Draw them again or delete them, then save.')
+    expect(missingPathRefusal(rulesMissingAPath({ ...draft, rules: draft.rules?.slice(0, 2) }))).toBe('Rule #2 (Totals) needs a field on both sides. Draw it again or delete it, then save.')
+    expect(() => buildSaveRuleSetRunPayload(draft)).toThrow(/need a field on both sides/)
+    expect(() => buildRuleSetRulePayloads({ ...draft, rules: draft.rules?.slice(0, 1) })).not.toThrow()
   })
 })
