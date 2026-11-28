@@ -38,7 +38,7 @@
           <template #header>
             <h2 v-explain="'syncPulsePastAllowance'" class="static-page-section-heading">Past allowance</h2>
           </template>
-          <div v-if="pastRows.length" class="sync-pair-rows" data-testid="sync-pair-past-orders">
+          <div v-if="pastRows.length" class="sync-pair-rows static-row-list" data-testid="sync-pair-past-orders">
             <div class="sync-pair-row sync-pair-row--head" data-testid="sync-pair-past-head">
               <span v-explain="'syncPastOrder'" class="sync-pair-row__head-label">Order</span>
               <span v-explain="'syncPastCreated'" class="sync-pair-row__head-label">Created</span>
@@ -863,15 +863,6 @@ onBeforeUnmount(() => {
 }
 
 /* The orders past the allowance as a bordered list of even rows, like a peak period's run times. */
-.sync-pair-rows {
-  display: grid;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-  overflow: hidden;
-  font-size: var(--static-tile-text-size);
-}
-
 .sync-pair-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);

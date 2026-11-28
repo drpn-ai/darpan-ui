@@ -28,7 +28,7 @@
         <template #header>
           <h2 v-explain="section.explain" class="static-page-section-heading">{{ section.heading }}</h2>
         </template>
-        <div class="peak-rows" :data-testid="section.testId">
+        <div class="peak-rows static-row-list" :data-testid="section.testId">
           <div class="peak-row peak-row--head">
             <span v-explain="'peakSyncPair'" class="peak-row__head-label">Pair</span>
             <span v-explain="'peakRunNormal'" class="peak-row__head-label">Normal</span>
@@ -71,7 +71,7 @@
             </button>
           </div>
         </template>
-        <div v-if="runRows.length" class="peak-rows" data-testid="peak-run-times">
+        <div v-if="runRows.length" class="peak-rows static-row-list" data-testid="peak-run-times">
           <div class="peak-row peak-row--head">
             <span v-explain="'peakRunTarget'" class="peak-row__head-label">Run</span>
             <span v-explain="'peakRunNormal'" class="peak-row__head-label">Normal</span>
@@ -104,7 +104,7 @@
         <template #header>
           <h2 v-explain="'peakHeldRuns'" class="static-page-section-heading">Waits for peak hours</h2>
         </template>
-        <div class="peak-rows" data-testid="peak-held-runs">
+        <div class="peak-rows static-row-list" data-testid="peak-held-runs">
           <div v-for="(held, index) in heldRuns" :key="index" class="peak-row" data-testid="peak-held-run">
             <span>{{ held.targetLabel }}</span>
             <span class="peak-row__soft">{{ held.normalTime }}</span>
@@ -953,15 +953,6 @@ onBeforeUnmount(() => {
 }
 
 /* The run times and the runs that wait as bordered lists of even rows: run, its usual time, this period. */
-.peak-rows {
-  display: grid;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-  overflow: hidden;
-  font-size: var(--static-tile-text-size);
-}
-
 .peak-row {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
