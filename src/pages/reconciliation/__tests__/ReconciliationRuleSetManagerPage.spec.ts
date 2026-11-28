@@ -323,7 +323,6 @@ describe('ReconciliationRuleSetManagerPage', () => {
           description: 'Test OMS',
           companyUserGroupId: 'tenant-a',
           baseUrl: 'https://test-maarg.hotwax.io',
-          ordersPath: '/rest/s1/oms/orders',
           timeZone: 'America/New_York',
           authType: 'basic',
           hasUsername: true,

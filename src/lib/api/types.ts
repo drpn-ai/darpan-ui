@@ -491,7 +491,6 @@ export interface OmsRestSourceConfigRecord {
   companyUserGroupId?: string
   companyLabel?: string
   baseUrl: string
-  ordersPath: string
   timeZone: string
   authType: string
   hasUsername?: boolean
