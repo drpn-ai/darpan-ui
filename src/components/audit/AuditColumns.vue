@@ -181,12 +181,12 @@
       <section class="audit-col audit-col--detail" :class="isHealth ? 'audit-col--3' : 'audit-col--4'" aria-label="Detail" :data-testid="isHealth ? 'audit-source-detail' : undefined">
         <!-- DAR-UI-108. Its own content and the agent, one tab each, only when the agent is on. -->
         <div v-if="agent && !wide" class="audit-detail-tabs" role="tablist" aria-label="Show" data-testid="audit-detail-tabs">
-          <button type="button" role="tab" class="audit-detail-tab" :aria-selected="agentShown ? 'false' : 'true'" data-testid="audit-tab-detail" @click="emit('agent', false)">{{ detailTabLabel }}</button>
-          <button type="button" role="tab" class="audit-detail-tab" :aria-selected="agentShown ? 'true' : 'false'" data-testid="audit-tab-agent" @click="emit('agent', true)">Agent</button>
+          <button type="button" role="tab" class="audit-detail-tab app-pill-tab" :aria-selected="agentShown ? 'false' : 'true'" data-testid="audit-tab-detail" @click="emit('agent', false)">{{ detailTabLabel }}</button>
+          <button type="button" role="tab" class="audit-detail-tab app-pill-tab" :aria-selected="agentShown ? 'true' : 'false'" data-testid="audit-tab-agent" @click="emit('agent', true)">Agent</button>
         </div>
         <!-- DAR-UI-145. Wide: the agent opens in its own column beside this one, so one switch, not two tabs. -->
         <div v-if="agent && wide" class="audit-detail-tabs">
-          <button type="button" class="audit-detail-tab" :aria-pressed="agentOpen ? 'true' : 'false'" data-testid="audit-agent-toggle" @click="emit('agent', !agentOpen)">Agent</button>
+          <button type="button" class="audit-detail-tab app-pill-tab" :aria-pressed="agentOpen ? 'true' : 'false'" data-testid="audit-agent-toggle" @click="emit('agent', !agentOpen)">Agent</button>
         </div>
         <div v-if="agent && !wide" v-show="agentShown" class="audit-agent-slot" data-testid="audit-agent-slot"><slot name="agent" :card="agentCard" /></div>
         <template v-if="!agentShown">
@@ -1396,21 +1396,6 @@ function statementText(id: string): string {
 
 .audit-detail-tab {
   min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--type-label-size);
-  cursor: pointer;
-}
-
-.audit-detail-tab[aria-selected='true'],
-.audit-detail-tab[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .audit-agent-slot {

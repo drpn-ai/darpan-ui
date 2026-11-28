@@ -84,7 +84,7 @@
             v-for="pill in pills"
             :key="pill.id"
             type="button"
-            class="audit-filter"
+            class="audit-filter app-pill-tab"
             :class="{ 'audit-filter--on': pill.id === filter, 'audit-filter--empty': pill.id === 'notChecked', 'audit-filter--apart': pill.id === 'notChecked' }"
             :aria-pressed="pill.id === filter ? 'true' : 'false'"
             :data-testid="`audit-filter-${pill.id}`"
@@ -1111,30 +1111,20 @@ async function lookUpOrders(options: { force?: boolean } = {}): Promise<void> {
   gap: var(--space-1-5);
   /* The search box's and AppSelect's height, so the row reads as one line. */
   min-height: 2.55rem;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--type-label-size);
-  cursor: pointer;
   transition: background var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
 }
 
+/* Dashed always; its dim border only while not chosen, so a chosen one takes the pill's accent as before. */
 .audit-filter--empty {
   border-style: dashed;
+}
+
+.audit-filter--empty:not([aria-pressed='true']) {
   border-color: var(--text-dim);
 }
 
 .audit-filter--apart {
   margin-left: var(--space-2);
-}
-
-.audit-filter--on {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .audit-filter-count {

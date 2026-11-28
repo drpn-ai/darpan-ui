@@ -401,6 +401,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* A pill-shaped tab or filter: the audit's filter pills and its detail/agent tabs (S99-116; each page drew it).
+   button.app-pill-tab, after button:hover, so hovering a pill changes nothing, as when each page's scoped rule
+   outranked it. Each pill keeps its own height and layout. */
+button.app-pill-tab {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-label-size);
+  cursor: pointer;
+}
+
+button.app-pill-tab[aria-selected='true'],
+button.app-pill-tab[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 .app-shell {
   max-width: 1220px;
   margin: 0 auto;
