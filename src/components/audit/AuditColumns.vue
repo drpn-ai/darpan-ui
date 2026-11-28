@@ -438,6 +438,18 @@
                       <span class="audit-row-sub">{{ otherLineWhy(other) }}</span>
                       <span class="audit-row-sub"></span>
                     </li>
+                    <!-- DAR-OPS-029 S99-012. The read keeps 60 lines of an order per side: the rest, counted per system, so an
+                         order past the cap never reads as whole. Other lines of the order too, so the same anchor. -->
+                    <li
+                      v-for="left in omittedLines"
+                      :key="`left-${left.why}`"
+                      class="audit-line audit-line--other"
+                      data-testid="audit-order-other-line"
+                    >
+                      <span>{{ left.label }}</span>
+                      <span class="audit-row-sub">{{ left.why }}</span>
+                      <span class="audit-row-sub"></span>
+                    </li>
                   </ul>
                 </template>
 
@@ -865,7 +877,7 @@ const ackError = ack.error
 const findingRow = computed(() => findings.value.find((item) => item.id === props.finding) ?? null)
 const {
   lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner, whyLine, sinceLine,
-  evidenceFailed, evidenceLine, otherLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
+  evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
 } = useFindingDetail({
   findingDoc: () => props.findingDoc,
   orderUnit: () => props.orderUnit,

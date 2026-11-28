@@ -666,6 +666,15 @@ export function otherOrderLines(unit: Pick<AuditFindingSummary, 'orderLines'> | 
   return (unit?.orderLines ?? []).filter((line) => !line.finding)
 }
 
+/** DAR-OPS-029 S99-012. The lines of the order the read left off past its cap, one entry per system, in system order:
+ *  so an order past the cap never reads as whole. */
+export function omittedOrderLines(unit: Pick<AuditFindingSummary, 'orderLinesOmitted'> | null | undefined): { label: string, why: string }[] {
+  return Object.entries(unit?.orderLinesOmitted ?? {})
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([system, count]) => ({ label: `${count} more ${count === 1 ? 'line' : 'lines'}`, why: `Not read from ${system}` }))
+}
+
 /** A line with no finding, named as the finding lines are: its SKU (with its number when another line has the same SKU),
  *  else its number; a line only NetSuite has by its item. */
 export function otherLineLabel(order: string, line: AuditOrderLine, lines: AuditOrderLine[] = []): string {

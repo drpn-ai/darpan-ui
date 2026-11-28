@@ -178,6 +178,9 @@ export interface AuditFindingSummary {
   /** DAR-UI-099. Every line of the order, in line order: those with a finding (finding, cause, state) and those without, as
    *  the run read them; then lines only another system has with no line of its own (NetSuite's store-credit payment). */
   orderLines?: AuditOrderLine[]
+  /** DAR-OPS-029 S99-012. Lines of the order the read left off past its 60-per-side cap, per system (OMS, NetSuite,
+   *  Shopify): the most any of its lines saw. Absent when none were. */
+  orderLinesOmitted?: Record<string, number>
   /** DAR-BE-250. Earliest step wins: the later steps' findings on the same order, listed here and not counted there.
    *  Absent when nothing waits. */
   waiting?: AuditWaitingFinding[]

@@ -896,6 +896,26 @@ describe('AuditReportPage', () => {
     expect(w.text()).toContain('Lines 3')
   })
 
+  // DAR-OPS-029 S99-012. A read keeps 60 lines of an order per side; the report says how many more each system has, so an
+  // order past the cap never reads as whole. Absent (above) when none were left off.
+  it('says how many more lines each system has when the read left some of the order off', async () => {
+    const line = { id: 'F-8', headline: 'Item M88/01 is completed in HotWax and not billed in NetSuite', state: 'open' as const,
+      firstFound: '2026-10-02', ageDays: 6, difference: null, next: '', cause: null, held: false,
+      records: { OMS: { orderItem: [{ id: 'M88/01', internalId: null, status: 'Completed', sku: '203-104-G' }] } } }
+    f.getAuditFindingsByOrder.mockResolvedValue({ ok: true, findings: [{ id: 'M88', kind: 'order', order: 'M88',
+      headline: 'Order M88: line 1 is completed in HotWax and not billed in NetSuite', state: 'open', firstFound: '2026-10-02',
+      ageDays: 6, difference: null, next: '', records: {}, cause: null, stuck: [], lines: [line], statement: 'R2', category: 'orders',
+      orderLines: [{ line: '1', item: 'M88/01', sku: '203-104-G', status: 'Completed', finding: 'F-8', state: 'open' }],
+      orderLinesOmitted: { NetSuite: 1, OMS: 12 } }] } as never)
+    liveRoute.query = { category: 'orders', statement: 'R2', finding: 'M88' }
+    const w = mount(AuditReportPage)
+    await flushPromises()
+    expect(w.findAll('[data-testid="audit-order-other-line"]').map((l) => l.findAll('span').map((s) => s.text()).filter(Boolean))).toEqual([
+      ['1 more line', 'Not read from NetSuite'],
+      ['12 more lines', 'Not read from OMS'],
+    ])
+  })
+
   // DAR-UI-072. JSON exports: the morning's report, every page of a statement's findings, the open finding.
   it('exports the report, a statement\'s findings and the open finding as JSON', async () => {
     const download = vi.mocked(downloadTextFile)

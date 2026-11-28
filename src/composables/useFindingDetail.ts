@@ -25,7 +25,7 @@ import {
   typeDetails,
   type RecordRow,
 } from '../lib/auditReport'
-import { acknowledgedDaysAgo, lineLabel, otherOrderLines } from '../lib/auditColumns'
+import { acknowledgedDaysAgo, lineLabel, omittedOrderLines, otherOrderLines } from '../lib/auditColumns'
 
 /**
  * DAR-UI-065/081 / DAR-OPS-029 U05b. What the audit board's finding detail shows, read from the open finding: verdict first
@@ -75,6 +75,7 @@ export interface FindingDetail {
   evidenceLine: ComputedRef<string>
   /** DAR-UI-099. The open order's lines with no finding of their own (an item set aside, a NetSuite store-credit line). */
   otherLines: ComputedRef<AuditOrderLine[]>
+  omittedLines: ComputedRef<{ label: string, why: string }[]>
   /** DAR-UI-144. A sent note's record when the reply names none (pre-d5ceeff1 servers only; S99-104). */
   feedbackRecord: ComputedRef<string | null>
   /** DAR-UI-144. Acknowledge an open row with none, or one its reminder brought back. */
@@ -214,6 +215,7 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
   })
 
   const otherLines = computed(() => otherOrderLines(options.orderUnit()))
+  const omittedLines = computed(() => omittedOrderLines(options.orderUnit()))
   const feedbackRecord = computed(() => options.orderUnit()?.order ?? options.orderUnit()?.headline ?? finding()?.headline ?? null)
 
   const findingOpen = computed(() => finding()?.status.state === 'open')
@@ -239,6 +241,6 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
 
   return {
     records, comparedSystems, lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner,
-    whyLine, sinceLine, evidenceFailed, evidenceLine, otherLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
+    whyLine, sinceLine, evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
   }
 }
