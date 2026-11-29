@@ -126,6 +126,7 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import ReconciliationRunResultPage from '../ReconciliationRunResultPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import { useRunResultsStore } from '../../../stores/runResults'
 import { homeSavedRuns } from '../../../lib/api/queries'
 import { invalidateReadCache, prefetchQuery } from '../../../lib/api/readCache'
@@ -1709,6 +1710,20 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No chat spaces yet — add one in Tenant Settings.')
+
+    // A centred modal on AppDialog (DAR-UI-166): it now blurs the page like every other popup, and Esc or a press
+    // outside puts it away.
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('notify-space-workflow-title')
+    expect(isModalOpen.value).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+
+    await wrapper.get('[data-testid="run-result-notify-me"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 
   it('surfaces a plain subscribe failure through the page error affordance instead of swallowing it', async () => {

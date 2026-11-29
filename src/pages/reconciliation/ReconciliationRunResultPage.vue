@@ -492,15 +492,7 @@
       </template>
     </StaticPageFrame>
 
-    <div
-      v-if="notifyPickerOpen"
-      class="popup-workflow-overlay"
-      role="dialog"
-      v-dialog-focus
-      aria-modal="true"
-      aria-labelledby="notify-space-workflow-title"
-      @click.self="closeNotifyPicker"
-    >
+    <AppDialog v-if="notifyPickerOpen" labelledby="notify-space-workflow-title" @close="closeNotifyPicker">
       <section class="popup-workflow-modal workflow-panel">
         <header class="workflow-panel-header">
           <h2 id="notify-space-workflow-title">Notify me</h2>
@@ -534,13 +526,14 @@
           </WorkflowStepForm>
         </div>
       </section>
-    </div>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useSavedRunEditor } from '../../composables/useSavedRunEditor'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AppTableFrame from '../../components/ui/AppTableFrame.vue'
@@ -600,7 +593,6 @@ import { useRunCancel } from '../../composables/useRunCancel'
 import { useRunNotifyMe } from '../../composables/useRunNotifyMe'
 import { useRunRetry } from '../../composables/useRunRetry'
 import { useRunStepTimeline } from '../../composables/useRunStepTimeline'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface DiffDetailBucketCard {
   key: string
