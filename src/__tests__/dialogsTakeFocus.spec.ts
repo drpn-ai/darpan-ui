@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest'
  */
 const OWN_FOCUS: Record<string, string> = {
   'src/components/shell/CommandPalette.vue': 'focuses the search box on open and walks focus over the results',
-  'src/components/shell/MascotWarningPopup.vue': 'focuses Dismiss on open and hands focus back to the mascot',
 }
 
 function templateOf(source: string): string {

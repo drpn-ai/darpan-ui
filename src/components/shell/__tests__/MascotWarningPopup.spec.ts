@@ -175,6 +175,24 @@ describe('MascotWarningPopup', () => {
     expect(document.querySelector('[data-testid="mascot-warning-popup"]')).toBeNull()
   })
 
+  it('closes on a press outside the panel, not inside it, and without dismissing the warning (DAR-UI-166)', async () => {
+    const wrapper = mountPopup()
+    const mascot = useMascotStore()
+    mascot.raise(drift)
+    mascot.openWarnings()
+    await wrapper.vm.$nextTick()
+
+    const overlay = document.querySelector('[data-testid="mascot-warning-popup"]')!
+    overlay.querySelector('section')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(mascot.popupOpen).toBe(true)
+
+    overlay.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(mascot.popupOpen).toBe(false)
+    expect(mascot.hasWarnings).toBe(true)
+  })
+
   it('closes on Escape without dismissing the warning', async () => {
     // Closing is not acknowledging. Escape puts the dialog away; the condition still stands and
     // the face still holds its posture.
