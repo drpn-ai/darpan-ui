@@ -33,7 +33,7 @@ vi.mock('../../../lib/savedRunEditorRoute', () => ({
 import { auditFacade, settingsFacade } from '../../../lib/api/facade'
 import { auditCheckFacade } from '../../../lib/api/authoringFacade'
 import { buildSavedRunEditorRoute, resolveSavedRunEditorTarget } from '../../../lib/savedRunEditorRoute'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../../lib/uiEvents'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import type { AuditSettings } from '../../../lib/api/auditTypes'
 import AuditSettingsPage from '../AuditSettingsPage.vue'
 import { ApiCallError } from '../../../lib/api/client'
@@ -87,7 +87,10 @@ function select(w: W, testId: string) {
 }
 function factValue(w: W, testId: string) { return get(w, testId).get('.static-fact__value').text() }
 function popupOpen(w: W) { return w.find('.popup-workflow-modal').exists() }
-function escape() { document.dispatchEvent(new Event(WORKFLOW_CANCEL_REQUEST_EVENT, { cancelable: true })) }
+// A real Esc where focus sits: the dialog layer (DAR-UI-166) hears it on the document.
+function escape() {
+  ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+}
 async function click(w: W, testId: string) {
   await get(w, testId).trigger('click')
   await flushPromises()
@@ -377,6 +380,37 @@ describe('AuditSettingsPage', () => {
     expect((get(w, 'audit-settings-statement-text').element as HTMLTextAreaElement).value).toBe('Every return reaches NetSuite in a day.')
     expect(get(w, 'audit-settings-check-C3').text()).toContain('Returns not in NetSuite')
     expect(get(w, 'audit-settings-statement-ST3').text()).toContain('1 check')
+    w.unmount()
+  })
+
+  // DAR-UI-166: on AppDialog. Open, the page blurs through the dialog layer (no frame class of its own any more) and a
+  // press on the wash outside the panel closes it like Cancel.
+  it('blurs the page while a popup is open and closes on a press outside the panel', async () => {
+    const w = await mountPage()
+    expect(isModalOpen.value).toBe(false)
+    await click(w, 'audit-settings-fact-schedule')
+    expect(isModalOpen.value).toBe(true)
+    expect(w.get('[role="dialog"]').attributes('aria-labelledby')).toBe('audit-settings-popup-title')
+    await w.get('.popup-workflow-overlay').trigger('pointerdown')
+    expect(popupOpen(w)).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+    expect(f.saveAuditSettings).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
+  // A busy popup holds: while a new statement is being added, neither Esc nor a press outside drops it (closePopup's guard).
+  it('holds the new statement popup against Esc and a press outside while it saves', async () => {
+    f.addAuditStatement.mockReturnValue(new Promise(() => {}) as never)
+    const w = await mountPage()
+    await click(w, 'audit-settings-new-open')
+    await get(w, 'audit-settings-new-text').setValue('Every exchange ships.')
+    await click(w, 'audit-settings-new-save')
+    expect(f.addAuditStatement).toHaveBeenCalledTimes(1)
+    escape()
+    await flushPromises()
+    expect(popupOpen(w)).toBe(true)
+    await w.get('.popup-workflow-overlay').trigger('pointerdown')
+    expect(popupOpen(w)).toBe(true)
     w.unmount()
   })
 

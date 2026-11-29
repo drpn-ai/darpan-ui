@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': popup !== null }">
+  <StaticPageFrame>
     <template #hero>
       <StaticRecordTitle
         v-if="settings"
@@ -110,15 +110,10 @@
     </template>
   </StaticPageFrame>
 
-  <div
-    v-if="popup && settings"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="audit-settings-popup-title"
-    @click.self="closePopup"
-  >
+  <!-- DAR-UI-166: on AppDialog, which owns the role, the label, focus, Esc, a press outside and the page blur. Esc and a
+       press outside both call closePopup, which holds the popup while a save runs and steps the check editor and a
+       reason's level back to their statement. -->
+  <AppDialog v-if="popup && settings" labelledby="audit-settings-popup-title" @close="closePopup">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="audit-settings-popup-title">{{ popupTitle }}</h2>
@@ -406,11 +401,12 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { errorMessage } from '../../lib/api/client'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -437,10 +433,8 @@ import {
 import { buildRuleSetDraft, buildSavedRunEditorRoute, resolveSavedRunEditorTarget } from '../../lib/savedRunEditorRoute'
 import { twelveHourTime } from '../../lib/scriptDeployment'
 import { buildTimezoneOptions } from '../../lib/timezones'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { useAuthStore } from '../../stores/auth'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 // DAR-UI-063. The audit page's settings gear: the audit's name, the daily schedule of every check it runs, the update
 // after each run, and each statement's text and on/off, with a way from each check to its run's rules. DAR-UI-078: also
@@ -973,22 +967,8 @@ async function openRules(check: AuditSettingsCheck) {
   }
 }
 
-// Esc in the check editor goes back to its statement; that popup has no Cancel of WorkflowStepForm's own to catch it.
-function handleCancelRequest(event: Event) {
-  if (popup.value !== 'check' || saving.value) return
-  event.preventDefault()
-  closePopup()
-}
-
-onMounted(() => {
-  document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
-  void load()
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
-  abort.abort()
-})
+onMounted(() => void load())
+onBeforeUnmount(() => abort.abort())
 </script>
 
 <style scoped>
