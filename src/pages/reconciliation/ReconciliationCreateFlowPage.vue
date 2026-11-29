@@ -194,7 +194,7 @@ import {
 } from '../../lib/utils/darpanSystems'
 import { resolveSchemaLabel } from '../../lib/utils/schemaLabel'
 import { rankPrimaryIdCandidates } from '../../lib/reconciliation/primaryIdCandidates'
-import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
+import { useReconciliationDraftStore, type WorkflowOrigin } from '../../stores/reconciliationDraft'
 
 type StepId = ReconciliationCreateFlowStepId
 
@@ -1529,9 +1529,32 @@ function publishDraft(resumeStepId: ReconciliationRuleSetDraftStepId): void {
 async function openCreateDetour(path: string): Promise<void> {
   continuingFlowElsewhere = true
   publishDraft(currentStep.value.id)
-  draftStore.setWorkflowOrigin('Reconciliation Setup', CREATE_FLOW_PATH)
+  // S99-129: Esc on the detour comes back here; where this wizard was opened from rides along as `back`.
+  draftStore.setWorkflowOrigin('Reconciliation Setup', CREATE_FLOW_PATH, openedFrom())
   await router.push({ path })
 }
+
+function isWizardPath(path: string): boolean {
+  const wizardPath = (route as { path?: string }).path || CREATE_FLOW_PATH
+  return path.split('?')[0] === wizardPath
+}
+
+/** Where this wizard was opened from: the origin, unless that is this wizard (back from a detour), then its `back`. */
+function openedFrom(): WorkflowOrigin | null {
+  const origin = draftStore.workflowOrigin
+  if (!origin) return null
+  if (!isWizardPath(origin.path)) return { label: origin.label, path: origin.path }
+  return origin.back ? { label: origin.back.label, path: origin.back.path } : null
+}
+
+/** S99-129 (OC246): back from a detour the origin is this wizard, so Esc here would go nowhere. Put back where the
+ *  wizard was opened from; the shell reads the origin when Esc is pressed. */
+function restoreOpenedFrom(): void {
+  const origin = draftStore.workflowOrigin
+  if (!origin?.back || !isWizardPath(origin.path)) return
+  draftStore.setWorkflowOrigin(origin.back.label, origin.back.path)
+}
+restoreOpenedFrom()
 
 async function restoreDraftFromHistoryState(): Promise<void> {
   const draftState = draftStore.ruleSetDraftState
@@ -1718,14 +1741,14 @@ async function openConfigCreateWorkflow(): Promise<void> {
 }
 
 /**
- * Where a saved run goes back to. A detour (openCreateDetour) points the origin at this wizard so Esc returns
- * here, and nothing points it elsewhere again, so an origin that is this wizard leads nowhere: null, and Home.
+ * Where a saved run goes back to. Back from a detour, restoreOpenedFrom has already put back where the wizard was
+ * opened from; an origin that is still this wizard (a detour from a wizard opened with no origin) leads nowhere: null,
+ * and Home.
  */
 function originOutsideWizard(): string | null {
   const originPath = draftStore.workflowOrigin?.path
   if (!originPath) return null
-  const wizardPath = (route as { path?: string }).path || CREATE_FLOW_PATH
-  return originPath.split('?')[0] === wizardPath ? null : originPath
+  return isWizardPath(originPath) ? null : originPath
 }
 
 function isAutomationCreateRoute(): boolean {

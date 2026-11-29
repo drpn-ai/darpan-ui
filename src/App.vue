@@ -121,7 +121,6 @@ const {
 } = commandPalette
 const isLoggingOut = ref(false)
 const workflowHint = ref<{ message: string, tone: WorkflowHintTone } | null>(null)
-const workflowEscapeOriginPath = ref<string | null>(null)
 
 const isShelllessRoute = computed(() => route.name === 'login')
 const surfaceMode = computed<'static' | 'workflow'>(() => (route.meta.surfaceMode === 'workflow' ? 'workflow' : 'static'))
@@ -361,8 +360,10 @@ function clearActiveElementFocus(): void {
   }
 }
 
+// Read when Esc is pressed, not on arrival (S99-129): a page may put back its own origin after it mounts, as the create
+// wizard does on its way back from a detour.
 async function goToWorkflowOrigin(options: { clearFocus?: boolean } = {}): Promise<void> {
-  const targetPath = workflowEscapeOriginPath.value || '/'
+  const targetPath = draftStore.workflowOrigin?.path || '/'
 
   commandPalette.close()
   if (options.clearFocus) clearActiveElementFocus()
@@ -552,14 +553,13 @@ function handleWorkflowHintRequest(event: Event): void {
 
 function syncWorkflowEscapeOrigin(): void {
   if (surfaceMode.value !== 'workflow') {
-    workflowEscapeOriginPath.value = null
     hideWorkflowEscapeHint()
     return
   }
 
   const workflowOrigin = draftStore.workflowOrigin
-  workflowEscapeOriginPath.value = workflowOrigin?.path ?? null
-  if (!workflowOrigin) {
+  // An origin that is the page showing (a wizard back from its own detour, before it puts back its own) names nowhere.
+  if (!workflowOrigin || workflowOrigin.path.split('?')[0] === route.path) {
     hideWorkflowEscapeHint()
     return
   }

@@ -53,14 +53,18 @@ vi.mock('../../../lib/api/facade', () => ({
   },
 }))
 
+type WorkflowOriginState = { label: string, path: string, back?: WorkflowOriginState }
+
 // Stateful, as the real store is: a write is what a later read sees. A no-op mock let a test pass while the
 // component read a slot it had already cleared (or never wrote).
 const draftStoreState = vi.hoisted(() => {
   const state = {
-    workflowOrigin: null as { label: string, path: string } | null,
+    workflowOrigin: null as WorkflowOriginState | null,
     ruleSetDraftState: null as null | { draft: unknown, resumeStepId: string | null },
     automationDraftState: null as null | { draft: unknown, resumeStepId: string | null, savedRun: unknown | null },
-    setWorkflowOrigin: vi.fn((label: string, path: string) => { state.workflowOrigin = { label, path } }),
+    setWorkflowOrigin: vi.fn((label: string, path: string, back?: WorkflowOriginState | null) => {
+      state.workflowOrigin = back ? { label, path, back } : { label, path }
+    }),
     setRuleSetDraft: vi.fn((draft: unknown, resumeStepId: string | null = null) => { state.ruleSetDraftState = { draft, resumeStepId } }),
     clearRuleSetDraft: vi.fn(() => { state.ruleSetDraftState = null }),
     setAutomationDraft: vi.fn((draft: unknown, resumeStepId: string | null = null, savedRun: unknown = null) => {
@@ -1342,6 +1346,34 @@ describe('ReconciliationCreateFlowPage', () => {
     wrapper.unmount()
 
     expect(draftStoreState.clearAutomationDraft).not.toHaveBeenCalled()
+  })
+
+  // S99-129 (OC246): a detour points the one origin at this wizard so Esc comes back here, which overwrote where the
+  // wizard was opened from; back on the wizard, Esc then went nowhere. The detour keeps that origin as `back`, and the
+  // wizard puts it back when it mounts again, so Esc leaves for where it was opened from.
+  it('points Esc back at where it was opened from after a detour and back', async () => {
+    draftStoreState.workflowOrigin = { label: 'Dashboard', path: '/' }
+
+    const wrapper = mount(ReconciliationCreateFlowPage)
+    await flushPromises()
+    await wrapper.get('input[name="runName"]').setValue('Detour run')
+    await wrapper.get('[data-testid="wizard-next"]').trigger('click')
+    await wrapper.get('[data-testid="wizard-next"]').trigger('click')
+    await chooseWorkflowOption(wrapper, 'file1-system-select', 'OMS')
+    await wrapper.get('[data-testid="wizard-next"]').trigger('click')
+    await chooseWorkflowChoice(wrapper, 'file1-source-choice-file')
+    await chooseWorkflowChoice(wrapper, 'file1-filetype-choice-DftJson')
+    await wrapper.get('[data-testid="create-schema-from-reconciliation"]').trigger('click')
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith({ path: '/schemas/create' })
+    // On the detour, Esc comes back to the wizard.
+    expect(draftStoreState.workflowOrigin).toMatchObject({ label: 'Reconciliation Setup', path: '/reconciliation/create' })
+    wrapper.unmount()
+
+    const back = mount(ReconciliationCreateFlowPage)
+    await flushPromises()
+    expect(draftStoreState.workflowOrigin).toEqual({ label: 'Dashboard', path: '/' })
+    back.unmount()
   })
 
   it('hands a newly created saved run back to automation setup when launched from automation workflow', async () => {

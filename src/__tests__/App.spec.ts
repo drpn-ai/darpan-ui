@@ -1255,6 +1255,27 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(push).toHaveBeenCalledWith('/schemas/library')
   })
 
+  // S99-129 (OC246): back on a wizard from its own detour, the origin still names the wizard until the wizard puts back
+  // where it was opened from. The shell says no "Esc to go back to" the page already showing, and reads the origin when
+  // Esc is pressed, not the one it saw on arrival.
+  it('follows the origin as it is when Escape is pressed, and names no origin that is the page itself', async () => {
+    route.name = 'reconciliation-create'
+    route.path = '/reconciliation/create'
+    route.fullPath = '/reconciliation/create'
+    route.meta = { surfaceMode: 'workflow' }
+    draftStoreState.workflowOrigin = { label: 'Reconciliation Setup', path: '/reconciliation/create' }
+
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Esc to go back to Reconciliation Setup')
+
+    draftStoreState.workflowOrigin = { label: 'Dashboard', path: '/' }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledWith('/')
+  })
+
   it('lets workflow pages handle Escape through the shared cancel request before shell fallback', async () => {
     route.name = 'reconciliation-ruleset-editor'
     route.path = '/reconciliation/ruleset-manager/rules'

@@ -15,6 +15,8 @@ import type {
 export interface WorkflowOrigin {
   label: string
   path: string
+  /** Where the origin page was itself opened from, kept across a detour it sends you on (S99-129: the create wizard). */
+  back?: WorkflowOrigin
 }
 
 const SESSION_KEY = 'darpan.reconciliationDraftStore'
@@ -97,8 +99,8 @@ export const useReconciliationDraftStore = defineStore('reconciliationDraft', ()
     _persist()
   }
 
-  function setWorkflowOrigin(label: string, path: string): void {
-    _workflowOrigin.value = { label, path }
+  function setWorkflowOrigin(label: string, path: string, back: WorkflowOrigin | null = null): void {
+    _workflowOrigin.value = back ? { label, path, back } : { label, path }
   }
 
   function setPendingExclusion(exclusion: RunConclusionSuggestedFilter | null): void {
