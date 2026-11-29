@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': activePopup !== null }">
+  <StaticPageFrame>
     <template #hero>
       <StaticRecordTitle
         v-if="draft"
@@ -151,15 +151,7 @@
     </template>
   </StaticPageFrame>
 
-  <div
-    v-if="activePopup && draft"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="peak-popup-title"
-    @click.self="closePopup"
-  >
+  <AppDialog v-if="activePopup && draft" labelledby="peak-popup-title" @close="closePopup">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="peak-popup-title">{{ popupTitle }}</h2>
@@ -354,7 +346,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -363,9 +355,10 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // and the runs that wait for its peak hours. The title, the switch and the four facts only change this page until
 // Save; a run time saves from its own popup, once the period exists. The backend validates every save and its
 // sentences show as they come.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppCancelAction from '../../components/ui/AppCancelAction.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import AppSaveAction from '../../components/ui/AppSaveAction.vue'
 import AppSelect from '../../components/ui/AppSelect.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
@@ -383,11 +376,9 @@ import { errorMessage, refusalText } from '../../lib/api/client'
 import type { GetPeakPeriodResponse, PeakHeldRun, PeakPeriod, PeakRunTime, PeakSyncRow, PeakTarget } from '../../lib/api/peakTypes'
 import { peakDateRange, peakDay } from '../../lib/peakPeriodWords'
 import { ALLOWANCE_CHOICES, PULSE_EVERY_CHOICES, allowanceWords, pulseCadence } from '../../lib/pulseWords'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { addDays, todayInDisplayTimeZone } from '../../lib/utils/date'
 import { plainPairLabel } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   peakPeriodId: string
@@ -929,19 +920,8 @@ watch(routePeriodId, (id) => {
 })
 
 // Esc closes a popup; the run-time and delete popups have no cancel of WorkflowStepForm's own to catch it.
-function handleCancelRequest(event: Event): void {
-  if (!activePopup.value || popupBusy.value) return
-  event.preventDefault()
-  closePopup()
-}
-
 onMounted(() => {
-  document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
   void load(routePeriodId.value)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
 })
 </script>
 

@@ -38,6 +38,7 @@ vi.mock('vue-router', async () => {
 })
 
 import TenantPeakPeriodPage from '../TenantPeakPeriodPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 
 const period = (over: Partial<PeakPeriod> = {}): PeakPeriod => ({
   peakPeriodId: 'PP1', periodName: 'Black Friday sale', fromDate: '2026-11-24', thruDate: '2026-12-01', isActive: 'Y',
@@ -329,6 +330,25 @@ describe('TenantPeakPeriodPage', () => {
     const wrapper = await mountPage()
     expect(wrapper.find('[data-testid="peak-held-runs"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Waits for peak hours')
+  })
+
+  it('a popup blurs the page through the dialog layer and puts away on Esc or a press outside (DAR-UI-166)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="peak-delete"]').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.attributes('aria-labelledby')).toBe('peak-popup-title')
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+
+    await wrapper.find('[data-testid="peak-delete"]').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(deletePeakPeriod).not.toHaveBeenCalled()
   })
 
   it('deletes only after the popup confirms, then goes back to the list', async () => {
