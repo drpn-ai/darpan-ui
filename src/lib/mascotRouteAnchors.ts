@@ -5,9 +5,11 @@
  * `mascotHints.spec.ts` both need to know which control a hint may be gated on, and a test run
  * has no browser to ask. NEVER imported by app code; it uses node fs and exists for Vitest only.
  *
- * An anchor is a static `data-testid="…"` in the route's page or in a `.vue` / `use*.ts` file the
- * page imports directly, plus a kebab literal where a test id is set by prop or composable
- * (`:primary-test-id="… : 'wizard-next'"`, `primaryTestId: … 'wizard-next'`), because that is how the wizards bind theirs.
+ * An anchor is a static `data-testid="…"` in the route's page or in any `.vue` / `use*.ts` file the
+ * page reaches through relative imports, however deep (DAR-UI-165: a component two imports down renders
+ * on the route too, so moving markup into a child must not drop its anchors), plus a kebab literal where
+ * a test id is set by prop or composable (`:primary-test-id="… : 'wizard-next'"`, `primaryTestId: … 'wizard-next'`),
+ * because that is how the wizards bind theirs. An `import type` renders nothing and is not followed.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -27,18 +29,32 @@ export function routeComponents(): Record<string, { path: string; component: str
   return map
 }
 
-/** The page plus the components and composables it imports directly. */
-export function sourceFor(entry: string): string {
-  const page = readFileSync(entry, 'utf-8')
-  const imports = Array.from(page.matchAll(/from '(\.[^']*(?:\.vue|\/use[A-Za-z]+))'/g)).flatMap((match) => {
-    if (!match[1]) return []
-    const path = resolve(dirname(entry), match[1])
+const SRC = resolve('src')
+
+/** The `.vue` and `use*` files a source imports by relative path, skipping `import type` (it renders nothing). */
+function importsOf(file: string, text: string): string[] {
+  return Array.from(text.matchAll(/import\s+(type\s)?[^']*?from '(\.[^']*(?:\.vue|\/use[A-Za-z]+))'/g)).flatMap((match) => {
+    if (match[1] || !match[2]) return []
+    const path = resolve(dirname(file), match[2])
     return [path.endsWith('.vue') ? path : `${path}.ts`]
   })
-  const texts = imports.flatMap((path) => {
-    try { return [readFileSync(path, 'utf-8')] } catch { return [] }
-  })
-  return [page, ...texts].join('\n')
+}
+
+/** The page plus every component and composable it reaches through relative imports, each read once, all inside `root`. */
+export function sourceFor(entry: string, root: string = SRC): string {
+  const texts: string[] = []
+  const seen = new Set<string>()
+  const queue = [resolve(entry)]
+  while (queue.length) {
+    const file = queue.shift()!
+    if (seen.has(file) || !file.startsWith(root)) continue
+    seen.add(file)
+    let text: string
+    try { text = readFileSync(file, 'utf-8') } catch { continue }
+    texts.push(text)
+    queue.push(...importsOf(file, text))
+  }
+  return texts.join('\n')
 }
 
 export function anchorsIn(source: string): string[] {

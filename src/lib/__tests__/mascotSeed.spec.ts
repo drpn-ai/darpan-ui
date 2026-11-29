@@ -1,9 +1,11 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ACTION_PATTERNS, MASCOT_ACTIONS, actionPatternKey } from '../mascotActions'
 import { MASCOT_GLOSSARY } from '../mascotGlossary'
 import { MASCOT_HINTS } from '../mascotHints'
-import { anchorsIn, routeAnchors } from '../mascotRouteAnchors'
+import { anchorsIn, routeAnchors, sourceFor } from '../mascotRouteAnchors'
 import { LABEL_ALIASES, LABEL_PATTERNS, normalizeLabel } from '../mascotTargets'
 import { assertMatchLabelsFit, assertMatchRegexFit, mascotSeedMark, mascotSeedRows, mascotSeedXml, xmlAttr, type SeedRow } from '../mascotSeed'
 import { hintKey } from '../mascotContent'
@@ -140,6 +142,27 @@ describe('routeAnchors', () => {
     expect(Object.keys(anchors).length).toBeGreaterThan(30)
     expect(anchors['reconciliation-run-result']!.anchors).toContain('run-result-download')
     expect(anchors['reconciliation-run-result']!.path).toBe('/reconciliation/run-result/:savedRunId/:outputFileName')
+  })
+
+  // DAR-UI-165: AuditReportPage → AuditColumns → AuditAcknowledgePopover. An anchor two imports down renders on the route,
+  // so moving markup into a child component must not drop it from the seed (prod hint rows point at anchors).
+  it('reads anchors from components nested more than one import deep', () => {
+    expect(routeAnchors()['audit-report']!.anchors).toContain('audit-ack-popover')
+  })
+
+  it('follows nested .vue and use* imports once each, but not import type or a file outside the root', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mascot-anchors-'))
+    const root = join(dir, 'src')
+    mkdirSync(join(root, 'parts'), { recursive: true })
+    const file = (name: string, text: string) => writeFileSync(join(root, name), text)
+    file('Page.vue', `<template><Child data-testid="on-page" /></template>\n<script setup lang="ts">\nimport Child from './parts/Child.vue'\nimport type { Shape } from './parts/TypeOnly.vue'\n</script>`)
+    file('parts/Child.vue', `<template><b data-testid="in-child" /></template>\n<script setup lang="ts">\nimport {\n  useDeep,\n} from './useDeep'\nimport Page from '../Page.vue'\nimport Outside from '../../Outside.vue'\n</script>`)
+    file('parts/useDeep.ts', `export function useDeep() { return { deepTestId: ok ? 'in-composable' : 'in-composable-alt' } }`)
+    file('parts/TypeOnly.vue', `<template><i data-testid="type-only" /></template>`)
+    writeFileSync(join(dir, 'Outside.vue'), `<template><i data-testid="outside-root" /></template>`)
+    const source = sourceFor(join(root, 'Page.vue'), root)
+    expect(anchorsIn(source)).toEqual(['in-child', 'in-composable', 'in-composable-alt', 'on-page'])
+    expect(source.split('data-testid="on-page"').length, 'an import cycle reads each file once').toBe(2)
   })
 })
 
