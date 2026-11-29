@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': diagnostics.open.value }">
+  <StaticPageFrame>
     <!-- DAR-OPS-029 S99-130: the record page shape (page-surface playbook): the name, its edit pencil, then the facts. -->
     <template #hero>
       <StaticRecordTitle v-if="record" :model-value="title" :editable="false">

@@ -7,7 +7,7 @@
     :class="[
       'app-shell',
       `app-shell--${surfaceMode}`,
-      { 'app-shell--popup-open': isCommandPaletteOpen || mascot.popupOpen },
+      { 'app-shell--popup-open': isCommandPaletteOpen || mascot.popupOpen || isModalOpen },
       { 'app-shell--notice-open': workflowHint !== null && surfaceMode === 'static' },
       { 'app-shell--wide': route.meta.wide === true && surfaceMode === 'static' },
     ]"
@@ -68,6 +68,7 @@ import { useReconciliationDraftStore } from './stores/reconciliationDraft'
 import { setAuthRequiredHandler, type AuthRequiredDetail } from './lib/api/client'
 import { handleAuthExpiry } from './lib/api/sessionExpiry'
 import { shouldAbortWorkflowOnEscape } from './lib/keyboard'
+import { isModalOpen } from './lib/dialogLayer'
 import { contentFacade } from './lib/api/facade'
 import { loadMascotContent } from './lib/mascotContent'
 import { useTheme } from './composables/useTheme'

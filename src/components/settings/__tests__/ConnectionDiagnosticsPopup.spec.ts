@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
 import ConnectionDiagnosticsPopup from '../ConnectionDiagnosticsPopup.vue'
 import type { ConnectionCheck } from '../../../lib/api/types'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 /*
  * Mirrors what the live Shopify probe actually returns, including rows that carry a detail AND a
@@ -132,17 +135,17 @@ describe('ConnectionDiagnosticsPopup', () => {
     ).toBe(true)
   })
 
-  it('closes on the close button, on Escape and on a click outside', async () => {
+  it('closes on the close button, on Escape and on a press outside', async () => {
     const byButton = mountPopup()
     await byButton.get('[data-testid="connection-diagnostics-close"]').trigger('click')
     expect(byButton.emitted('close')).toHaveLength(1)
 
     const byEscape = mountPopup()
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
     expect(byEscape.emitted('close')).toHaveLength(1)
 
     const byBackdrop = mountPopup()
-    await byBackdrop.get('[data-testid="connection-diagnostics-popup"]').trigger('click')
+    await byBackdrop.get('[data-testid="connection-diagnostics-popup"]').trigger('pointerdown')
     expect(byBackdrop.emitted('close')).toHaveLength(1)
   })
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   params: { omsRestSourceConfigId: 'krewe-oms' } as Record<string, string>,
@@ -89,7 +89,11 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 
 import { ApiCallError } from '../../../lib/api/client'
 import OmsRestSourceDashboardPage from '../OmsRestSourceDashboardPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import { resolveExplainTarget } from '../../../lib/mascotTargets'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 function dashboardListResponse() {
   return {
@@ -495,8 +499,8 @@ describe('OmsRestSourceDashboardPage', () => {
     expect(wrapper.find('[data-testid="diagnose-oms-rest-source"]').exists()).toBe(false)
   })
   it('blurs the page behind the popup, matching every other popup in the app', async () => {
-    // The app never dims behind a popup — it blurs and fades the page itself via
-    // *--popup-open (style.css). A bespoke scrim here would make this popup the odd one out.
+    // The app never dims behind a popup: it blurs and fades the page itself. The popup is an AppDialog, which puts a
+    // modal on the dialog layer, and the app shell takes *--popup-open from it (DAR-UI-166).
     listOmsRestSourceConfigs.mockResolvedValue(dashboardListResponse())
     testSourceConnection.mockResolvedValue({
       ok: true, messages: [], errors: [], available: true, connectionOk: true, nextStage: null,
@@ -505,11 +509,14 @@ describe('OmsRestSourceDashboardPage', () => {
 
     const wrapper = mount(OmsRestSourceDashboardPage)
     await flushPromises()
-    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
 
     await wrapper.get('[data-testid="diagnose-oms-rest-source"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(true)
+    expect(isModalOpen.value).toBe(true)
+
+    wrapper.unmount()
+    expect(isModalOpen.value).toBe(false)
   })
   it('carries the same footer actions as the Shopify detail page', async () => {
     // The two connector detail pages are the same surface and should feel the same. HotWax used

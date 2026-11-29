@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   params: { shopifyAuthConfigId: 'krewe-shopify' } as Record<string, string>,
@@ -89,8 +89,12 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 
 import { ApiCallError } from '../../../lib/api/client'
 import ShopifyAuthDashboardPage from '../ShopifyAuthDashboardPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import { resolveExplainTarget } from '../../../lib/mascotTargets'
 import { declarationsFor } from '../../../test/cssRules'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 function dashboardConfigResponse() {
   return {
@@ -480,8 +484,8 @@ describe('ShopifyAuthDashboardPage', () => {
     expect(wrapper.find('[data-testid="diagnose-shopify-auth"]').exists()).toBe(false)
   })
   it('blurs the page behind the popup, matching every other popup in the app', async () => {
-    // The app never dims behind a popup — it blurs and fades the page itself via
-    // *--popup-open (style.css). A bespoke scrim here would make this popup the odd one out.
+    // The app never dims behind a popup: it blurs and fades the page itself. The popup is an AppDialog, which puts a
+    // modal on the dialog layer, and the app shell takes *--popup-open from it (DAR-UI-166).
     getShopifyAuthConfig.mockResolvedValue(dashboardConfigResponse())
     testSourceConnection.mockResolvedValue({
       ok: true, messages: [], errors: [], available: true, connectionOk: true, nextStage: null,
@@ -490,11 +494,14 @@ describe('ShopifyAuthDashboardPage', () => {
 
     const wrapper = mount(ShopifyAuthDashboardPage)
     await flushPromises()
-    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
 
     await wrapper.get('[data-testid="diagnose-shopify-auth"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(true)
+    expect(isModalOpen.value).toBe(true)
+
+    wrapper.unmount()
+    expect(isModalOpen.value).toBe(false)
   })
 
   it('shows the last visit\'s config and endpoints at once on a revisit, before the network answers (DAR-UI-051)', async () => {

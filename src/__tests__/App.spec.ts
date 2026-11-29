@@ -5,6 +5,7 @@ import { useMascotStore } from '../stores/mascot'
 import { installLocalStorageStub } from '../test/localStorage'
 import { declarationsFor, hasRule, rootTokens } from '../test/cssRules'
 import { COMMAND_PALETTE_OPEN_REQUEST_EVENT, DISMISS_INLINE_MENUS_EVENT, WORKFLOW_CANCEL_REQUEST_EVENT, WORKFLOW_HINT_REQUEST_EVENT } from '../lib/uiEvents'
+import { openDialog } from '../lib/dialogLayer'
 
 const ensureAuthenticated = vi.hoisted(() => vi.fn().mockResolvedValue(true))
 const logoutSession = vi.hoisted(() => vi.fn().mockResolvedValue(true))
@@ -1130,6 +1131,30 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     mascot.closeWarnings()
     await flushPromises()
     expect(wrapper.find('.app-shell').classes()).not.toContain('app-shell--popup-open')
+  })
+
+  it('dims the page for any open AppDialog, from the one dialog layer (DAR-UI-166)', async () => {
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.find('.app-shell').classes()).not.toContain('app-shell--popup-open')
+
+    const release = openDialog(() => {}, { modal: true })
+    await flushPromises()
+    expect(wrapper.find('.app-shell').classes()).toContain('app-shell--popup-open')
+
+    release()
+    await flushPromises()
+    expect(wrapper.find('.app-shell').classes()).not.toContain('app-shell--popup-open')
+  })
+
+  it('leaves the page sharp for an anchored popover, which is not modal', async () => {
+    const wrapper = mountApp()
+    await flushPromises()
+
+    const release = openDialog(() => {}, { modal: false })
+    await flushPromises()
+    expect(wrapper.find('.app-shell').classes()).not.toContain('app-shell--popup-open')
+    release()
   })
 
   it('switches the shell into workflow mode for workflow routes', async () => {

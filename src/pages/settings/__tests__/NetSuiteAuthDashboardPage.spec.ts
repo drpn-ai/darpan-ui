@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   params: { nsAuthConfigId: 'auth-primary' } as Record<string, string>,
@@ -66,6 +66,9 @@ import { invalidateReadCache } from '../../../lib/api/readCache'
 import NetSuiteAuthDashboardPage from '../NetSuiteAuthDashboardPage.vue'
 import { resolveExplainTarget } from '../../../lib/mascotTargets'
 import { declarationsFor } from '../../../test/cssRules'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 function authConfigsResponse(overrides: Record<string, unknown> = {}) {
   return {

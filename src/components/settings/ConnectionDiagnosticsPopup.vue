@@ -1,13 +1,5 @@
 <template>
-  <div
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="connection-diagnostics-title"
-    data-testid="connection-diagnostics-popup"
-    @click.self="requestClose"
-  >
+  <AppDialog labelledby="connection-diagnostics-title" data-testid="connection-diagnostics-popup" @close="requestClose">
     <section class="popup-workflow-modal workflow-panel connection-diagnostics-popup">
       <header class="workflow-panel-header connection-diagnostics-header section-header-row">
         <h2 id="connection-diagnostics-title">Diagnostics</h2>
@@ -79,15 +71,15 @@
         </template>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import AppIcon from '../../components/ui/AppIcon.vue'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed } from 'vue'
+import AppDialog from '../ui/AppDialog.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
 import type { ConnectionCheck, ConnectionCheckStatus } from '../../lib/api/types'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const props = defineProps<{
   running: boolean
@@ -105,19 +97,6 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 function requestClose(): void {
   emit('close')
 }
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    requestClose()
-  }
-}
-
-window.addEventListener('keydown', onKeydown)
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-})
 
 const headline = computed(() => {
   if (props.running) return 'Running diagnostics…'
