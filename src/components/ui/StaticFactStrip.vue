@@ -6,8 +6,8 @@
   <div class="static-fact-frame">
     <div
       class="static-fact-strip"
-      :class="{ 'static-fact-strip--many': facts.length >= 4, 'static-fact-strip--three': facts.length === 3 }"
-      :style="{ '--static-fact-count': facts.length }"
+      :class="{ 'static-fact-strip--many': columns >= 4, 'static-fact-strip--three': columns === 3 }"
+      :style="{ '--static-fact-count': columns }"
       :data-testid="testId"
     >
       <component
@@ -16,7 +16,7 @@
         :key="fact.key"
         :type="fact.interactive ? 'button' : undefined"
         class="static-fact"
-        :class="{ 'static-fact--button': fact.interactive }"
+        :class="{ 'static-fact--button': fact.interactive, [`static-fact--${fact.span}`]: fact.span }"
         :aria-label="fact.interactive ? (fact.ariaLabel || `${fact.label}: ${fact.value}`) : undefined"
         :disabled="fact.interactive && fact.disabled ? true : undefined"
         :data-testid="fact.testId"
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { vExplain } from '../../directives/vExplain'
 
 export interface StaticFact {
@@ -48,12 +49,22 @@ export interface StaticFact {
   /** The button's accessible name; defaults to "Label: value". */
   ariaLabel?: string
   testId?: string
+  /**
+   * DAR-OPS-029 S99-130. A value too long for one cell (a URL): wide takes two columns, full a row of its own (in two
+   * columns, wide is a row of its own too).
+   */
+  span?: 'wide' | 'full'
 }
 
-defineProps<{
+const props = defineProps<{
   facts: readonly StaticFact[]
   testId?: string
 }>()
+
+/** The strip's column count: a wide fact counts two, a full one sits on its own row and counts none. */
+const columns = computed(() => Math.max(1, props.facts.reduce((count, fact) => (
+  fact.span === 'full' ? count : count + (fact.span === 'wide' ? 2 : 1)
+), 0)))
 
 const emit = defineEmits<{ open: [key: string] }>()
 </script>
@@ -93,10 +104,17 @@ const emit = defineEmits<{ open: [key: string] }>()
   font-size: var(--static-tile-text-size);
   font-weight: 400;
   text-align: left;
+  /* Each cell draws the line on its left and above it, outside itself; the strip's overflow clips the ones on its own
+     edge. So a wide or full cell, or a 2 x 2 wrap, needs no line rule of its own. */
+  box-shadow: -1px 0 0 var(--static-tile-border), 0 -1px 0 var(--static-tile-border);
 }
 
-.static-fact + .static-fact {
-  border-left: 1px solid var(--static-tile-border);
+.static-fact--wide {
+  grid-column: span 2;
+}
+
+.static-fact--full {
+  grid-column: 1 / -1;
 }
 
 .static-fact--button {
@@ -127,23 +145,11 @@ const emit = defineEmits<{ open: [key: string] }>()
   font-size: var(--type-note-size);
 }
 
-/* Two across: on a phone, and wherever a cell would fall under ~8.5rem (four or more facts under 34rem, three under
+/* Two across: on a phone, and wherever a cell would fall under ~8.5rem (four or more columns under 34rem, three under
    25.5rem), so a word like "Fulfillment" stays whole. */
 @media (max-width: 768px) {
   .static-fact-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .static-fact + .static-fact {
-    border-left: 0;
-  }
-
-  .static-fact:nth-child(even) {
-    border-left: 1px solid var(--static-tile-border);
-  }
-
-  .static-fact:nth-child(n + 3) {
-    border-top: 1px solid var(--static-tile-border);
   }
 }
 
@@ -151,35 +157,11 @@ const emit = defineEmits<{ open: [key: string] }>()
   .static-fact-strip--many {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .static-fact-strip--many .static-fact + .static-fact {
-    border-left: 0;
-  }
-
-  .static-fact-strip--many .static-fact:nth-child(even) {
-    border-left: 1px solid var(--static-tile-border);
-  }
-
-  .static-fact-strip--many .static-fact:nth-child(n + 3) {
-    border-top: 1px solid var(--static-tile-border);
-  }
 }
 
 @container (max-width: 25.5rem) {
   .static-fact-strip--three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .static-fact-strip--three .static-fact + .static-fact {
-    border-left: 0;
-  }
-
-  .static-fact-strip--three .static-fact:nth-child(even) {
-    border-left: 1px solid var(--static-tile-border);
-  }
-
-  .static-fact-strip--three .static-fact:nth-child(n + 3) {
-    border-top: 1px solid var(--static-tile-border);
   }
 }
 </style>

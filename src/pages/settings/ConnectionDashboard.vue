@@ -1,7 +1,20 @@
 <template>
   <StaticPageFrame :class="{ 'static-page-frame--popup-open': diagnostics.open.value }">
+    <!-- DAR-OPS-029 S99-130: the record page shape (page-surface playbook): the name, its edit pencil, then the facts. -->
     <template #hero>
-      <h1>{{ title }}</h1>
+      <StaticRecordTitle v-if="record" :model-value="title" :editable="false">
+        <RouterLink
+          v-if="canManageConnections"
+          :to="editRoute"
+          class="app-icon-action"
+          :data-testid="testIds.editTestId"
+          :aria-label="editAriaLabel"
+          @click="draftStore.setWorkflowOrigin(title, route.fullPath || `${listPath}/auth/${configId}`)"
+        >
+          <AppIcon name="edit" />
+        </RouterLink>
+      </StaticRecordTitle>
+      <h1 v-else>{{ title }}</h1>
     </template>
 
     <p v-if="loading" class="section-note">Loading {{ noun }}...</p>
@@ -10,34 +23,7 @@
     <template v-else-if="record">
       <InlineValidation v-if="deleteError" tone="error" :message="deleteError" />
 
-      <StaticPageSection>
-        <template #header>
-          <div class="static-page-section-header-row">
-            <h2 class="static-page-section-heading">Auth</h2>
-            <RouterLink
-              v-if="canManageConnections"
-              :to="editRoute"
-              class="app-icon-action static-page-section-edit-action"
-              :data-testid="testIds.editTestId"
-              :aria-label="editAriaLabel"
-              @click="draftStore.setWorkflowOrigin(title, route.fullPath || `${listPath}/auth/${configId}`)"
-            >
-              <AppIcon name="edit" />
-            </RouterLink>
-          </div>
-        </template>
-
-        <div class="static-page-summary-grid">
-          <article
-            v-for="fact in facts(record)"
-            :key="fact.key"
-            :class="['static-page-summary-card', fact.span && `static-page-summary-card--${fact.span}`]"
-          >
-            <span v-explain="fact.explain ?? ''" class="static-page-summary-label">{{ fact.label }}</span>
-            <span>{{ fact.value }}</span>
-          </article>
-        </div>
-      </StaticPageSection>
+      <StaticFactStrip :facts="facts(record)" />
 
       <SourceConfigEndpointsSection
         v-if="endpoints && endpointList"
@@ -100,7 +86,9 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
+import StaticFactStrip, { type StaticFact } from '../../components/ui/StaticFactStrip.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
+import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import { ApiCallError } from '../../lib/api/client'
 import { cachedRead } from '../../lib/api/readCache'
 import type { SharedConfigType } from '../../lib/sharedConfig'
@@ -112,15 +100,8 @@ import type { useConnectionDiagnostics } from './useConnectionDiagnostics'
 import { findTenantRecord } from './useSettingsPagedList'
 import { useSourceConfigEndpoints } from './useSourceConfigEndpoints'
 
-/** One fact on the record's summary; a URL takes two columns (wide) or a row of its own (full) so it does not wrap. */
-export interface ConnectionFact {
-  key: string
-  label: string
-  value: string
-  /** Glossary key the mascot answers the label with. */
-  explain?: string
-  span?: 'wide' | 'full'
-}
+/** One fact on the record's strip; a URL takes two columns (wide) or a row of its own (full). */
+export type ConnectionFact = Pick<StaticFact, 'key' | 'label' | 'value' | 'explain' | 'span'>
 
 /**
  * One saved connection's page (NetSuite auth, HotWax, Shopify): its name and facts, its endpoints, and back,

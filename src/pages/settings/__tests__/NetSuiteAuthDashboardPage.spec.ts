@@ -131,9 +131,9 @@ describe('NetSuiteAuthDashboardPage', () => {
       .map(([, text]) => text)
     expect(unanswered).toEqual([])
 
-    const cards = Object.fromEntries(wrapper.findAll('.static-page-summary-card').map((card) => [
+    const cards = Object.fromEntries(wrapper.findAll('.static-fact').map((card) => [
       card.get('.static-page-summary-label').text(),
-      card.findAll('span')[1]?.text(),
+      card.get('.static-fact__value').text(),
     ]))
     expect(cards).toEqual({
       'Config ID': 'auth-primary',
@@ -142,13 +142,13 @@ describe('NetSuiteAuthDashboardPage', () => {
       Scope: 'RESTlets, REST Web Services',
       Active: 'Yes',
     })
-    // The short cards share the first row; the token URL takes a row of its own so it does not wrap.
-    const cardElements = wrapper.findAll('.static-page-summary-card')
+    // The short facts share the first row; the token URL takes a row of its own so it does not wrap (S99-130: the strip).
+    const cardElements = wrapper.findAll('.static-fact')
     expect(cardElements.map((card) => card.get('.static-page-summary-label').text())).toEqual([
       'Config ID', 'Auth Type', 'Scope', 'Active', 'Token URL',
     ])
-    expect(cardElements.at(-1)?.classes()).toContain('static-page-summary-card--full')
-    expect(declarationsFor('src/style.css', '.static-page-summary-card--full')['grid-column']).toBe('1 / -1')
+    expect(cardElements.at(-1)?.classes()).toContain('static-fact--full')
+    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact--full')['grid-column']).toBe('1 / -1')
     // The client ID is masked in the edit wizard; a read-only page must not print it in the clear.
     expect(wrapper.text()).not.toContain('secret-client-id')
 
@@ -293,7 +293,7 @@ describe('NetSuiteAuthDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('NetSuite auth config "auth-primary" is hiding in a saved search.')
-    expect(wrapper.find('.static-page-summary-card').exists()).toBe(false)
+    expect(wrapper.find('.static-fact').exists()).toBe(false)
   })
 
   it('shows the API error when the auth list fails to load', async () => {

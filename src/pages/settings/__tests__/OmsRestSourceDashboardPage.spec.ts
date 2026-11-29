@@ -180,8 +180,8 @@ describe('OmsRestSourceDashboardPage', () => {
       { configTypeEnumId: 'SCFG_HOTWAX_OMS', configId: 'krewe-oms' },
       expect.any(AbortSignal),
     )
-    expect(wrapper.text()).toContain('Krewe HotWax')
-    expect(wrapper.text()).toContain('Auth')
+    // S99-130: the record page shape, the name then the facts strip (no Auth heading).
+    expect(wrapper.get('.static-record-title h1').text()).toBe('Krewe HotWax')
     expect(wrapper.text()).toContain('Endpoints')
     expect(wrapper.text()).toContain('https://oms.example.com')
     expect(wrapper.text()).toContain('Timezone')
@@ -196,7 +196,7 @@ describe('OmsRestSourceDashboardPage', () => {
       .filter(([element, text]) => !['Active', 'Username'].includes(text) && !resolveExplainTarget(element))
       .map(([, text]) => text)
     expect(unanswered).toEqual([])
-    const summaryCards = wrapper.findAll('.static-page-summary-card')
+    const summaryCards = wrapper.findAll('.static-fact')
     expect(summaryCards.map((card) => card.find('.static-page-summary-label').text())).toEqual([
       'Config ID',
       'Base URL',
@@ -204,7 +204,7 @@ describe('OmsRestSourceDashboardPage', () => {
       'Timezone',
     ])
     const timezoneCard = summaryCards.find((card) => card.text().includes('Timezone'))
-    expect(timezoneCard?.classes()).toContain('static-page-summary-card--wide')
+    expect(timezoneCard?.classes()).toContain('static-fact--wide')
     expect(wrapper.text()).not.toContain('Auth Type')
     expect(wrapper.text()).not.toContain('BEARER')
     // The registry only supplies a label (no method/path/response-schema) -- the tile shows

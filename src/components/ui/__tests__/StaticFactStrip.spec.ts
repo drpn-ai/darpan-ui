@@ -81,6 +81,23 @@ describe('StaticFactStrip', () => {
     expect(wrapper.get('[data-testid="f-count"] .static-page-summary-label').classes()).not.toContain('is-explainable')
   })
 
+  // DAR-OPS-029 S99-130. A URL-long value: wide counts two columns, full sits on its own row and counts none.
+  it('gives a wide fact two columns and a full one its own row', () => {
+    const spanned: StaticFact[] = [
+      { key: 'id', label: 'Config ID', value: 'krewe' },
+      { key: 'url', label: 'Base URL', value: 'https://oms.example.com', span: 'wide' },
+      { key: 'active', label: 'Active', value: 'Yes' },
+      { key: 'token', label: 'Token URL', value: 'https://example.com/token', span: 'full' },
+    ]
+    const wrapper = mountStrip(spanned)
+    const strip = wrapper.get('[data-testid="strip"]')
+    expect(strip.attributes('style')).toContain('--static-fact-count: 4')
+    expect(strip.classes()).toContain('static-fact-strip--many')
+    const cells = wrapper.findAll('.static-fact')
+    expect(cells.map((cell) => cell.classes().filter((name) => name.startsWith('static-fact--')))).toEqual([[], ['static-fact--wide'], [], ['static-fact--full']])
+    expect(mountStrip([spanned[3]!]).get('[data-testid="strip"]').attributes('style')).toContain('--static-fact-count: 1')
+  })
+
   it('sizes its columns to the facts it holds', () => {
     const wrapper = mountStrip(facts.slice(0, 3))
     expect(wrapper.get('[data-testid="strip"]').attributes('style')).toContain('--static-fact-count: 3')

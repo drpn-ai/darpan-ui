@@ -167,8 +167,8 @@ describe('ShopifyAuthDashboardPage', () => {
       { configTypeEnumId: 'SCFG_SHOPIFY_AUTH', configId: 'krewe-shopify' },
       expect.any(AbortSignal),
     )
-    expect(wrapper.text()).toContain('Krewe Shopify')
-    expect(wrapper.text()).toContain('Auth')
+    // S99-130: the record page shape, the name then the facts strip (no Auth heading).
+    expect(wrapper.get('.static-record-title h1').text()).toBe('Krewe Shopify')
     expect(wrapper.text()).toContain('Endpoints')
     expect(wrapper.text()).toContain('https://hotwax-sandbox.myshopify.com')
     expect(wrapper.text()).toContain('America/Chicago')
@@ -182,14 +182,14 @@ describe('ShopifyAuthDashboardPage', () => {
       .filter(([element, text]) => !['Active', 'Username'].includes(text) && !resolveExplainTarget(element))
       .map(([, text]) => text)
     expect(unanswered).toEqual([])
-    const authSummaryCards = wrapper.findAll('.static-page-summary-card').map((card) => card.text())
+    const authSummaryCards = wrapper.findAll('.static-fact').map((card) => card.text())
     expect(authSummaryCards.some((cardText) => cardText.includes('Orders'))).toBe(false)
     expect(authSummaryCards.some((cardText) => cardText.includes('Read Orders'))).toBe(false)
-    const urlCard = wrapper.findAll('.static-page-summary-card').find((card) => card.text().includes('Shop/API URL'))
-    expect(urlCard?.classes()).toContain('static-page-summary-card--wide')
-    expect(declarationsFor('src/style.css', '.static-page-summary-card--wide')['grid-column']).toBe('span 2')
-    // S99-225: anywhere is the value in force now; a later break-word overrode it.
-    expect(declarationsFor('src/style.css', '.static-page-summary-card > span:not(.static-page-summary-label)')['overflow-wrap']).toBe('anywhere')
+    const urlCard = wrapper.findAll('.static-fact').find((card) => card.text().includes('Shop/API URL'))
+    expect(urlCard?.classes()).toContain('static-fact--wide')
+    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact--wide')['grid-column']).toBe('span 2')
+    // A long URL breaks anywhere inside its cell rather than pushing the strip wider.
+    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact__value')['overflow-wrap']).toBe('anywhere')
     // The registry only supplies a label (no method/path/response-schema) -- the tile shows
     // exactly that, not a fabricated meta line built from data the registry doesn't provide.
     expect(wrapper.get('[data-testid="shopify-endpoint-tile"]').text()).toBe('Admin GraphQL Orders')

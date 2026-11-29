@@ -10231,7 +10231,7 @@ export interface components {
             fileName: string;
             pageIndex?: number;
             pageSize?: number;
-            /** @description Comma-separated active diff buckets (file-1,file-2,rule). Empty means all. */
+            /** @description Comma-separated active diff buckets (file-1,file-2,rule,duplicate). Empty means all; rule without duplicate also lists duplicates, as before the duplicate bucket existed. */
             buckets?: string;
             /** @description Rule selector key ('all', 'base-diff', or a specific rule filter key). */
             ruleFilterKey?: string;

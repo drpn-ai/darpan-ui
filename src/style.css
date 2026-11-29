@@ -790,10 +790,6 @@ button.app-plain-row:disabled {
   background: var(--surface-2);
 }
 
-.static-page-summary-card--wide {
-  grid-column: span 2;
-}
-
 .static-page-summary-card--full {
   grid-column: 1 / -1;
 }
@@ -2247,10 +2243,6 @@ label > span {
 @media (max-width: 768px) {
   .static-page-panel {
     padding: var(--space-4);
-  }
-
-  .static-page-summary-card--wide {
-    grid-column: auto;
   }
 
   .static-page-hero,
