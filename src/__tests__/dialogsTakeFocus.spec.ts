@@ -1,4 +1,5 @@
-import { globSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { sync as glob } from 'fast-glob'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -19,7 +20,7 @@ function dialogTags(source: string): string[] {
 }
 
 describe('dialogs take focus', () => {
-  const files = globSync('src/**/*.vue').filter((file) => !file.includes('__tests__'))
+  const files = glob('src/**/*.vue').filter((file) => !file.includes('__tests__'))
   const withDialogs = files.filter((file) => dialogTags(readFileSync(file, 'utf-8')).length > 0)
 
   it('sweeps the real dialogs', () => {
