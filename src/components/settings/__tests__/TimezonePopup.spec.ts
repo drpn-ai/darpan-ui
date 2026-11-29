@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { config, mount, type VueWrapper } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import TimezonePopup from '../TimezonePopup.vue'
-
-// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
-config.global.stubs = { ...config.global.stubs, teleport: true }
 
 // S99-122: the tenant and user settings pages each drew the same timezone popup.
 const options = [

@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { config, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import ConnectionDiagnosticsPopup from '../ConnectionDiagnosticsPopup.vue'
 import type { ConnectionCheck } from '../../../lib/api/types'
-
-// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
-config.global.stubs = { ...config.global.stubs, teleport: true }
 
 /*
  * Mirrors what the live Shopify probe actually returns, including rows that carry a detail AND a

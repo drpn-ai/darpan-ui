@@ -1,7 +1,10 @@
 import { beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { invalidateReadCache } from '../lib/api/readCache'
-import { resetDialogLayerForTests } from '../lib/dialogLayer'
+import { dialogPlacement, resetDialogLayerForTests } from '../lib/dialogLayer'
+
+// DAR-UI-166: AppDialog renders in place in specs, so a page's wrapper finds its popup (see dialogPlacement).
+dialogPlacement.inPlace = true
 
 beforeEach(() => {
   setActivePinia(createPinia())

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { config, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { QueryRun, TenantQuery, TenantQuerySchedule } from '../../../lib/api/scriptTypes'
 import { ApiCallError } from '../../../lib/api/client'
@@ -52,9 +52,6 @@ vi.mock('vue-router', async () => {
 import TenantScriptPage from '../TenantScriptPage.vue'
 import { isModalOpen } from '../../../lib/dialogLayer'
 import { useMascotStore } from '../../../stores/mascot'
-
-// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
-config.global.stubs = { ...config.global.stubs, teleport: true }
 
 const READ = '{"inputs":[{"name":"orders","source":"dataset","datasetId":"DS_ORDERS","fields":["id","status"]}]}'
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { config, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 const getTenantSettings = vi.hoisted(() => vi.fn())
 const saveTenantSettings = vi.hoisted(() => vi.fn())
@@ -101,9 +101,6 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 
 import TenantSettingsPage from '../TenantSettingsPage.vue'
 import { isModalOpen } from '../../../lib/dialogLayer'
-
-// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
-config.global.stubs = { ...config.global.stubs, teleport: true }
 
 /** The value of a Schedule row (the row is its own button). */
 function rowValue(wrapper: ReturnType<typeof mount>, testId: string): string {

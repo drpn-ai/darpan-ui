@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { config, mount, type VueWrapper } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import QueryDataPopup from '../QueryDataPopup.vue'
 import type { QueryCatalog, ReadInput } from '../../../lib/queryRead'
-
-// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
-config.global.stubs = { ...config.global.stubs, teleport: true }
 
 const catalog: QueryCatalog = {
   audits: [

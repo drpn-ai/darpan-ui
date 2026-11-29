@@ -1,8 +1,12 @@
+/* eslint-disable vue/one-component-per-file -- small hosts: a page with a dialog, and a page whose dialog holds steps */
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import AppDialog from '../AppDialog.vue'
-import { isModalOpen, resetDialogLayerForTests } from '../../../lib/dialogLayer'
+import { dialogPlacement, isModalOpen, resetDialogLayerForTests } from '../../../lib/dialogLayer'
+
+// This spec proves the real placement: on <body>, outside the page frame (setup.ts renders dialogs in place).
+dialogPlacement.inPlace = false
 
 // A page with an opener button and a dialog it toggles, the way every popup call site looks.
 const Host = defineComponent({
@@ -141,6 +145,32 @@ describe('AppDialog', () => {
     dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await nextTick()
     expect(wrapper.emitted('closed')).toHaveLength(1)
+  })
+
+  it('keeps its contents mounted when the page behind it updates, on <body> and rendered in place for specs', async () => {
+    // A popup's steps live in its children (PasskeyAddSteps' recovery codes). A remount on a parent update resets them,
+    // which is what a teleport stub does, and why specs render dialogs in place instead (dialogPlacement).
+    let mounts = 0
+    const Step = defineComponent({ setup() { onMounted(() => { mounts += 1 }); return () => h('p', 'step') } })
+    const Page = defineComponent({
+      setup() { const tick = ref(0); return { tick } },
+      render() { return h(AppDialog, { label: 'Steps' }, () => h('section', [h('span', String(this.tick)), h(Step)])) },
+    })
+    for (const inPlace of [false, true]) {
+      dialogPlacement.inPlace = inPlace
+      mounts = 0
+      const wrapper = mount(Page, { attachTo: document.body })
+      mounted.push(wrapper)
+      ;(wrapper.vm as unknown as { tick: number }).tick = 1
+      await nextTick()
+      ;(wrapper.vm as unknown as { tick: number }).tick = 2
+      await nextTick()
+      expect(mounts, `inPlace=${inPlace}`).toBe(1)
+      expect(document.querySelector('[aria-label="Steps"] span')?.textContent).toBe('2')
+      wrapper.unmount()
+      mounted.pop()
+    }
+    dialogPlacement.inPlace = false
   })
 
   it('marks a modal open for the page blur while it is up', async () => {

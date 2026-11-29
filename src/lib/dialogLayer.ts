@@ -39,6 +39,13 @@ export function openDialog(close: () => void, { modal }: { modal: boolean }): ()
   }
 }
 
+/**
+ * Where AppDialog renders. Specs set `inPlace` (src/test/setup.ts) so a page's own wrapper finds its popup: Vue Test
+ * Utils' teleport stub (built-in or custom) remounts a popup's contents on every update, resetting their state, while a
+ * disabled Teleport renders in place and keeps it. AppDialog.spec turns it off to prove the popup lands on <body>.
+ */
+export const dialogPlacement = { inPlace: false }
+
 /** Empties the layer between specs (a spec that never unmounts its dialog would leave Esc bound for the next). */
 export function resetDialogLayerForTests(): void {
   stack.splice(0)

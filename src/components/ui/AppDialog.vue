@@ -4,7 +4,7 @@
        back to the opener on close, a press outside the panel, the page blur and the entrance. The panel is the slot
        (`<section class="popup-workflow-modal workflow-panel">`), so each popup keeps its own header, body and test ids.
        Attributes (a data-testid, a class) land on the overlay, where role and labelling sit. -->
-  <Teleport to="body">
+  <Teleport to="body" :disabled="dialogPlacement.inPlace">
     <div
       v-bind="$attrs"
       v-dialog-focus
@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 import { vDialogFocus } from '../../directives/vDialogFocus'
-import { openDialog } from '../../lib/dialogLayer'
+import { dialogPlacement, openDialog } from '../../lib/dialogLayer'
 
 defineOptions({ inheritAttrs: false })
 
