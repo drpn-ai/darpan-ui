@@ -2,6 +2,7 @@
   <div
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="connection-diagnostics-title"
     data-testid="connection-diagnostics-popup"
@@ -86,6 +87,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount } from 'vue'
 import InlineValidation from '../ui/InlineValidation.vue'
 import type { ConnectionCheck, ConnectionCheckStatus } from '../../lib/api/types'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const props = defineProps<{
   running: boolean

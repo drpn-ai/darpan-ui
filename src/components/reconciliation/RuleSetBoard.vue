@@ -163,6 +163,7 @@
       class="ruleset-rule-popover"
       :style="operatorPopoverStyle(editingRule)"
       role="dialog"
+      v-dialog-focus
       aria-label="Edit rule"
       data-testid="ruleset-rule-popover"
       @keydown.enter.stop.prevent="applyRuleEdit"
@@ -309,6 +310,7 @@
         ref="exclusionPopoverRef"
         class="popup-workflow-modal workflow-panel ruleset-exclusion-popup"
         role="dialog"
+        v-dialog-focus
         aria-label="Edit filter"
         data-testid="ruleset-exclusion-popover"
         @keydown.enter.stop.prevent="applyExclusionEdit"
@@ -406,6 +408,7 @@ import {
 } from '../../lib/reconciliationRuleSetDraft'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
 import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 // This board takes no props and emits nothing: it reads and writes the shared reconciliation
 // draft store directly. That is what makes it droppable both into the standalone rule-set editor

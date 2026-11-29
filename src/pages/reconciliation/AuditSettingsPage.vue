@@ -114,6 +114,7 @@
     v-if="popup && settings"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="audit-settings-popup-title"
     @click.self="closePopup"
@@ -439,6 +440,7 @@ import { buildTimezoneOptions } from '../../lib/timezones'
 import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { useAuthStore } from '../../stores/auth'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 // DAR-UI-063. The audit page's settings gear: the audit's name, the daily schedule of every check it runs, the update
 // after each run, and each statement's text and on/off, with a way from each check to its run's rules. DAR-UI-078: also

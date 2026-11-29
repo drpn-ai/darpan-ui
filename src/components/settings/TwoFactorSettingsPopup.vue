@@ -5,6 +5,7 @@
   <div
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="two-factor-workflow-title"
     @click.self="emit('close')"
@@ -130,6 +131,7 @@ import { PASSKEY_BROWSER_NEEDED_TEXT, PASSKEYS_UNSUPPORTED_TEXT } from '../../li
 import { callFailure } from '../../lib/twoFactor'
 import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { useAuthStore, type TwoFactorProof, type TwoFactorSetupStart } from '../../stores/auth'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 export type TwoFactorSettingsAction = 'setup' | 'replace' | 'codes' | 'off' | 'app-off' | 'add-passkey' | 'remove-passkey'
 export type TwoFactorSettingsChange = 'on' | 'app-on' | 'codes' | 'off' | 'app-off' | 'passkey-added' | 'passkey-removed'
@@ -286,12 +288,7 @@ function handleCancelRequest(event: Event): void {
   emit('close')
 }
 
-// Focus goes back to the button that opened this.
-const opener = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
-
+// v-dialog-focus hands focus back to the button that opened this.
 onMounted(() => document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest))
-onBeforeUnmount(() => {
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
-  opener?.focus?.()
-})
+onBeforeUnmount(() => document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest))
 </script>

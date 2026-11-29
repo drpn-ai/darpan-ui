@@ -2,6 +2,7 @@
   <div
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="query-data-title"
     data-testid="query-data-popup"
@@ -203,6 +204,7 @@ import {
   type ReadInput,
   type ReadSourceKind,
 } from '../../lib/queryRead'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface ConditionRow {
   key: number

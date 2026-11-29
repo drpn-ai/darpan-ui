@@ -326,6 +326,7 @@
     v-if="activePopup && draft"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="script-popup-title"
     @click.self="closePopup"
@@ -498,6 +499,7 @@ import { hintsFor } from '../../lib/mascotHints'
 import { useAuthStore } from '../../stores/auth'
 import { useMascotStore } from '../../stores/mascot'
 import { usePermissionsStore } from '../../stores/permissions'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   tenantQueryId: string

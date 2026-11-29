@@ -146,6 +146,20 @@ describe('ConnectionDiagnosticsPopup', () => {
     expect(byBackdrop.emitted('close')).toHaveLength(1)
   })
 
+  it('takes focus when it opens and hands it back to the button that opened it (S99-120)', () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mount(ConnectionDiagnosticsPopup, {
+      props: { running: false, available: true, connectionOk: true, checks: passingChecks, error: null },
+      attachTo: document.body,
+    })
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="connection-diagnostics-popup"]').element)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
   it('shows decided steps alongside a pending one while the walk is still going', () => {
     const wrapper = mountPopup({ running: true, checks: passingChecks.slice(0, 2) })
 

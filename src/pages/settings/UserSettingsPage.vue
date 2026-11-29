@@ -294,6 +294,7 @@
     v-if="isManagePasskeysOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="manage-passkeys-title"
     data-testid="passkeys-manage-popup"
@@ -358,6 +359,7 @@
     v-if="passwordFlow.isOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="password-workflow-title"
     @click.self="passwordFlow.close"
@@ -412,6 +414,7 @@
     v-if="recoveryFlow.isOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="recovery-email-workflow-title"
     @click.self="recoveryFlow.close"
@@ -453,6 +456,7 @@
     v-if="isNotificationDefaultWorkflowOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="notification-default-workflow-title"
     @click.self="closeNotificationDefaultWorkflow"
@@ -490,6 +494,7 @@
     v-if="isTimezoneWorkflowOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="user-timezone-workflow-title"
     @click.self="closeTimezoneWorkflow"
@@ -563,6 +568,7 @@ import {
   type CommandPaletteOpenRequestDetail,
 } from '../../lib/uiEvents'
 import { formatDateTime, formatShortDate } from '../../lib/utils/date'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const authStore = useAuthStore()
 const permissionsStore = usePermissionsStore()

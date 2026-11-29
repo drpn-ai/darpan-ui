@@ -155,6 +155,7 @@
     v-if="activePopup && draft"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="peak-popup-title"
     @click.self="closePopup"
@@ -386,6 +387,7 @@ import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { addDays, todayInDisplayTimeZone } from '../../lib/utils/date'
 import { plainPairLabel } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   peakPeriodId: string

@@ -234,6 +234,7 @@
     v-if="authInfoPopup"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="ruleset-manager-auth-popup-title"
     data-testid="ruleset-manager-auth-popup"
@@ -339,6 +340,7 @@ import { darpanSystemIdsMatch } from '../../lib/utils/darpanSystems'
 import { resolveSchemaLabel } from '../../lib/utils/schemaLabel'
 import { filterRecordsForActiveTenant } from '../../lib/utils/tenantRecords'
 import { resolveRecordLabel } from '../../lib/utils/recordLabel'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const route = useRoute()
 const router = useRouter()

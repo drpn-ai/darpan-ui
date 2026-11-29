@@ -56,6 +56,7 @@
     v-if="timezoneOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="tenant-settings-workflow-title"
     @click.self="closePopup"
@@ -122,6 +123,7 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { useReferenceDataStore } from '../../stores/referenceData'
 import { buildTimezoneOptions } from '../../lib/timezones'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const router = useRouter()
 const authStore = useAuthStore()

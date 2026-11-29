@@ -496,6 +496,7 @@
       v-if="notifyPickerOpen"
       class="popup-workflow-overlay"
       role="dialog"
+      v-dialog-focus
       aria-modal="true"
       aria-labelledby="notify-space-workflow-title"
       @click.self="closeNotifyPicker"
@@ -599,6 +600,7 @@ import { useRunCancel } from '../../composables/useRunCancel'
 import { useRunNotifyMe } from '../../composables/useRunNotifyMe'
 import { useRunRetry } from '../../composables/useRunRetry'
 import { useRunStepTimeline } from '../../composables/useRunStepTimeline'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface DiffDetailBucketCard {
   key: string

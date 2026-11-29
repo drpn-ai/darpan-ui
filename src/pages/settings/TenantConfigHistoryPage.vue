@@ -80,6 +80,7 @@
     v-if="isPopupOpen && restoreTarget"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="config-restore-title"
     @click.self="closeRestore"
@@ -147,6 +148,7 @@ import { countsDelta, countsSummary, groupVersionsByDay, restoreChangesNothing, 
 import { useListPagination } from '../../lib/listPagination'
 import { formatDateTime } from '../../lib/utils/date'
 import { usePermissionsStore } from '../../stores/permissions'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const AUTOMATIC_REASON = 'Saved in Darpan'
 const PAGE_SIZE = 10

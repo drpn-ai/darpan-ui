@@ -4,6 +4,7 @@
   <div
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="add-chat-space-title"
     data-testid="add-chat-space"
@@ -167,6 +168,7 @@ import type { SaveTenantChatSpacePayload } from '../../lib/api/facadeTypes'
 import type { NotificationRoute, TenantChatSpace } from '../../lib/api/types'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
 import { forgetPendingAddSpace, rememberPendingAddSpace, useSlackWorkspace } from '../../composables/useSlackWorkspace'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 type Step = 'where' | 'slack-connect' | 'slack-token' | 'channel' | 'webhook' | 'name' | 'routes' | 'done'
 

@@ -202,6 +202,7 @@
     v-else-if="isPopupOpen"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="notifications-popup-title"
     @click.self="closePopup"
@@ -318,6 +319,7 @@ import { settingsFacade } from '../../lib/api/facade'
 import type { NotificationRoute, NotificationRouteSpace, TenantChatSpace } from '../../lib/api/types'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
 import { usePermissionsStore } from '../../stores/permissions'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 type NotificationsPopup =
   | { type: 'add'; startAt: 'where' | 'channel' }

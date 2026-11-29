@@ -103,6 +103,7 @@
     v-if="activePopup && draft"
     class="popup-workflow-overlay"
     role="dialog"
+    v-dialog-focus
     aria-modal="true"
     aria-labelledby="sync-pair-popup-title"
     @click.self="closePopup"
@@ -319,6 +320,7 @@ import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { formatClockTime } from '../../lib/utils/date'
 import { calendarDayWords, latestReadSample, loadSyncPulseView, pairSidesLabel } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
+import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   syncPairId: string
