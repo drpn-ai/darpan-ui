@@ -1,15 +1,8 @@
 <template>
   <!-- DAR-BE-264: every two-factor change asks for proof first. With nothing on yet that is the password; after that a
-       current code from the app or (DAR-BE-270) a passkey. Rendered outside StaticPageFrame, which the page blurs while
-       this is open (the popup contract every User Settings popup follows). -->
-  <div
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="two-factor-workflow-title"
-    @click.self="emit('close')"
-  >
+       current code from the app or (DAR-BE-270) a passkey. On AppDialog (DAR-UI-166): outside StaticPageFrame, the page
+       blurred behind it, Esc and a press outside close it. -->
+  <AppDialog labelledby="two-factor-workflow-title" @close="emit('close')">
     <section class="popup-workflow-modal workflow-panel" data-testid="two-factor-workflow">
       <header class="workflow-panel-header">
         <h2 id="two-factor-workflow-title">{{ title }}</h2>
@@ -114,11 +107,12 @@
         <InlineValidation tone="error" :message="error" />
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import AppDialog from '../ui/AppDialog.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
 import WorkflowCodeInput from '../workflow/WorkflowCodeInput.vue'
 import WorkflowStepForm from '../workflow/WorkflowStepForm.vue'
@@ -129,9 +123,7 @@ import { beginPasskeyProof, useTwoFactorProof } from '../../composables/useTwoFa
 import { authFacade } from '../../lib/api/facade'
 import { PASSKEY_BROWSER_NEEDED_TEXT, PASSKEYS_UNSUPPORTED_TEXT } from '../../lib/passkeys'
 import { callFailure } from '../../lib/twoFactor'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { useAuthStore, type TwoFactorProof, type TwoFactorSetupStart } from '../../stores/auth'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 export type TwoFactorSettingsAction = 'setup' | 'replace' | 'codes' | 'off' | 'app-off' | 'add-passkey' | 'remove-passkey'
 export type TwoFactorSettingsChange = 'on' | 'app-on' | 'codes' | 'off' | 'app-off' | 'passkey-added' | 'passkey-removed'
@@ -282,13 +274,4 @@ function restart(message: string): void {
   error.value = message
   if (proofKind.value === 'passkey') void proof.prepare()
 }
-
-function handleCancelRequest(event: Event): void {
-  event.preventDefault()
-  emit('close')
-}
-
-// v-dialog-focus hands focus back to the button that opened this.
-onMounted(() => document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest))
-onBeforeUnmount(() => document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest))
 </script>

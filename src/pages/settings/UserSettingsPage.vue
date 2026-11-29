@@ -817,7 +817,6 @@ const isPopupOpen = computed(() => (
   || isNotificationDefaultWorkflowOpen.value
   || recoveryFlow.isOpen
   || isManagePasskeysOpen.value
-  || twoFactorAction.value !== null
 ))
 
 onMounted(() => {

@@ -170,6 +170,7 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import UserSettingsPage from '../UserSettingsPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import {
   CREATED_JSON,
   CREATION_OPTIONS,
@@ -1059,7 +1060,9 @@ describe('UserSettingsPage', () => {
       await flushPromises()
 
       await wrapper.get('[data-testid="two-factor-setup"]').trigger('click')
-      expect(wrapper.find('.static-page-frame').classes()).toContain('user-settings-page--popup-open')
+      // The page blurs through the dialog layer (AppDialog), not a frame class of its own (DAR-UI-166).
+      expect(isModalOpen.value).toBe(true)
+      expect(wrapper.find('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
       expect(wrapper.text()).toContain('Enter your current password.')
       await wrapper.get('[data-testid="two-factor-password"]').setValue('current-pass')
       await wrapper.get('[data-testid="two-factor-proof-next"]').trigger('click')
@@ -1300,6 +1303,13 @@ describe('UserSettingsPage', () => {
       expect(wrapper.text()).toContain('Two-factor is required for your role, so your last way to sign in cannot be removed.')
       expect(wrapper.find('[data-testid="two-factor-workflow"]').exists()).toBe(true)
       expect(applyTwoFactorState).not.toHaveBeenCalled()
+
+      // On AppDialog (DAR-UI-166): Esc puts the proof away wherever focus is, and the page blurs only while it is up.
+      expect(isModalOpen.value).toBe(true)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(wrapper.find('[data-testid="two-factor-workflow"]').exists()).toBe(false)
+      expect(isModalOpen.value).toBe(false)
     })
 
     it('removes a passkey with an app code on the button only; the last factor going turns two-factor off', async () => {
