@@ -56,9 +56,14 @@ function glossaryRows(): SeedRow[] {
 }
 
 function actionRows(): SeedRow[] {
-  const named = Object.entries(MASCOT_ACTIONS).map(([name, entry]) => ({
-    contentKind: 'MASCOT_ACTION' as const, contentKey: name, defaultTitle: entry.title, defaultBody: entry.body,
-    matchLabels: [name], matchRegex: [] as string[], whereShown: `answers controls named ${name}`,
+  // DAR-UI-167: keyed by the entry's stable id; the names it answers are its labels (the server refuses an alias equal to one).
+  const named = Object.entries(MASCOT_ACTIONS).map(([id, entry]) => ({
+    contentKind: 'MASCOT_ACTION' as const, contentKey: id, defaultTitle: entry.title, defaultBody: entry.body,
+    matchLabels: [...entry.names].sort(), matchRegex: [] as string[],
+    whereShown: [
+      entry.controls?.length ? `answers the controls ${entry.controls.join(', ')} (by test id), and` : 'answers',
+      `controls named ${entry.names.join(', ')}`,
+    ].join(' '),
   }))
   const patterned = ACTION_PATTERNS.map(([re, entry]) => ({
     contentKind: 'MASCOT_ACTION' as const, contentKey: actionPatternKey(re), defaultTitle: entry.title, defaultBody: entry.body,

@@ -48,7 +48,7 @@ describe('mascot seed rows', () => {
   })
 
   it('every action row answers its control name', () => {
-    expect(ofKind('MASCOT_ACTION').find((row) => row.contentKey === 'stop run')?.matchLabels).toEqual(['stop run'])
+    expect(ofKind('MASCOT_ACTION').find((row) => row.contentKey === 'stop-run')?.matchLabels).toEqual(['stop run'])
   })
 
   it('everyHintAnchorIsAKnownAnchor', () => {

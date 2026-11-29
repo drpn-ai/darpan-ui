@@ -175,7 +175,7 @@ describe('mascot store — hidden terms', () => {
   })
 
   it('a hidden control is silent too, and an unknown term is still stumped', () => {
-    applyAppContent([{ kind: 'MASCOT_ACTION', key: 'stop run', source: 'SEED', hidden: true }])
+    applyAppContent([{ kind: 'MASCOT_ACTION', key: 'stop-run', source: 'SEED', hidden: true }])
     const mascot = useMascotStore()
     mascot.explain('stop run')
     expect(mascot.mode).toBe('idle')

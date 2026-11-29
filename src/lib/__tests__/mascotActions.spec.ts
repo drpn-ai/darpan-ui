@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import SHIPPED_IDS from './mascotActionIds.json'
 import { sync as glob } from 'fast-glob'
 import { describe, expect, it } from 'vitest'
 import { MASCOT_ACTIONS, lookupAction } from '../mascotActions'
@@ -15,13 +16,34 @@ describe('explaining a control', () => {
   it('answers an icon button through the name a screen reader would announce', () => {
     const host = render('<button type="button" aria-label="Run ruleset"><svg></svg></button>')
 
-    expect(resolveExplainTarget(host.querySelector('svg'))?.term).toBe('run ruleset')
+    expect(resolveExplainTarget(host.querySelector('svg'))?.term).toBe('run-ruleset')
   })
 
   it('answers a text button by what it says', () => {
     const host = render('<button type="button">Stop run</button>')
 
-    expect(resolveExplainTarget(host.querySelector('button'))?.term).toBe('stop run')
+    expect(resolveExplainTarget(host.querySelector('button'))?.term).toBe('stop-run')
+  })
+
+  // DAR-UI-167 (U16a R2: an icon swap on "+ Add tenant" killed its answer). The test id is the key; the name, the fallback.
+  it('keeps answering a control by its test id when its words change', () => {
+    const renamed = render('<button type="button" data-testid="ruleset-manager-run-ruleset" aria-label="Start a run"></button>')
+    expect(resolveExplainTarget(renamed.querySelector('button'))?.term).toBe('run-ruleset')
+    expect(lookupAction('run-ruleset')?.title).toBe('Run ruleset')
+  })
+
+  it('picks between the entries one test id carries by the name it reads now, and is silent once that name is unknown', () => {
+    const cancel = render('<button type="button" data-testid="run-result-cancel">Cancel run</button>')
+    const stopping = render('<button type="button" data-testid="run-result-cancel">Stopping run…</button>')
+    const renamed = render('<button type="button" data-testid="run-result-cancel">Halt</button>')
+    expect(resolveExplainTarget(cancel.querySelector('button'))?.term).toBe('cancel-run')
+    expect(resolveExplainTarget(stopping.querySelector('button'))?.term).toBe('stopping-run')
+    expect(resolveExplainTarget(renamed.querySelector('button'))).toBeNull()
+  })
+
+  it('stays silent for a test id no entry claims and a name nothing answers', () => {
+    const unknown = render('<button type="button" data-testid="nobody-claims-this">Frobnicate</button>')
+    expect(resolveExplainTarget(unknown.querySelector('button'))).toBeNull()
   })
 
   it('names a list tile by its title, not by the tenant data beside it', () => {
@@ -67,7 +89,7 @@ describe('explaining a control', () => {
     const play = render('<a class="app-icon-action" aria-label="Open run" title="Open run"><svg></svg></a>')
     const tile = render('<a class="static-page-tile"><span class="static-page-tile-title">Daily Order Reconciliation</span></a>')
 
-    expect(resolveExplainTarget(play.querySelector('svg'))?.term).toBe('open run')
+    expect(resolveExplainTarget(play.querySelector('svg'))?.term).toBe('open-run')
     // A link with no name of its own is named by this tenant's data, so it stays silent.
     expect(resolveExplainTarget(tile.querySelector('.static-page-tile-title'))).toBeNull()
   })
@@ -80,6 +102,28 @@ describe('explaining a control', () => {
 })
 
 describe('action entries', () => {
+  // DAR-UI-167. The id is the contentKey a prod edit is stored under: never renamed once shipped.
+  it('keeps every shipped id', () => {
+    const missing = (SHIPPED_IDS as string[]).filter((id) => !Object.prototype.hasOwnProperty.call(MASCOT_ACTIONS, id))
+    expect(missing, 'a shipped id is gone: its prod edits strand on the old row. Restore the id, or retire it with a migration and drop it here.').toEqual([])
+    const unlisted = Object.keys(MASCOT_ACTIONS).filter((id) => !(SHIPPED_IDS as string[]).includes(id))
+    expect(unlisted, 'a new entry: add its id to mascotActionIds.json').toEqual([])
+  })
+
+  it('has kebab ids, and each name and test id answering one entry only (a test id may carry several, by name)', () => {
+    const names = new Map<string, string>()
+    for (const [id, entry] of Object.entries(MASCOT_ACTIONS)) {
+      expect(id, id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+      expect(entry.names.length, id).toBeGreaterThan(0)
+      for (const name of entry.names) {
+        expect(name, `${id}: names are normalised`).toBe(name.replace(/\s+/g, ' ').trim().toLowerCase())
+        expect(names.get(name), `${name} answers ${names.get(name)} and ${id}`).toBeUndefined()
+        names.set(name, id)
+      }
+      expect(new Set(entry.controls ?? []).size, id).toBe((entry.controls ?? []).length)
+    }
+  })
+
   const RENDERED_LIMIT = 200
 
   it('keeps every entry to something a person will actually read', () => {
@@ -254,6 +298,11 @@ describe('every button in the app has an answer', () => {
     return names.filter(Boolean)
   }
 
+  /** The named entry whose names hold this one, or null. */
+  function entryNamed(name: string): string | null {
+    return Object.entries(MASCOT_ACTIONS).find(([, entry]) => entry.names.includes(name))?.[0] ?? null
+  }
+
   function normalize(name: string): string {
     return name.replace(/\s+/g, ' ').trim().replace(/[:：]$/, '').toLowerCase()
   }
@@ -319,6 +368,69 @@ describe('every button in the app has an answer', () => {
     }
 
     expect(unanswered, `buttons with no answer:\n${unanswered.join('\n')}`).toEqual([])
+  })
+
+  /** DAR-UI-167. Controls a named entry answers that carry no static test id: keyed by name only. May only shrink. */
+  const NO_TEST_ID: readonly string[] = [
+    'components/audit/AuditColumns.vue: explain to the agent',
+    'components/audit/AuditColumns.vue: retry from last read',
+    'components/reconciliation/ConclusionLine.vue: done with this line',
+    'components/reconciliation/ConclusionPart.vue: done with this line',
+    'components/reconciliation/RuleSetBoard.vue: delete pre-action',
+    'components/reconciliation/RuleSetBoard.vue: delete rule',
+    'components/reconciliation/RunFlowchartBoard.vue: add next question',
+    'components/reconciliation/RunFlowchartBoard.vue: ask why',
+    'components/reconciliation/RunFlowchartBoard.vue: next',
+    'components/shell/CommandPalette.vue: close',
+    'components/ui/AppListPager.vue: next',
+    'components/ui/AppListPager.vue: previous',
+    'components/workflow/WorkflowDateRangeCalendar.vue: end',
+    'components/workflow/WorkflowDateRangeCalendar.vue: show next month',
+    'components/workflow/WorkflowDateRangeCalendar.vue: show previous month',
+    'components/workflow/WorkflowDateRangeCalendar.vue: start',
+    'components/workflow/WorkflowStepForm.vue: back',
+    'pages/HomePage.vue: more',
+    'pages/jsonschema/JsonSchemaEditorPage.vue: remove field row',
+    'pages/jsonschema/JsonSchemaEditorPage.vue: retry loading schema',
+    'pages/reconciliation/ReconciliationRunResultPage.vue: all',
+    'pages/reconciliation/ReconciliationRunResultPage.vue: hide evidence',
+    'pages/reconciliation/ReconciliationRunResultPage.vue: show evidence',
+    'pages/reconciliation/RunFlowchartSettingsPage.vue: add exception',
+    'pages/reconciliation/RunFlowchartSettingsPage.vue: add finding',
+    'pages/reconciliation/RunFlowchartSettingsPage.vue: stop editing',
+    'pages/settings/ConnectionDashboard.vue: run connection diagnostics',
+    'pages/settings/TenantScriptsPage.vue: more',
+  ]
+
+  it('keys every control with a static test id by it: claimed by the entries its names answer, and by no other', () => {
+    const files = glob('src/**/*.vue', { ignore: ['**/__tests__/**', '**/.claude/**'] })
+    const namesById = new Map<string, Set<string>>()
+    const noTestId = new Set<string>()
+    for (const file of files) {
+      const relative = file.split('src/')[1] as string
+      const source = readFileSync(file, 'utf-8').match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''
+      for (const { tag, inner } of buttonTags(source)) {
+        const testId = tag.match(/(?<![\w:-])data-testid="([^"]+)"/)?.[1]
+        for (const name of namesFor(tag, inner).map(normalize)) {
+          if (testId) namesById.set(testId, (namesById.get(testId) ?? new Set()).add(name))
+          else if (entryNamed(name)) noTestId.add(`${relative}: ${name}`)
+        }
+      }
+    }
+    expect(namesById.size, 'no test ids were swept — the scan is wrong').toBeGreaterThan(100)
+    const wrong: string[] = []
+    const claimants = (testId: string) => Object.entries(MASCOT_ACTIONS).filter(([, entry]) => entry.controls?.includes(testId)).map(([id]) => id).sort()
+    for (const [testId, names] of namesById) {
+      const ids = [...names].map(entryNamed)
+      // Every name it reads is a named entry's: exactly those entries claim it. Else (a pattern or data name) none may.
+      const want = ids.every(Boolean) ? [...new Set(ids as string[])].sort() : []
+      if (claimants(testId).join() !== want.join()) wrong.push(`${testId} (${[...names].join(' / ')}): claimed by [${claimants(testId)}], want [${want}]`)
+    }
+    for (const [id, entry] of Object.entries(MASCOT_ACTIONS)) {
+      for (const testId of entry.controls ?? []) if (!namesById.has(testId)) wrong.push(`${id} claims ${testId}, which no template carries`)
+    }
+    expect(wrong, wrong.join('\n')).toEqual([])
+    expect([...noTestId].sort(), 'a control with no test id: give it one (then claim it), or list it in NO_TEST_ID').toEqual([...NO_TEST_ID].sort())
   })
 
   /**
@@ -422,6 +534,6 @@ describe('filter mode actions (DAR-BE-054)', () => {
   it('keeps the comparison-rule operator entry distinct from the filter phrases', () => {
     // A filter's direction and a compare rule's operator are different concepts sharing one board.
     expect(MASCOT_ACTIONS.operator?.title).toBe('Operator')
-    expect(MASCOT_ACTIONS['only these values']?.title).not.toBe('Operator')
+    expect(MASCOT_ACTIONS['only-these-values']?.title).not.toBe('Operator')
   })
 })

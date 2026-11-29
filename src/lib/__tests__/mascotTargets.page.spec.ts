@@ -59,9 +59,9 @@ describe('the saved run page', () => {
     expect(termFor(host, 'h2', 'Rules')).toBe('ruleSet')
     expect(termFor(host, 'h2', 'Conclusions')).toBe('runConclusions')
     expect(termFor(host, 'span', 'Primary ID')).toBe('primaryId')
-    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit filters"] svg'))?.term).toBe('edit filters')
-    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit rules"] svg'))?.term).toBe('edit rules')
-    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit run setup"]'))?.term).toBe('edit run setup')
+    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit filters"] svg'))?.term).toBe('edit-filters')
+    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit rules"] svg'))?.term).toBe('edit-rules')
+    expect(resolveExplainTarget(host.querySelector('[aria-label="Edit run setup"]'))?.term).toBe('edit-run-setup')
     expect(resolveExplainTarget(host.querySelector('[aria-label="Open conclusion Sync stuck"] span'))?.term).toBe('open conclusion sync stuck')
   })
 
@@ -71,7 +71,7 @@ describe('the saved run page', () => {
     const host = mountPage()
     const value = Array.from(host.querySelectorAll('span')).find((node) => node.textContent?.trim() === 'gorjana_prod')
 
-    expect(resolveExplainTarget(value as HTMLElement)?.term).toBe('view auth info for source 1')
+    expect(resolveExplainTarget(value as HTMLElement)?.term).toBe('view-auth-info-for-source-1')
   })
 
   it('says nothing about the values themselves outside a control', () => {

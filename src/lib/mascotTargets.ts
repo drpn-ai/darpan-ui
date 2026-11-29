@@ -1,5 +1,5 @@
 import { MASCOT_GLOSSARY } from './mascotGlossary'
-import { lookupAction } from './mascotActions'
+import { bundledActionId, lookupAction } from './mascotActions'
 import { dataLabel, editFor } from './mascotContentState'
 import { describeTimeZone } from './utils/date'
 
@@ -329,10 +329,13 @@ export function resolveExplainTarget(start: Element | null): ExplainTarget | nul
   const label = start.closest<HTMLElement>(LABEL_SELECTOR)
   if (label) {
     if (isControl(label)) {
-      // The name IS the key: MASCOT_ACTIONS is keyed by what the control is called, so a
-      // renamed button fails the coverage test rather than going quietly dead.
+      // DAR-UI-167. The control's test id first, so a copy or icon change keeps its answer; its name is the fallback
+      // (and picks between the entries one id carries by state). A named entry's term is its id; a pattern's or a data
+      // entry's is the name, which is what they match.
       const name = normalizeLabel(controlName(label))
-      if (lookupAction(name)) return { el: label, term: name, detail: null }
+      const id = bundledActionId(name, label.getAttribute('data-testid'))
+      if (id && lookupAction(id)) return { el: label, term: id, detail: null }
+      if (!id && lookupAction(name)) return { el: label, term: name, detail: null }
       // A tile button can still be naming a concept rather than an action — the Timezone
       // tile is a heading with a hit area. Fall through to the noun index for those.
       const noun = lookupLabel(name)

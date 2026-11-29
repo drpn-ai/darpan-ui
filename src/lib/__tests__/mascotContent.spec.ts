@@ -30,7 +30,7 @@ describe('mascot content as data', () => {
     const before = lookupGlossary('differenceCount')!
     applyAppContent([
       glossaryEdit({ title: 'Mismatches', body: 'rows that disagree between the two sides.' }),
-      { kind: 'MASCOT_ACTION', key: 'stop run', source: 'SEED', body: 'ends the run and keeps nothing.' },
+      { kind: 'MASCOT_ACTION', key: 'stop-run', source: 'SEED', body: 'ends the run and keeps nothing.' },
       { kind: 'MASCOT_ACTION', key: 'pattern:^download .+$', source: 'SEED', title: 'Fetch', body: 'saves the file to your computer.' },
     ])
     expect(lookupGlossary('differenceCount')).toEqual({ title: 'Mismatches', body: 'rows that disagree between the two sides.' })
@@ -104,7 +104,7 @@ describe('mascot content as data', () => {
   it('aShadowedAliasDropsOnlyItself', () => {
     applyAppContent([
       glossaryEdit({ hidden: true, aliases: ['differences'] }),
-      { kind: 'MASCOT_ACTION', key: 'stop run', source: 'SEED', body: 'ends the run and keeps nothing.', aliases: ['download results.csv', 'halt it'] },
+      { kind: 'MASCOT_ACTION', key: 'stop-run', source: 'SEED', body: 'ends the run and keeps nothing.', aliases: ['download results.csv', 'halt it'] },
       adminTerm({ key: 'admin:regex', aliases: ['missing from netsuite', 'ledger pulse'] }),
     ])
     // the hidden edit survives the alias the bundle already answers
