@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "Darpan Facade API",
-        "version": "3.5.9",
+        "version": "3.6.0",
         "x-darpan-contract-version": 7,
         "description": "GENERATED from the facade service XML \u2014 do not edit by hand. Regenerate with ./gradlew :runtime:component:darpan:generateApiContract.\n\nTransport: JSON-RPC 2.0 over POST /rpc/json. Auth channels: browser SPA uses the HttpOnly darpan_login_key cookie + CSRF token (canonical); integration callers and no-credentialed-CORS fallbacks use the login_key header (in-memory only, never query params). HTTP status is 200 for every dispatched call; distinguish outcomes by shape. JSON-RPC error object: protocol failures (-32700 parse, -32600 invalid request, -32601 method not found, -32602 invalid params), unhandled service errors (code 500), authorization denial (code 403). Facade business validation instead returns a success envelope with result.ok=false and result.errors[]."
     },
@@ -885,6 +885,9 @@
                                         "$ref": "#/components/schemas/DeleteNsAuthConfigRequest"
                                     },
                                     {
+                                        "$ref": "#/components/schemas/DeleteSftpServerRequest"
+                                    },
+                                    {
                                         "$ref": "#/components/schemas/DeleteTenantChatSpaceRequest"
                                     },
                                     {
@@ -897,6 +900,9 @@
                                         "$ref": "#/components/schemas/GetUserNotificationDefaultRequest"
                                     },
                                     {
+                                        "$ref": "#/components/schemas/ListBinnedConnectionsRequest"
+                                    },
+                                    {
                                         "$ref": "#/components/schemas/ListEnumOptionsRequest"
                                     },
                                     {
@@ -907,6 +913,12 @@
                                     },
                                     {
                                         "$ref": "#/components/schemas/ListTenantChatSpacesRequest"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/RestoreNsAuthConfigRequest"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/RestoreSftpServerRequest"
                                     },
                                     {
                                         "$ref": "#/components/schemas/SaveNsAuthConfigRequest"
@@ -1328,14 +1340,18 @@
                                         "facade.RunConclusionFacadeServices.save#RunConclusions": "#/components/schemas/SaveRunConclusionsRequest",
                                         "facade.SearchFacadeServices.search#NavigationTargets": "#/components/schemas/SearchNavigationTargetsRequest",
                                         "facade.SettingsFacadeServices.delete#NsAuthConfig": "#/components/schemas/DeleteNsAuthConfigRequest",
+                                        "facade.SettingsFacadeServices.delete#SftpServer": "#/components/schemas/DeleteSftpServerRequest",
                                         "facade.SettingsFacadeServices.delete#TenantChatSpace": "#/components/schemas/DeleteTenantChatSpaceRequest",
                                         "facade.SettingsFacadeServices.get#NotificationRoutes": "#/components/schemas/GetNotificationRoutesRequest",
                                         "facade.SettingsFacadeServices.get#TenantSettings": "#/components/schemas/GetTenantSettingsRequest",
                                         "facade.SettingsFacadeServices.get#UserNotificationDefault": "#/components/schemas/GetUserNotificationDefaultRequest",
+                                        "facade.SettingsFacadeServices.list#BinnedConnections": "#/components/schemas/ListBinnedConnectionsRequest",
                                         "facade.SettingsFacadeServices.list#EnumOptions": "#/components/schemas/ListEnumOptionsRequest",
                                         "facade.SettingsFacadeServices.list#NsAuthConfigs": "#/components/schemas/ListNsAuthConfigsRequest",
                                         "facade.SettingsFacadeServices.list#SftpServers": "#/components/schemas/ListSftpServersRequest",
                                         "facade.SettingsFacadeServices.list#TenantChatSpaces": "#/components/schemas/ListTenantChatSpacesRequest",
+                                        "facade.SettingsFacadeServices.restore#NsAuthConfig": "#/components/schemas/RestoreNsAuthConfigRequest",
+                                        "facade.SettingsFacadeServices.restore#SftpServer": "#/components/schemas/RestoreSftpServerRequest",
                                         "facade.SettingsFacadeServices.save#NsAuthConfig": "#/components/schemas/SaveNsAuthConfigRequest",
                                         "facade.SettingsFacadeServices.save#SftpServer": "#/components/schemas/SaveSftpServerRequest",
                                         "facade.SettingsFacadeServices.save#TenantChatSpace": "#/components/schemas/SaveTenantChatSpaceRequest",
@@ -2257,6 +2273,9 @@
                                             "$ref": "#/components/schemas/DeleteNsAuthConfigResponse"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/DeleteSftpServerResponse"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/DeleteTenantChatSpaceResponse"
                                         },
                                         {
@@ -2269,6 +2288,9 @@
                                             "$ref": "#/components/schemas/GetUserNotificationDefaultResponse"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/ListBinnedConnectionsResponse"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ListEnumOptionsResponse"
                                         },
                                         {
@@ -2279,6 +2301,12 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/ListTenantChatSpacesResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/RestoreNsAuthConfigResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/RestoreSftpServerResponse"
                                         },
                                         {
                                             "$ref": "#/components/schemas/SaveNsAuthConfigResponse"
@@ -37173,7 +37201,7 @@
                 "required": [
                     "nsAuthConfigId"
                 ],
-                "description": "Delete one tenant-owned NetSuite auth profile (DAR-BE-114). Refused, naming what is in the way,\n            while anything still signs in with it: NetSuite checks, saved runs. nsAuthConfigId is\n            referenced without a cascading FK, so deleting under them would surface later as a confusing \"not found\"\n            at run time. Owner-only, and never while shared with another tenant \u2014 the same rules as the Shopify and\n            HotWax deletes."
+                "description": "Delete one tenant-owned NetSuite auth profile (DAR-BE-114): since DAR-BE-420 it moves to the bin\n            (restore#NsAuthConfig brings it back; retention's CONNECTION_BIN window purges it). Refused, naming what is in\n            the way, while anything still signs in with it: NetSuite checks, saved runs; and while it feeds an audit.\n            Owner-only, and never while shared with another tenant \u2014 the same rules as the Shopify and HotWax deletes.\n            The automations that read it are paused."
             },
             "DeleteNsAuthConfigResult": {
                 "type": "object",
@@ -37198,6 +37226,15 @@
                     },
                     "deletedNsAuthConfigId": {
                         "type": "string"
+                    },
+                    "binned": {
+                        "type": "boolean"
+                    },
+                    "pausedAutomationIds": {
+                        "type": "array",
+                        "items": {
+                            
+                        }
                     }
                 }
             },
@@ -37254,6 +37291,113 @@
                     },
                     "result": {
                         "$ref": "#/components/schemas/DeleteNsAuthConfigResult"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "result"
+                ]
+            },
+            "DeleteSftpServerParams": {
+                "type": "object",
+                "properties": {
+                    "sftpServerId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "sftpServerId"
+                ],
+                "description": "DAR-BE-420: move one tenant-owned SFTP server to the bin (restore#SftpServer brings it back;\n            retention's CONNECTION_BIN window purges it). Owner only; refused while another tenant still has access to it\n            (SftpServerTenantAccess) and while it feeds an audit. The automations that read it are paused."
+            },
+            "DeleteSftpServerResult": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "deleted": {
+                        "type": "boolean"
+                    },
+                    "deletedSftpServerId": {
+                        "type": "string"
+                    },
+                    "binned": {
+                        "type": "boolean"
+                    },
+                    "pausedAutomationIds": {
+                        "type": "array",
+                        "items": {
+                            
+                        }
+                    }
+                }
+            },
+            "DeleteSftpServerRequest": {
+                "type": "object",
+                "description": "JSON-RPC request envelope for facade.SettingsFacadeServices.delete#SftpServer",
+                "x-darpan-method": "facade.SettingsFacadeServices.delete#SftpServer",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "method": {
+                        "type": "string",
+                        "const": "facade.SettingsFacadeServices.delete#SftpServer"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/DeleteSftpServerParams"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "id",
+                    "method"
+                ]
+            },
+            "DeleteSftpServerResponse": {
+                "type": "object",
+                "description": "JSON-RPC success envelope for facade.SettingsFacadeServices.delete#SftpServer. Check result.ok / result.errors for business failures.",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/DeleteSftpServerResult"
                     }
                 },
                 "required": [
@@ -37738,6 +37882,124 @@
                     "result"
                 ]
             },
+            "ListBinnedConnectionsParams": {
+                "type": "object",
+                "properties": {
+                    
+                },
+                "description": "DAR-BE-420: the active tenant's connections in the bin, across every connector, newest first, so a\n            CLI user can find one and restore it (P3). Masked: each entry is only its type, id, name, archivedDate and the\n            restore method; never a credential or a credential field's name (ConnectionBin.LISTED_FIELDS)."
+            },
+            "ListBinnedConnectionsResult": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "connections": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "connectionType": {
+                                    "type": "string"
+                                },
+                                "connectionId": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "archivedDate": {
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "number"
+                                        }
+                                    ],
+                                    "description": "Timestamp \u2014 ISO-8601 string or epoch milliseconds"
+                                },
+                                "restoreMethod": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "ListBinnedConnectionsRequest": {
+                "type": "object",
+                "description": "JSON-RPC request envelope for facade.SettingsFacadeServices.list#BinnedConnections",
+                "x-darpan-method": "facade.SettingsFacadeServices.list#BinnedConnections",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "method": {
+                        "type": "string",
+                        "const": "facade.SettingsFacadeServices.list#BinnedConnections"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/ListBinnedConnectionsParams"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "id",
+                    "method"
+                ]
+            },
+            "ListBinnedConnectionsResponse": {
+                "type": "object",
+                "description": "JSON-RPC success envelope for facade.SettingsFacadeServices.list#BinnedConnections. Check result.ok / result.errors for business failures.",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/ListBinnedConnectionsResult"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "result"
+                ]
+            },
             "ListEnumOptionsParams": {
                 "type": "object",
                 "properties": {
@@ -37856,6 +38118,10 @@
             "ListNsAuthConfigsParams": {
                 "type": "object",
                 "properties": {
+                    "includeArchived": {
+                        "type": "boolean",
+                        "description": "DAR-BE-420: also list the binned\n                profiles (Show archived)."
+                    },
                     "query": {
                         "type": "string"
                     },
@@ -37952,6 +38218,20 @@
                                 },
                                 "isShared": {
                                     "type": "boolean"
+                                },
+                                "isArchived": {
+                                    "type": "string"
+                                },
+                                "archivedDate": {
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "number"
+                                        }
+                                    ],
+                                    "description": "Timestamp \u2014 ISO-8601 string or epoch milliseconds"
                                 }
                             }
                         }
@@ -38021,6 +38301,10 @@
             "ListSftpServersParams": {
                 "type": "object",
                 "properties": {
+                    "includeArchived": {
+                        "type": "boolean",
+                        "description": "DAR-BE-420: also list the binned\n                servers (Show archived)."
+                    },
                     "query": {
                         "type": "string"
                     },
@@ -38108,6 +38392,20 @@
                                     "description": "DAR-BE-082: the server's key saved on first connection (OpenSSH SHA256); empty until then."
                                 },
                                 "hostKeyPinnedDate": {
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "number"
+                                        }
+                                    ],
+                                    "description": "Timestamp \u2014 ISO-8601 string or epoch milliseconds"
+                                },
+                                "isArchived": {
+                                    "type": "string"
+                                },
+                                "archivedDate": {
                                     "oneOf": [
                                         {
                                             "type": "string"
@@ -38332,6 +38630,196 @@
                     },
                     "result": {
                         "$ref": "#/components/schemas/ListTenantChatSpacesResult"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "result"
+                ]
+            },
+            "RestoreNsAuthConfigParams": {
+                "type": "object",
+                "properties": {
+                    "nsAuthConfigId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "nsAuthConfigId"
+                ],
+                "description": "DAR-BE-420: bring a binned NetSuite auth profile back from the bin, with its kept data and endpoint\n            settings. Owner only. The automations its delete paused stay paused, so a restore never fires a run."
+            },
+            "RestoreNsAuthConfigResult": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "restored": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "RestoreNsAuthConfigRequest": {
+                "type": "object",
+                "description": "JSON-RPC request envelope for facade.SettingsFacadeServices.restore#NsAuthConfig",
+                "x-darpan-method": "facade.SettingsFacadeServices.restore#NsAuthConfig",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "method": {
+                        "type": "string",
+                        "const": "facade.SettingsFacadeServices.restore#NsAuthConfig"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/RestoreNsAuthConfigParams"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "id",
+                    "method"
+                ]
+            },
+            "RestoreNsAuthConfigResponse": {
+                "type": "object",
+                "description": "JSON-RPC success envelope for facade.SettingsFacadeServices.restore#NsAuthConfig. Check result.ok / result.errors for business failures.",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/RestoreNsAuthConfigResult"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "result"
+                ]
+            },
+            "RestoreSftpServerParams": {
+                "type": "object",
+                "properties": {
+                    "sftpServerId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "sftpServerId"
+                ],
+                "description": "DAR-BE-420: bring a binned SFTP server back from the bin. Owner only. The automations its delete\n            paused stay paused, so a restore never fires a run."
+            },
+            "RestoreSftpServerResult": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "restored": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "RestoreSftpServerRequest": {
+                "type": "object",
+                "description": "JSON-RPC request envelope for facade.SettingsFacadeServices.restore#SftpServer",
+                "x-darpan-method": "facade.SettingsFacadeServices.restore#SftpServer",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "method": {
+                        "type": "string",
+                        "const": "facade.SettingsFacadeServices.restore#SftpServer"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/RestoreSftpServerParams"
+                    }
+                },
+                "required": [
+                    "jsonrpc",
+                    "id",
+                    "method"
+                ]
+            },
+            "RestoreSftpServerResponse": {
+                "type": "object",
+                "description": "JSON-RPC success envelope for facade.SettingsFacadeServices.restore#SftpServer. Check result.ok / result.errors for business failures.",
+                "properties": {
+                    "jsonrpc": {
+                        "type": "string",
+                        "const": "2.0"
+                    },
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "number"
+                            }
+                        ]
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/RestoreSftpServerResult"
                     }
                 },
                 "required": [
@@ -43557,14 +44045,18 @@
         "facade.RunConclusionFacadeServices.save#RunConclusions": "SaveRunConclusions",
         "facade.SearchFacadeServices.search#NavigationTargets": "SearchNavigationTargets",
         "facade.SettingsFacadeServices.delete#NsAuthConfig": "DeleteNsAuthConfig",
+        "facade.SettingsFacadeServices.delete#SftpServer": "DeleteSftpServer",
         "facade.SettingsFacadeServices.delete#TenantChatSpace": "DeleteTenantChatSpace",
         "facade.SettingsFacadeServices.get#NotificationRoutes": "GetNotificationRoutes",
         "facade.SettingsFacadeServices.get#TenantSettings": "GetTenantSettings",
         "facade.SettingsFacadeServices.get#UserNotificationDefault": "GetUserNotificationDefault",
+        "facade.SettingsFacadeServices.list#BinnedConnections": "ListBinnedConnections",
         "facade.SettingsFacadeServices.list#EnumOptions": "ListEnumOptions",
         "facade.SettingsFacadeServices.list#NsAuthConfigs": "ListNsAuthConfigs",
         "facade.SettingsFacadeServices.list#SftpServers": "ListSftpServers",
         "facade.SettingsFacadeServices.list#TenantChatSpaces": "ListTenantChatSpaces",
+        "facade.SettingsFacadeServices.restore#NsAuthConfig": "RestoreNsAuthConfig",
+        "facade.SettingsFacadeServices.restore#SftpServer": "RestoreSftpServer",
         "facade.SettingsFacadeServices.save#NsAuthConfig": "SaveNsAuthConfig",
         "facade.SettingsFacadeServices.save#SftpServer": "SaveSftpServer",
         "facade.SettingsFacadeServices.save#TenantChatSpace": "SaveTenantChatSpace",
