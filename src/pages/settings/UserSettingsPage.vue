@@ -393,15 +393,7 @@
     @close="twoFactorAction = null"
   />
 
-  <div
-    v-if="recoveryFlow.isOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="recovery-email-workflow-title"
-    @click.self="recoveryFlow.close"
-  >
+  <AppDialog v-if="recoveryFlow.isOpen" labelledby="recovery-email-workflow-title" @close="recoveryFlow.close">
     <section class="popup-workflow-modal workflow-panel" data-testid="recovery-email-workflow">
       <header class="workflow-panel-header">
         <h2 id="recovery-email-workflow-title">Recovery Email</h2>
@@ -433,7 +425,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 
   <div
     v-if="isNotificationDefaultWorkflowOpen"
@@ -521,7 +513,6 @@ import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
 import {
   COMMAND_PALETTE_OPEN_REQUEST_EVENT,
-  WORKFLOW_CANCEL_REQUEST_EVENT,
   type CommandPaletteOpenRequestDetail,
 } from '../../lib/uiEvents'
 import { formatDateTime, formatShortDate } from '../../lib/utils/date'
@@ -672,13 +663,6 @@ function openSwitchTenant(): void {
   }))
 }
 
-// Esc on the two step popups, which show no cancel of WorkflowStepForm's own; the others close through theirs.
-function handleCancelRequest(event: Event): void {
-  if (!recoveryFlow.isOpen) return
-  event.preventDefault()
-  recoveryFlow.close()
-}
-
 async function loadNotificationDefault(): Promise<void> {
   try {
     await cachedRead(
@@ -792,11 +776,9 @@ const signInCards = computed<SignInCard[]>(() => {
 })
 const isPopupOpen = computed(() => (
   isNotificationDefaultWorkflowOpen.value
-  || recoveryFlow.isOpen
 ))
 
 onMounted(() => {
-  document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
   void loadTwoFactorStatus()
   void loadNotificationDefault()
   void loadCliSessions()
@@ -804,7 +786,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
   pageAbortController.abort()
 })
 </script>

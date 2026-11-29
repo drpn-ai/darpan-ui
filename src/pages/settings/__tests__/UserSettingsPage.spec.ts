@@ -925,6 +925,21 @@ describe('UserSettingsPage', () => {
     expect(after.get('[data-testid="recovery-email-card"]').text()).toContain('m•••@example.com')
   })
 
+  it('puts the recovery email flow away on Esc, which the dialog takes wherever focus is (DAR-UI-166)', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.get('[data-testid="recovery-email-change"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('recovery-email-workflow-title')
+    expect(isModalOpen.value).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="recovery-email-workflow"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+    expect(saveRecoveryEmail).not.toHaveBeenCalled()
+  })
+
   it('stays on the password step when the current password is wrong', async () => {
     verifyOwnPassword.mockResolvedValue(false)
     authState.error = 'Current password is incorrect.'
