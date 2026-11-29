@@ -26,6 +26,7 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 
 import TenantConfigHistoryPage from '../TenantConfigHistoryPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 
 // Now is 02:00 on 18 Nov in Los Angeles (10:00 UTC), the display zone: 07:30 UTC is still the 17th there.
 const NOW = '2026-11-18T10:00:00Z'
@@ -196,6 +197,29 @@ describe('TenantConfigHistoryPage', () => {
     await wrapper.find('[data-testid="config-keep-version"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="config-history-status"]').text()).toBe('Nothing changed since version 4.')
+  })
+
+  it('the restore popup blurs the page through the dialog layer and puts away on Esc or a press outside (DAR-UI-166)', async () => {
+    previewTenantConfigRestore.mockResolvedValue({ version: v(1), plan: plan(), planHash: 'h'.repeat(64) })
+    const wrapper = await mountPage()
+    await rows(wrapper)[2]!.trigger('click')
+    await flushPromises()
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog.getAttribute('aria-labelledby')).toBe('config-restore-title')
+    expect(isModalOpen.value).toBe(true)
+    expect(document.body.querySelector('.static-page-frame--popup-open')).toBeNull()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(isModalOpen.value).toBe(false)
+
+    await rows(wrapper)[2]!.trigger('click')
+    await flushPromises()
+    document.body.querySelector('[role="dialog"]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(restoreTenantConfigVersion).not.toHaveBeenCalled()
   })
 
   it('previews a restore, then applies exactly that plan', async () => {

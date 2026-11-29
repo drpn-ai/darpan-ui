@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': isPopupOpen }">
+  <StaticPageFrame>
     <template #hero>
       <h1>Config history</h1>
     </template>
@@ -76,15 +76,7 @@
     </template>
   </StaticPageFrame>
 
-  <div
-    v-if="isPopupOpen && restoreTarget"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="config-restore-title"
-    @click.self="closeRestore"
-  >
+  <AppDialog v-if="restoreTarget" labelledby="config-restore-title" @close="closeRestore">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="config-restore-title">Config history</h2>
@@ -124,7 +116,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -134,6 +126,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // as a facts strip, the earlier ones by day with what changed against the one before, paged.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import AppListPager from '../../components/ui/AppListPager.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
@@ -148,7 +141,6 @@ import { countsDelta, countsSummary, groupVersionsByDay, restoreChangesNothing, 
 import { useListPagination } from '../../lib/listPagination'
 import { formatDateTime } from '../../lib/utils/date'
 import { usePermissionsStore } from '../../stores/permissions'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const AUTOMATIC_REASON = 'Saved in Darpan'
 const PAGE_SIZE = 10
@@ -175,7 +167,6 @@ const previewLoading = ref(false)
 const applying = ref(false)
 const restoreError = ref('')
 
-const isPopupOpen = computed(() => restoreTarget.value !== null)
 const current = computed(() => versions.value[0] ?? null)
 const earlier = computed(() => versions.value.slice(1))
 const currentFacts = computed<StaticFact[]>(() => {
