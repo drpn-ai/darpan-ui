@@ -303,7 +303,7 @@
       The overlay stays pointer-transparent (see .ruleset-exclusion-overlay in the style block): the
       board underneath must keep receiving clicks so that one click on an operator box still closes
       this editor AND opens the rule editor, which is the behaviour the mutual-exclusion spec pins.
-      Dismissal still comes from handleWindowPointerDown, unchanged.
+      Dismissal still comes from the outside-press listener (useOutsidePress), unchanged.
     -->
     <div v-if="editingExclusion" class="popup-workflow-overlay ruleset-exclusion-overlay">
       <section
@@ -409,6 +409,7 @@ import {
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
 import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { vDialogFocus } from '../../directives/vDialogFocus'
+import { useOutsidePress } from '../../composables/useOutsidePress'
 
 // This board takes no props and emits nothing: it reads and writes the shared reconciliation
 // draft store directly. That is what makes it droppable both into the standalone rule-set editor
@@ -1105,7 +1106,7 @@ function sideTitle(side: RuleSide): string {
 function openExclusionEditor(side: RuleSide, fieldPath: string): void {
   closeExclusionUnavailable()
   // The rule and filter editors are mutually exclusive. This explicit close runs on every entry path, including the
-  // Enter-key gesture, which fires no pointerdown for the outside-click listener (handleWindowPointerDown) to see.
+  // Enter-key gesture, which fires no pointerdown for the outside-press listener (useOutsidePress) to see.
   closeRuleEditor()
   editingExclusion.value = { side, fieldPath }
   editingExclusionValues.value = [...(excludeFilterFor(side, fieldPath)?.values ?? [])]
@@ -1469,24 +1470,11 @@ function deleteEditingRule(): void {
   deleteRule(rule.id)
 }
 
-function handleWindowPointerDown(event: Event): void {
-  // The unavailable note is transient: any next pointerdown retires it, including one on the very
-  // pill that raised it, so re-trying the gesture cannot leave two notes or a stuck one.
-  closeExclusionUnavailable()
-
-  if (!editingRuleId.value && !editingExclusion.value) return
-
-  const target = event.target
-  if (!(target instanceof Node)) return
-
-  if (editingRuleId.value && !rulePopoverRef.value?.contains(target)) {
-    closeRuleEditor()
-  }
-
-  if (editingExclusion.value && !exclusionPopoverRef.value?.contains(target)) {
-    closeExclusionEditor()
-  }
-}
+// A press outside an open popover closes it. The unavailable note is transient: any next press retires it, including
+// one on the very pill that raised it (it has no inside), so re-trying the gesture cannot leave two notes or a stuck one.
+useOutsidePress(() => rulePopoverRef.value, closeRuleEditor, () => Boolean(editingRuleId.value))
+useOutsidePress(() => exclusionPopoverRef.value, closeExclusionEditor, () => Boolean(editingExclusion.value))
+useOutsidePress(() => null, closeExclusionUnavailable, () => exclusionUnavailable.value !== null)
 
 /**
  * Mirrors the board's local rule state onto the shared draft continuously, the same way
@@ -1551,14 +1539,12 @@ function handleWorkflowCancelRequest(event: Event): void {
 onMounted(() => {
   void loadEditorData().then(openPendingExclusion)
   window.addEventListener('resize', updateLineLayout)
-  window.addEventListener('pointerdown', handleWindowPointerDown)
   document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleWorkflowCancelRequest, { capture: true })
 })
 
 onBeforeUnmount(() => {
   clearLongPressTimer()
   window.removeEventListener('resize', updateLineLayout)
-  window.removeEventListener('pointerdown', handleWindowPointerDown)
   document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleWorkflowCancelRequest, { capture: true })
   loadAbortController.abort()
 })

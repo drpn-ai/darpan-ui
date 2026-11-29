@@ -25,8 +25,9 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
+import { useOutsidePress } from '../../composables/useOutsidePress'
 import type { IconName } from '../../lib/icons'
 
 const props = withDefaults(defineProps<{
@@ -69,11 +70,7 @@ function onEscape(event: KeyboardEvent): void {
   close()
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (props.open && anchor.value && event.target instanceof Node && !anchor.value.contains(event.target)) close()
-}
-onMounted(() => document.addEventListener('pointerdown', onPointerDown))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown))
+useOutsidePress(() => anchor.value, close, () => props.open)
 
 defineExpose({ focus: () => trigger.value?.focus() })
 </script>

@@ -8,6 +8,7 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { DISMISS_INLINE_MENUS_EVENT, INLINE_MENU_OPEN_EVENT } from './uiEvents'
+import { useOutsidePress } from '../composables/useOutsidePress'
 
 export interface InlineSelectOption {
   value: string
@@ -138,13 +139,6 @@ export function useInlineSelect<Option extends InlineSelectOption>({
     trigger.value?.focus()
   }
 
-  function handleDocumentPointerDown(event: MouseEvent): void {
-    const target = event.target
-    if (!(target instanceof Node)) return
-    if (root.value?.contains(target)) return
-    closeMenu()
-  }
-
   function handlePeerOpen(event: Event): void {
     const openEvent = event as CustomEvent<string>
     if (openEvent.detail === listboxId) return
@@ -155,14 +149,15 @@ export function useInlineSelect<Option extends InlineSelectOption>({
     closeMenu()
   }
 
+  // mousedown, not pointerdown: a touch closes the menu only once the finger lifts, as it always has.
+  useOutsidePress(() => root.value, closeMenu, () => isOpen.value, { event: 'mousedown' })
+
   onMounted(() => {
-    document.addEventListener('mousedown', handleDocumentPointerDown)
     document.addEventListener(INLINE_MENU_OPEN_EVENT, handlePeerOpen)
     document.addEventListener(DISMISS_INLINE_MENUS_EVENT, handleDismissInlineMenus)
   })
 
   onBeforeUnmount(() => {
-    document.removeEventListener('mousedown', handleDocumentPointerDown)
     document.removeEventListener(INLINE_MENU_OPEN_EVENT, handlePeerOpen)
     document.removeEventListener(DISMISS_INLINE_MENUS_EVENT, handleDismissInlineMenus)
   })
