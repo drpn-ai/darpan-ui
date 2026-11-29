@@ -24,6 +24,7 @@
     }"
     :id-of="(row) => row.sftpServerId"
     :record-route="(sftpServerId) => ({ name: 'settings-sftp-edit', params: { sftpServerId } })"
+    :restore="(sftpServerId) => settingsFacade.restoreSftpServer({ sftpServerId })"
   />
 </template>
 

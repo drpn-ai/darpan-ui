@@ -24,6 +24,7 @@
     }"
     :id-of="(row) => row.nsAuthConfigId"
     :record-route="(nsAuthConfigId) => ({ name: 'settings-netsuite-auth', params: { nsAuthConfigId } })"
+    :restore="(nsAuthConfigId) => settingsFacade.restoreNsAuthConfig({ nsAuthConfigId })"
   />
 </template>
 

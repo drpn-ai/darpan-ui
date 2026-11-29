@@ -89,6 +89,9 @@ import type {
   ChangeOwnPasswordResponse,
   DeleteJsonSchemaResponse,
   DeleteNsAuthConfigResponse,
+  DeleteSftpServerResponse,
+  ListBinnedConnectionsResponse,
+  RestoreConnectionResponse,
   DeleteOmsRestSourceConfigResponse,
   DeleteSavedRunResponse,
   DeleteShopifyAuthConfigResponse,
@@ -235,6 +238,12 @@ import type {
   ListNsAuthConfigsPayload,
   ListOmsRestSourceConfigsPayload,
   ListSavedRunsPayload,
+  ListBinnedConnectionsPayload,
+  DeleteSftpServerPayload,
+  RestoreNsAuthConfigPayload,
+  RestoreSftpServerPayload,
+  RestoreShopifyAuthConfigPayload,
+  RestoreOmsRestSourceConfigPayload,
   ListSftpServersPayload,
   ListShopifyAuthConfigsPayload,
   ListSourceConfigEndpointsPayload,
@@ -381,6 +390,13 @@ const SETTINGS = {
   listOmsRestSourceConfigs: 'facade.HotWaxOmsFacadeServices.list#HotWaxOmsRestSourceConfigs',
   saveOmsRestSourceConfig: 'facade.HotWaxOmsFacadeServices.save#HotWaxOmsRestSourceConfig',
   deleteOmsRestSourceConfig: 'facade.HotWaxOmsFacadeServices.delete#HotWaxOmsRestSourceConfig',
+  // DAR-BE-420: the connection bin.
+  listBinnedConnections: 'facade.SettingsFacadeServices.list#BinnedConnections',
+  deleteSftpServer: 'facade.SettingsFacadeServices.delete#SftpServer',
+  restoreNsAuthConfig: 'facade.SettingsFacadeServices.restore#NsAuthConfig',
+  restoreSftpServer: 'facade.SettingsFacadeServices.restore#SftpServer',
+  restoreShopifyAuthConfig: 'facade.ShopifyFacadeServices.restore#ShopifyAuthConfig',
+  restoreOmsRestSourceConfig: 'facade.HotWaxOmsFacadeServices.restore#HotWaxOmsRestSourceConfig',
   testSourceConnection: 'facade.SettingsFacadeServices.test#SourceConnection',
   listConfigTenantAccess: 'facade.ConfigSharingFacadeServices.list#ConfigTenantAccess',
   grantConfigTenantAccess: 'facade.ConfigSharingFacadeServices.grant#ConfigTenantAccess',
@@ -657,6 +673,25 @@ export const settingsFacade = {
   },
   deleteOmsRestSourceConfig(payload: DeleteOmsRestSourceConfigPayload, signal?: AbortSignal): Promise<DeleteOmsRestSourceConfigResponse> {
     return callService<DeleteOmsRestSourceConfigResponse>(SETTINGS.deleteOmsRestSourceConfig, payload, signal)
+  },
+  /** DAR-BE-420: the tenant's binned connections and its bin window (windowDays; empty = kept until restored). */
+  listBinnedConnections(payload: ListBinnedConnectionsPayload = {}, signal?: AbortSignal): Promise<ListBinnedConnectionsResponse> {
+    return callService<ListBinnedConnectionsResponse>(SETTINGS.listBinnedConnections, payload, signal)
+  },
+  deleteSftpServer(payload: DeleteSftpServerPayload, signal?: AbortSignal): Promise<DeleteSftpServerResponse> {
+    return callService<DeleteSftpServerResponse>(SETTINGS.deleteSftpServer, payload, signal)
+  },
+  restoreNsAuthConfig(payload: RestoreNsAuthConfigPayload, signal?: AbortSignal): Promise<RestoreConnectionResponse> {
+    return callService<RestoreConnectionResponse>(SETTINGS.restoreNsAuthConfig, payload, signal)
+  },
+  restoreSftpServer(payload: RestoreSftpServerPayload, signal?: AbortSignal): Promise<RestoreConnectionResponse> {
+    return callService<RestoreConnectionResponse>(SETTINGS.restoreSftpServer, payload, signal)
+  },
+  restoreShopifyAuthConfig(payload: RestoreShopifyAuthConfigPayload, signal?: AbortSignal): Promise<RestoreConnectionResponse> {
+    return callService<RestoreConnectionResponse>(SETTINGS.restoreShopifyAuthConfig, payload, signal)
+  },
+  restoreOmsRestSourceConfig(payload: RestoreOmsRestSourceConfigPayload, signal?: AbortSignal): Promise<RestoreConnectionResponse> {
+    return callService<RestoreConnectionResponse>(SETTINGS.restoreOmsRestSourceConfig, payload, signal)
   },
   testSourceConnection(payload: TestSourceConnectionPayload, signal?: AbortSignal): Promise<TestSourceConnectionResponse> {
     return callService<TestSourceConnectionResponse>(SETTINGS.testSourceConnection, payload, signal)

@@ -688,6 +688,12 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     title: 'Description',
     body: 'the name this setup goes by in lists and pickers. Left blank, people choose between bare IDs.',
   },
+  connectionBin: {
+    // DAR-BE-420: what Show archived lists.
+    title: 'Show archived',
+    body: 'deleted connections wait in the bin, with their kept data, until it empties. Restore brings one back; its automations stay paused.',
+    byDirectiveOnly: true,
+  },
   connectionUsername: {
     title: 'Username',
     body: 'the account Darpan signs in as, for sign-ins that use one. Every call it makes runs under this name, with that account’s access.',

@@ -1052,17 +1052,34 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'delete-hotwax-source': {
     names: ['delete hotwax source'],
     title: 'Delete HotWax source',
-    body: 'removes the connection. Runs and automations pointing at it will fail from their next run on.',
+    body: 'moves the connection to the bin and pauses its automations. Restore it from Show archived before the bin empties.',
   },
   'delete-netsuite-auth-profile': {
     names: ['delete netsuite auth profile'],
     title: 'Delete NetSuite auth profile',
-    body: 'removes the profile, but only once nothing signs in with it. Anything still using it is named, and nothing is touched.',
+    body: 'moves the profile to the bin, but only once nothing signs in with it. Anything still using it is named, and nothing is touched.',
+  },
+  'delete-sftp-server': {
+    names: ['delete sftp server'],
+    controls: ['delete-sftp-server'],
+    title: 'Delete SFTP server',
+    body: 'moves the server to the bin and pauses the automations that fetch through it. Refused while another tenant still uses it.',
+  },
+  'restore-connection': {
+    names: ['restore connection'],
+    controls: ['settings-restore-action'],
+    title: 'Restore',
+    body: 'brings the connection back from the bin with its kept data. Its automations stay paused until you resume them.',
+  },
+  'show-archived': {
+    names: ['show archived'],
+    title: 'Show archived',
+    body: 'also lists the connections in the bin, each with Restore, until the bin empties.',
   },
   'delete-shopify-config': {
     names: ['delete shopify config'],
     title: 'Delete Shopify config',
-    body: 'removes the connection. Runs and automations pointing at it will fail from their next run on.',
+    body: 'moves the connection to the bin and pauses its automations. Restore it from Show archived before the bin empties.',
   },
   'show-client-id': {
     names: ['show client id'],

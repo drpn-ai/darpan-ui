@@ -7,6 +7,7 @@ const route = vi.hoisted(() => ({
 }))
 
 const listSftpServers = vi.hoisted(() => vi.fn())
+const restoreSftpServer = vi.hoisted(() => vi.fn())
 const authState = vi.hoisted(() => ({
   sessionInfo: {
     userId: 'john.doe',
@@ -28,6 +29,7 @@ vi.mock('vue-router', () => ({
 vi.mock('../../../lib/api/facade', () => ({
   settingsFacade: {
     listSftpServers,
+    restoreSftpServer,
   },
 }))
 
@@ -80,6 +82,7 @@ describe('SftpServersPage', () => {
   beforeEach(() => {
     route.fullPath = '/settings/sftp'
     listSftpServers.mockReset()
+    restoreSftpServer.mockReset()
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -87,6 +90,54 @@ describe('SftpServersPage', () => {
       activeTenantUserGroupId: 'KREWE',
       availableTenants: [],
     }
+  })
+
+  /** DAR-BE-420: Show archived lists the binned servers too; one opens no page and offers Restore. */
+  it('shows binned servers under Show archived and restores one', async () => {
+    const server = (id: string, archived = false) => ({
+      sftpServerId: id, description: id, companyUserGroupId: 'KREWE', host: 'h', port: 22, username: 'u',
+      hasPassword: true, hasPrivateKey: false, ...(archived ? { isArchived: 'Y' } : {}),
+    })
+    listSftpServers.mockImplementation(async (request: { includeArchived?: boolean }) => ({
+      ok: true, messages: [], errors: [],
+      servers: request.includeArchived ? [server('live-one'), server('binned-one', true)] : [server('live-one')],
+      pagination: { pageIndex: 0, pageSize: 12, totalCount: 1, pageCount: 1 },
+    }))
+    restoreSftpServer.mockResolvedValue({ ok: true, messages: [], errors: [], restored: true })
+
+    const wrapper = mount(SftpServersPage)
+    await flushPromises()
+    expect(listSftpServers.mock.calls[0]?.[0]).not.toHaveProperty('includeArchived')
+    expect(wrapper.find('[data-testid="settings-archived-tile"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="settings-show-archived"]').trigger('click')
+    await flushPromises()
+    expect(listSftpServers.mock.lastCall?.[0]).toEqual(expect.objectContaining({ includeArchived: true }))
+    const binned = wrapper.get('[data-testid="settings-archived-tile"]')
+    expect(binned.text()).toContain('binned-one')
+    expect(binned.find('a').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="sftp-server-tile"]')).toHaveLength(1)
+
+    const calls = listSftpServers.mock.calls.length
+    await binned.get('[data-testid="settings-restore-action"]').trigger('click')
+    await flushPromises()
+    expect(restoreSftpServer).toHaveBeenCalledWith({ sftpServerId: 'binned-one' })
+    expect(listSftpServers.mock.calls.length).toBeGreaterThan(calls)
+  })
+
+  it('offers no Restore to a member who cannot manage connections', async () => {
+    authState.sessionInfo = { ...authState.sessionInfo, canEditActiveTenantData: false }
+    listSftpServers.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      servers: [{ sftpServerId: 'binned-one', description: 'binned-one', companyUserGroupId: 'KREWE', host: 'h', port: 22, username: 'u',
+        hasPassword: true, hasPrivateKey: false, isArchived: 'Y' }],
+      pagination: { pageIndex: 0, pageSize: 12, totalCount: 1, pageCount: 1 },
+    })
+    const wrapper = mount(SftpServersPage)
+    await flushPromises()
+    await wrapper.get('[data-testid="settings-show-archived"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="settings-archived-tile"]').find('[data-testid="settings-restore-action"]').exists()).toBe(false)
   })
 
   it('renders saved SFTP records as dashboard tiles and links the primary action to the workflow', async () => {

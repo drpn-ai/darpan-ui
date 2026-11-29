@@ -25,6 +25,7 @@
     }"
     :id-of="(row) => row.omsRestSourceConfigId"
     :record-route="(omsRestSourceConfigId) => ({ name: 'settings-oms-auth', params: { omsRestSourceConfigId } })"
+    :restore="(omsRestSourceConfigId) => settingsFacade.restoreOmsRestSourceConfig({ omsRestSourceConfigId })"
   />
 </template>
 

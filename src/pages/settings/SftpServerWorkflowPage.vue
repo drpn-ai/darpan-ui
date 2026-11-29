@@ -180,12 +180,30 @@
         </label>
       </template>
     </WorkflowStepForm>
+
+    <!-- DAR-BE-420: an SFTP server can be deleted now: it moves to the bin, as every connection does. -->
+    <template v-if="isEditing && permissionsStore.canManageConnections">
+      <InlineValidation v-if="deleteError" tone="error" :message="deleteError" />
+      <div class="action-row settings-dashboard-footer-row">
+        <button
+          type="button"
+          class="app-icon-action app-icon-action--large app-icon-action--danger settings-dashboard-footer-action"
+          data-testid="delete-sftp-server"
+          aria-label="Delete SFTP server"
+          :disabled="deleting"
+          @click="deleteServer"
+        >
+          <AppIcon name="trash" />
+        </button>
+      </div>
+    </template>
   </WorkflowPage>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../../components/ui/AppIcon.vue'
 import WorkflowPage from '../../components/workflow/WorkflowPage.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowSelect from '../../components/workflow/WorkflowSelect.vue'
@@ -195,6 +213,9 @@ import { settingsFacade } from '../../lib/api/facade'
 import type { SftpServerRecord } from '../../lib/api/types'
 import { useConnectionWorkflow, type ConnectionSaveOutcome } from './useConnectionWorkflow'
 import { findTenantRecord } from './useSettingsPagedList'
+import { ApiCallError } from '../../lib/api/client'
+import { usePermissionsStore } from '../../stores/permissions'
+import { binNotice, useBinWindow } from './useBinWindow'
 
 type SftpCreateStepId = 'host' | 'port' | 'username' | 'remoteAttributes' | 'password' | 'privateKey' | 'description'
 
@@ -280,6 +301,34 @@ const {
   cancelRoute: () => '/settings/sftp',
 })
 const isCreateSelectStep = computed(() => !isEditing.value && currentCreateStep.value.id === 'remoteAttributes')
+
+const router = useRouter()
+const permissionsStore = usePermissionsStore()
+const binWindow = useBinWindow()
+const deleting = ref(false)
+const deleteError = ref<string | null>(null)
+
+onMounted(() => {
+  if (isEditing.value && permissionsStore.canManageConnections) void binWindow.load()
+})
+
+/** DAR-BE-420: into the bin, refused while another tenant still has access to it; then back to the list. */
+async function deleteServer(): Promise<void> {
+  const sftpServerId = String(route.params.sftpServerId ?? '').trim()
+  if (!sftpServerId || deleting.value) return
+  const name = form.description.trim() || sftpServerId
+  if (!window.confirm(`Delete SFTP server "${name}"? ${binNotice(binWindow.windowDays.value)}`)) return
+  deleting.value = true
+  deleteError.value = null
+  try {
+    await settingsFacade.deleteSftpServer({ sftpServerId })
+    await router.push('/settings/sftp')
+  } catch (failure) {
+    deleteError.value = failure instanceof ApiCallError ? failure.message : 'The server dug in its heels. Still here.'
+  } finally {
+    deleting.value = false
+  }
+}
 
 function applyRecord(record: SftpServerRecord): void {
   form.description = record.description ?? ''

@@ -24,6 +24,7 @@
     }"
     :id-of="(row) => row.shopifyAuthConfigId"
     :record-route="(shopifyAuthConfigId) => ({ name: 'settings-shopify-auth', params: { shopifyAuthConfigId } })"
+    :restore="(shopifyAuthConfigId) => settingsFacade.restoreShopifyAuthConfig({ shopifyAuthConfigId })"
   />
 </template>
 

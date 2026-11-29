@@ -35,6 +35,7 @@ vi.mock('../../../lib/api/facade', () => ({
   settingsFacade: {
     getShopifyAuthConfig,
     deleteShopifyAuthConfig,
+    listBinnedConnections: async () => ({ ok: true, messages: [], errors: [], connections: [], windowDays: 14 }),
     testSourceConnection,
     listSourceConfigEndpoints,
   },
@@ -256,7 +257,7 @@ describe('ShopifyAuthDashboardPage', () => {
     await wrapper.get('[data-testid="delete-shopify-auth"]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('Delete Shopify config "Krewe Shopify"?')
+    expect(confirmSpy).toHaveBeenCalledWith('Delete Shopify config "Krewe Shopify"? Moves to the bin for 14 days.')
     expect(deleteShopifyAuthConfig).toHaveBeenCalledWith({ shopifyAuthConfigId: 'krewe-shopify' })
     expect(push).toHaveBeenCalledWith('/settings/shopify')
   })

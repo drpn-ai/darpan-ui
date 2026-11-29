@@ -12,6 +12,7 @@ interface TenantOwnedRecord {
 interface PageRequest extends Record<string, unknown> {
   pageIndex: number
   pageSize: number
+  includeArchived?: boolean
 }
 
 export interface PaginatedSettingsResponse {
@@ -26,6 +27,8 @@ export interface UseSettingsPagedListOptions<T extends object, R extends Paginat
   fallbackErrorMessage: string
   /** DAR-UI-051: opts the list into the read cache. The page index and size are appended, so name only the read. */
   cacheKey?: string
+  /** DAR-BE-420: true asks for the binned records too (Show archived); the cache keeps the two lists apart. */
+  includeArchived?: () => boolean
 }
 
 function normalizePageCount(pageCount: number | undefined): number {
@@ -54,6 +57,7 @@ export function useSettingsPagedList<T extends object, R extends PaginatedSettin
   activeTenantUserGroupId,
   fallbackErrorMessage,
   cacheKey,
+  includeArchived,
 }: UseSettingsPagedListOptions<T, R>) {
   const rows = ref<T[]>([]) as Ref<T[]>
   const pageIndex = ref(0)
@@ -70,7 +74,8 @@ export function useSettingsPagedList<T extends object, R extends PaginatedSettin
 
     loading.value = true
     error.value = null
-    const request = { pageIndex: pageIndex.value, pageSize }
+    const archived = includeArchived?.() === true
+    const request: PageRequest = archived ? { pageIndex: pageIndex.value, pageSize, includeArchived: true } : { pageIndex: pageIndex.value, pageSize }
     const applyPage = (response: R): void => {
       if (controller.signal.aborted) return
       const records = selectRecords(response) ?? []
@@ -84,7 +89,8 @@ export function useSettingsPagedList<T extends object, R extends PaginatedSettin
     }
     try {
       if (cacheKey) {
-        await cachedRead(`${cacheKey}:${request.pageIndex}:${request.pageSize}`, () => loadPage(request, controller.signal), applyPage)
+        await cachedRead(`${cacheKey}${archived ? ':archived' : ''}:${request.pageIndex}:${request.pageSize}`,
+          () => loadPage(request, controller.signal), applyPage)
       } else {
         applyPage(await loadPage(request, controller.signal))
       }

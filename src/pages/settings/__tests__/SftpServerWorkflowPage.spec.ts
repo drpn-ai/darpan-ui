@@ -10,6 +10,7 @@ const route = vi.hoisted(() => ({
 const push = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const listSftpServers = vi.hoisted(() => vi.fn())
 const saveSftpServer = vi.hoisted(() => vi.fn())
+const deleteSftpServer = vi.hoisted(() => vi.fn())
 const authState = vi.hoisted(() => ({
   sessionInfo: {
     userId: 'john.doe',
@@ -30,6 +31,9 @@ vi.mock('../../../lib/api/facade', () => ({
   settingsFacade: {
     listSftpServers,
     saveSftpServer,
+    deleteSftpServer,
+    // DAR-BE-420: the bin window the delete confirmation names.
+    listBinnedConnections: async () => ({ ok: true, messages: [], errors: [], connections: [], windowDays: 14 }),
   },
 }))
 
@@ -91,6 +95,7 @@ describe('SftpServerWorkflowPage', () => {
     push.mockReset()
     listSftpServers.mockReset()
     saveSftpServer.mockReset()
+    deleteSftpServer.mockReset()
     authState.sessionInfo = {
       userId: 'john.doe',
       activeTenantUserGroupId: 'KREWE',
@@ -222,6 +227,45 @@ describe('SftpServerWorkflowPage', () => {
     await flushPromises()
     return wrapper
   }
+
+  /** DAR-BE-420: an SFTP server can be deleted now; it moves to the bin, and the confirmation says for how long. */
+  it('deletes an SFTP server into the bin after confirming, then returns to the list', async () => {
+    const wrapper = await editServer({ description: 'Primary SFTP' })
+    deleteSftpServer.mockResolvedValue({ ok: true, messages: [], errors: [], binned: true })
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    await wrapper.get('[data-testid="delete-sftp-server"]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith('Delete SFTP server "Primary SFTP"? Moves to the bin for 14 days.')
+    expect(deleteSftpServer).toHaveBeenCalledWith({ sftpServerId: 'sftp-primary' })
+    expect(push).toHaveBeenCalledWith('/settings/sftp')
+    confirmSpy.mockRestore()
+  })
+
+  it('keeps the server and says why when the delete is refused', async () => {
+    const wrapper = await editServer({})
+    const { ApiCallError } = await import('../../../lib/api/client')
+    deleteSftpServer.mockRejectedValue(new ApiCallError("SFTP server 'sftp-primary' is shared with other tenants, so it stays while they can use it."))
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    await wrapper.get('[data-testid="delete-sftp-server"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('is shared with other tenants, so it stays while they can use it.')
+    expect(push).not.toHaveBeenCalled()
+    confirmSpy.mockRestore()
+  })
+
+  it('offers no delete while creating a server, or to a member who cannot manage connections', async () => {
+    const created = mount(SftpServerWorkflowPage)
+    await flushPromises()
+    expect(created.find('[data-testid="delete-sftp-server"]').exists()).toBe(false)
+
+    authState.sessionInfo = { ...authState.sessionInfo, canEditActiveTenantData: false }
+    const viewer = await editServer({})
+    expect(viewer.find('[data-testid="delete-sftp-server"]').exists()).toBe(false)
+  })
 
   it('shows the saved server key, and saves without forgetting it unless asked', async () => {
     const wrapper = await editServer({ hostKeyFingerprint: 'SHA256:rYoGcYjo510rKgfEDgEQauoIa4rWkmPrCTGVak7Xyg8' })

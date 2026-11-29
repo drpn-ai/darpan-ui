@@ -33,6 +33,7 @@ vi.mock('../../../lib/api/facade', () => ({
   settingsFacade: {
     listNsAuthConfigs,
     deleteNsAuthConfig,
+    listBinnedConnections: async () => ({ ok: true, messages: [], errors: [], connections: [], windowDays: 14 }),
     testSourceConnection,
   },
 }))
@@ -214,7 +215,7 @@ describe('NetSuiteAuthDashboardPage', () => {
     await wrapper.get('[data-testid="delete-netsuite-auth"]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('Delete NetSuite auth profile "Rails Prod"?')
+    expect(confirmSpy).toHaveBeenCalledWith('Delete NetSuite auth profile "Rails Prod"? Moves to the bin for 14 days.')
     expect(deleteNsAuthConfig).toHaveBeenCalledWith({ nsAuthConfigId: 'auth-primary' })
     expect(push).toHaveBeenCalledWith('/settings/netsuite')
   })

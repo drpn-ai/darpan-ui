@@ -70,6 +70,8 @@ export type SendChatSpaceTestPayload = Schemas['SendChatSpaceTestParams']
 export interface ListSftpServersPayload {
   pageIndex: number
   pageSize: number
+  /** DAR-BE-420: also the binned (deleted, restorable) records: Show archived. */
+  includeArchived?: boolean
 }
 
 export interface SaveSftpServerPayload {
@@ -88,6 +90,8 @@ export interface SaveSftpServerPayload {
 export interface ListNsAuthConfigsPayload {
   pageIndex: number
   pageSize: number
+  /** DAR-BE-420: also the binned (deleted, restorable) records: Show archived. */
+  includeArchived?: boolean
 }
 
 export interface SaveNsAuthConfigPayload {
@@ -108,6 +112,8 @@ export interface SaveNsAuthConfigPayload {
 export interface ListShopifyAuthConfigsPayload {
   pageIndex: number
   pageSize: number
+  /** DAR-BE-420: also the binned (deleted, restorable) records: Show archived. */
+  includeArchived?: boolean
 }
 
 export type GetShopifyAuthConfigPayload = Schemas['GetShopifyAuthConfigParams']
@@ -132,6 +138,8 @@ export type TestSourceConnectionPayload = Schemas['TestSourceConnectionParams']
 export interface ListOmsRestSourceConfigsPayload {
   pageIndex: number
   pageSize: number
+  /** DAR-BE-420: also the binned (deleted, restorable) records: Show archived. */
+  includeArchived?: boolean
 }
 
 export interface SaveOmsRestSourceConfigPayload {
@@ -154,6 +162,16 @@ export interface SaveOmsRestSourceConfigPayload {
 export interface DeleteOmsRestSourceConfigPayload {
   omsRestSourceConfigId: string
 }
+
+// ─── Connection bin (DAR-BE-420) ───────────────────────────────────────────────
+// A delete moves a connection to the bin; Restore brings it back within the tenant's window.
+
+export type ListBinnedConnectionsPayload = Schemas['ListBinnedConnectionsParams']
+export type DeleteSftpServerPayload = Schemas['DeleteSftpServerParams']
+export type RestoreNsAuthConfigPayload = Schemas['RestoreNsAuthConfigParams']
+export type RestoreSftpServerPayload = Schemas['RestoreSftpServerParams']
+export type RestoreShopifyAuthConfigPayload = Schemas['RestoreShopifyAuthConfigParams']
+export type RestoreOmsRestSourceConfigPayload = Schemas['RestoreHotWaxOmsRestSourceConfigParams']
 
 // ─── Config sharing (DAR-BE-005) ───────────────────────────────────────────────
 

@@ -96,6 +96,7 @@ import { resolveRecordLabel } from '../../lib/utils/recordLabel'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
 import SourceConfigEndpointsSection from './SourceConfigEndpointsSection.vue'
+import { binNotice, useBinWindow } from './useBinWindow'
 import type { useConnectionDiagnostics } from './useConnectionDiagnostics'
 import { findTenantRecord } from './useSettingsPagedList'
 import { useSourceConfigEndpoints } from './useSourceConfigEndpoints'
@@ -156,6 +157,8 @@ const error = ref<string | null>(null)
 const deleteError = ref<string | null>(null)
 
 const canManageConnections = computed(() => permissionsStore.canManageConnections)
+// DAR-BE-420: a delete moves the connection to the bin; the confirmation names the tenant's window.
+const binWindow = useBinWindow()
 const title = computed(() => (
   record.value ? resolveRecordLabel({ description: record.value.description, fallbackId: props.configId }) : props.system
 ))
@@ -203,7 +206,7 @@ async function load(): Promise<void> {
 
 async function deleteRecord(): Promise<void> {
   if (!record.value || !canManageConnections.value || deleting.value) return
-  if (!window.confirm(`Delete ${props.deleteNoun} "${title.value}"?`)) return
+  if (!window.confirm(`Delete ${props.deleteNoun} "${title.value}"? ${binNotice(binWindow.windowDays.value)}`)) return
 
   deleting.value = true
   deleteError.value = null
@@ -220,5 +223,6 @@ async function deleteRecord(): Promise<void> {
 onMounted(() => {
   void load()
   void endpoints?.load()
+  if (canManageConnections.value) void binWindow.load(pageAbortController.signal)
 })
 </script>

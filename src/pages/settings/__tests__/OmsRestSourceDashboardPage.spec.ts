@@ -35,6 +35,7 @@ vi.mock('../../../lib/api/facade', () => ({
   settingsFacade: {
     listOmsRestSourceConfigs,
     deleteOmsRestSourceConfig,
+    listBinnedConnections: async () => ({ ok: true, messages: [], errors: [], connections: [], windowDays: 14 }),
     testSourceConnection,
     listSourceConfigEndpoints,
   },
@@ -274,7 +275,7 @@ describe('OmsRestSourceDashboardPage', () => {
     await wrapper.get('[data-testid="delete-oms-rest-source"]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('Delete HotWax source "Krewe HotWax"?')
+    expect(confirmSpy).toHaveBeenCalledWith('Delete HotWax source "Krewe HotWax"? Moves to the bin for 14 days.')
     expect(deleteOmsRestSourceConfig).toHaveBeenCalledWith({ omsRestSourceConfigId: 'krewe-oms' })
     expect(push).toHaveBeenCalledWith('/settings/hotwax')
   })

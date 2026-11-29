@@ -387,6 +387,11 @@ export interface SetNotificationRouteResponse extends ApiEnvelope {
 
 export type SendChatSpaceTestResponse = ApiEnvelope
 
+// DAR-BE-420: the connection bin.
+export type ListBinnedConnectionsResponse = Schemas['ListBinnedConnectionsResult']
+export type DeleteSftpServerResponse = Schemas['DeleteSftpServerResult']
+export type RestoreConnectionResponse = ApiEnvelope & { restored?: boolean }
+
 export interface SftpServerRecord {
   sftpServerId: string
   description?: string
@@ -401,6 +406,9 @@ export interface SftpServerRecord {
   /** DAR-BE-082: the server's key, saved on the first successful connection (OpenSSH SHA256 fingerprint). */
   hostKeyFingerprint?: string | null
   hostKeyPinnedDate?: string | number | null
+  /** DAR-BE-420: 'Y' while it is in the bin (only listed with includeArchived). */
+  isArchived?: string
+  archivedDate?: string | number | null
 }
 
 export type SaveSftpServerResponse = Schemas['SaveSftpServerResult']
@@ -422,6 +430,9 @@ export interface NsAuthConfigRecord {
   hasPrivateKeyPem: boolean
   /** DAR-BE-005: true when this row's owning tenant is not the active tenant — i.e. shared in. */
   isShared?: boolean
+  /** DAR-BE-420: 'Y' while it is in the bin (only listed with includeArchived). */
+  isArchived?: string
+  archivedDate?: string | number | null
 }
 
 export type SaveNsAuthConfigResponse = Schemas['SaveNsAuthConfigResult']
@@ -440,6 +451,9 @@ export interface ShopifyAuthConfigRecord {
   hasAccessToken: boolean
   /** DAR-BE-005: true when this row's owning tenant is not the active tenant — i.e. shared in. */
   isShared?: boolean
+  /** DAR-BE-420: 'Y' while it is in the bin (only listed with includeArchived). */
+  isArchived?: string
+  archivedDate?: string | number | null
 }
 
 export type SaveShopifyAuthConfigResponse = Schemas['SaveShopifyAuthConfigResult']
@@ -505,6 +519,9 @@ export interface OmsRestSourceConfigRecord {
   lastUpdatedDate?: string
   /** DAR-BE-005: true when this row's owning tenant is not the active tenant — i.e. shared in. */
   isShared?: boolean
+  /** DAR-BE-420: 'Y' while it is in the bin (only listed with includeArchived). */
+  isArchived?: string
+  archivedDate?: string | number | null
 }
 
 export interface SaveOmsRestSourceConfigResponse extends ApiEnvelope {
