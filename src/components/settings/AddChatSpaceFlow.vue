@@ -49,24 +49,7 @@
             @choose="chooseConnect"
           />
 
-          <template v-else-if="step === 'slack-token'">
-            <label class="wizard-input-shell">
-              <span class="workflow-context-label">Bot user OAuth token</span>
-              <input
-                v-model="token"
-                class="wizard-answer-control"
-                name="slackBotToken"
-                type="password"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-                placeholder="xoxb-..."
-                data-testid="add-chat-space-token"
-                :disabled="busy"
-              />
-            </label>
-            <p class="section-note">Slack app ▸ OAuth &amp; Permissions ▸ Bot User OAuth Token.</p>
-          </template>
+          <SlackBotTokenField v-else-if="step === 'slack-token'" v-model="token" test-id="add-chat-space-token" :disabled="busy" />
 
           <template v-else-if="step === 'channel'">
             <label class="wizard-input-shell">
@@ -160,6 +143,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppSelect, { type AppSelectOption } from '../ui/AppSelect.vue'
 import AppToggleSwitch from '../ui/AppToggleSwitch.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
+import SlackBotTokenField from './SlackBotTokenField.vue'
 import WorkflowShortcutChoiceCards, { type WorkflowShortcutChoiceOption } from '../workflow/WorkflowShortcutChoiceCards.vue'
 import WorkflowStepForm from '../workflow/WorkflowStepForm.vue'
 import { ApiCallError } from '../../lib/api/client'

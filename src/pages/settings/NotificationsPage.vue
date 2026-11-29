@@ -278,22 +278,7 @@
           @submit="saveSlackToken"
         >
           <InlineValidation v-if="popupError" tone="error" :message="popupError" />
-          <label class="wizard-input-shell">
-            <span class="workflow-context-label">Bot user OAuth token</span>
-            <input
-              v-model="tokenInput"
-              class="wizard-answer-control"
-              name="slackBotToken"
-              type="password"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="xoxb-..."
-              data-testid="notifications-slack-token-input"
-              :disabled="popupSaving"
-            />
-          </label>
-          <p class="section-note">Slack app ▸ OAuth &amp; Permissions ▸ Bot User OAuth Token.</p>
+          <SlackBotTokenField v-model="tokenInput" test-id="notifications-slack-token-input" :disabled="popupSaving" />
         </WorkflowStepForm>
       </div>
     </section>
@@ -305,6 +290,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddChatSpaceFlow from '../../components/settings/AddChatSpaceFlow.vue'
+import SlackBotTokenField from '../../components/settings/SlackBotTokenField.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'

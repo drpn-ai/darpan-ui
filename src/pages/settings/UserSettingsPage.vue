@@ -490,50 +490,22 @@
     </section>
   </div>
 
-  <div
+  <TimezonePopup
     v-if="isTimezoneWorkflowOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="user-timezone-workflow-title"
-    @click.self="closeTimezoneWorkflow"
-  >
-    <section class="popup-workflow-modal workflow-panel">
-      <header class="workflow-panel-header">
-        <h2 id="user-timezone-workflow-title">Timezone</h2>
-      </header>
-
-      <div class="workflow-step-wrapper">
-        <WorkflowStepForm
-          class="workflow-form--popup-compact"
-          question="Which timezone should times display in?"
-          :primary-label="timezonePrimaryLabel"
-          primary-action-variant="save"
-          :submit-disabled="isSavingUserTimezone"
-          primary-test-id="save-user-timezone"
-          show-cancel-action
-          cancel-label="Close"
-          cancel-test-id="user-timezone-workflow-close"
-          @cancel="closeTimezoneWorkflow"
-          @submit="saveUserTimezone"
-        >
-          <InlineValidation v-if="userTimezoneSaveError" tone="error" :message="userTimezoneSaveError" />
-          <label class="wizard-input-shell">
-            <span class="workflow-context-label">Timezone</span>
-            <AppSelect
-              v-model="timezoneForm.timeZone"
-              :options="userTimezoneOptions"
-              :disabled="isSavingUserTimezone"
-              searchable
-              search-placeholder="Search timezones"
-              test-id="user-timezone-select"
-            />
-          </label>
-        </WorkflowStepForm>
-      </div>
-    </section>
-  </div>
+    v-model="timezoneForm.timeZone"
+    title-id="user-timezone-workflow-title"
+    question="Which timezone should times display in?"
+    :options="userTimezoneOptions"
+    :primary-label="timezonePrimaryLabel"
+    :saving="isSavingUserTimezone"
+    :error="userTimezoneSaveError"
+    cancel-label="Close"
+    primary-test-id="save-user-timezone"
+    cancel-test-id="user-timezone-workflow-close"
+    select-test-id="user-timezone-select"
+    @cancel="closeTimezoneWorkflow"
+    @submit="saveUserTimezone"
+  />
 </template>
 
 <script setup lang="ts">
@@ -543,7 +515,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import PasswordRules from '../../components/auth/PasswordRules.vue'
-import AppSelect, { type AppSelectOption } from '../../components/ui/AppSelect.vue'
+import type { AppSelectOption } from '../../components/ui/AppSelect.vue'
+import TimezonePopup from '../../components/settings/TimezonePopup.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'

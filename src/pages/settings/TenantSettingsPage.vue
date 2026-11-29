@@ -52,65 +52,38 @@
     </StaticPageSection>
   </StaticPageFrame>
 
-  <div
+  <TimezonePopup
     v-if="timezoneOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="tenant-settings-workflow-title"
-    @click.self="closePopup"
-  >
-    <section class="popup-workflow-modal workflow-panel">
-      <header class="workflow-panel-header">
-        <h2 id="tenant-settings-workflow-title">Timezone</h2>
-      </header>
-
-      <div class="workflow-step-wrapper">
-        <WorkflowStepForm
-          class="workflow-form--popup-compact workflow-form--edit-single-page workflow-form--dense-popup"
-          question="Set the tenant timezone."
-          :primary-label="timezonePrimaryLabel"
-          primary-action-variant="save"
-          primary-test-id="save-tenant-timezone"
-          :submit-disabled="timezoneSaveDisabled"
-          :show-primary-action="canEditTenantSettings"
-          :show-enter-hint="false"
-          show-cancel-action
-          cancel-test-id="tenant-timezone-workflow-cancel"
-          @cancel="closePopup"
-          @submit="saveTimezoneSettings"
-        >
-          <InlineValidation v-if="timezoneWorkflowError" tone="error" :message="timezoneWorkflowError" />
-
-          <label class="wizard-input-shell">
-            <span class="workflow-context-label">Timezone</span>
-            <AppSelect
-              v-model="timezoneForm.timeZone"
-              :options="timezoneOptions"
-              :disabled="!canEditTenantSettings || timezoneWorkflowSaving"
-              searchable
-              search-placeholder="Search timezones"
-              test-id="tenant-timezone-select"
-            />
-          </label>
-        </WorkflowStepForm>
-      </div>
-    </section>
-  </div>
+    v-model="timezoneForm.timeZone"
+    title-id="tenant-settings-workflow-title"
+    question="Set the tenant timezone."
+    :options="timezoneOptions"
+    :primary-label="timezonePrimaryLabel"
+    :saving="timezoneWorkflowSaving"
+    :submit-disabled="timezoneSaveDisabled"
+    :read-only="!canEditTenantSettings"
+    :error="timezoneWorkflowError"
+    dense
+    :show-enter-hint="false"
+    primary-test-id="save-tenant-timezone"
+    cancel-test-id="tenant-timezone-workflow-cancel"
+    select-test-id="tenant-timezone-select"
+    @cancel="closePopup"
+    @submit="saveTimezoneSettings"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AppSelect, { type AppSelectOption } from '../../components/ui/AppSelect.vue'
+import type { AppSelectOption } from '../../components/ui/AppSelect.vue'
+import TimezonePopup from '../../components/settings/TimezonePopup.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticFactStrip, { type StaticFact } from '../../components/ui/StaticFactStrip.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
-import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import { ApiCallError, isAbortError } from '../../lib/api/client'
 import { peakFacade, settingsFacade } from '../../lib/api/facade'
 import type { SyncPairSummary } from '../../lib/api/pulseTypes'
@@ -123,7 +96,6 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { useReferenceDataStore } from '../../stores/referenceData'
 import { buildTimezoneOptions } from '../../lib/timezones'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const router = useRouter()
 const authStore = useAuthStore()

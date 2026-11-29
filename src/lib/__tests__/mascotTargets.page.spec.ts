@@ -372,7 +372,8 @@ describe('every label in the app has an answer', () => {
       }
     }
     expect(FILES.length, 'no components were swept — the glob is wrong').toBeGreaterThan(80)
-    expect(swept, 'no labels were swept — the markup rewrite is wrong').toBeGreaterThan(150)
+    // A floor, not a tally: folding a component written twice into one (S99-122) sweeps its labels once, not twice.
+    expect(swept, 'no labels were swept — the markup rewrite is wrong').toBeGreaterThan(140)
     expect(Object.keys(SILENT_HERE).filter((gap) => !unanswered.includes(gap)), 'answered or gone now: remove it from SILENT_HERE').toEqual([])
     const fresh = unanswered.filter((gap) => !SILENT_HERE[gap])
     expect(fresh, `labels with no answer:\n${fresh.join('\n')}`).toEqual([])
