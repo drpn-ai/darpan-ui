@@ -300,194 +300,28 @@
           </template>
           <template v-else>
             <template v-if="finding">
-              <p v-if="findingLoading" class="section-note">Loading finding...</p>
-              <InlineValidation v-if="findingError" tone="error" :message="findingError" data-testid="audit-finding-error" />
-              <template v-if="findingDoc">
-                <div class="audit-detail-head">
-                  <StatusBadge :label="detailBadge.label" :tone="detailBadge.tone" />
-                  <span class="audit-col-head-end">
-                    <span class="audit-row-sub">{{ sinceLine }}</span>
-                    <!-- DAR-UI-144. Feedback to Darpan on this statement and cause: recent notes and a box to send one. -->
-                    <AuditFeedbackBubble :finding-id="ackTarget" :record-label="feedbackRecord" :count="findingDoc.finding.feedback?.recentCount ?? 0" />
-                    <!-- DAR-UI-144. Acknowledge the row with a note: an open one with none, or one its reminder brought back. -->
-                    <AuditAcknowledgePopover v-if="canAcknowledge" ref="ackNew" test-id="audit-acknowledge" :initial="null" :remind-days="remindDays" :open="ackEditing === 'new'" @toggle="toggleAck('new')" @submit="(note: string, remind: boolean) => submitAck('new', note, remind)" @close="ackEditing = null" />
-                    <!-- DAR-BE-123. Re-checks this finding's record now; it closes if the problem is gone. -->
-                    <button v-if="canResolve && findingDoc.finding.status.state !== 'fixed'" type="button" class="app-icon-action" aria-label="Resolve finding" title="Resolve finding" data-testid="audit-verify-finding" :disabled="verifying" @click="emit('verify')">
-                      <AppIcon name="resolve" />
-                    </button>
-                    <button type="button" class="app-icon-action" aria-label="Export finding" title="Export finding" data-testid="audit-export-finding" @click="emit('export', 'finding')">
-                      <AppIcon name="download" />
-                    </button>
-                  </span>
-                </div>
-
-                <!-- DAR-UI-144. The row's acknowledgement: who and when, or how long ago once its reminder brought it back. -->
-                <div v-if="acknowledgement && findingDoc.finding.status.state === 'open'" class="audit-ack-card" data-testid="audit-ack-card">
-                  <div class="audit-detail-head">
-                    <span class="audit-row-sub">{{ ackCardLine }}</span>
-                    <span class="audit-col-head-end">
-                      <AuditAcknowledgePopover ref="ackEdit" test-id="audit-ack-edit" :initial="acknowledgement" :remind-days="remindDays" :open="ackEditing === 'edit'" @toggle="toggleAck('edit')" @submit="(note: string, remind: boolean) => submitAck('edit', note, remind)" @close="ackEditing = null" />
-                      <button v-if="!acknowledgement.reminded" type="button" class="audit-more" data-testid="audit-ack-reopen" @click="reopenAck">Reopen</button>
-                    </span>
-                  </div>
-                  <p v-if="acknowledgement.note" class="audit-body audit-ack-note" data-testid="audit-ack-note">{{ acknowledgement.note }}</p>
-                </div>
-                <!-- DAR-UI-155. A save the backend refused: the row is back as it was, and this says why. -->
-                <InlineValidation v-if="ackError" tone="error" :message="ackError" data-testid="audit-ack-error" />
-
-                <!-- DAR-UI-081. Verdict first: the statement and record, what is wrong, then what it is stuck on and what to do.
-                     DAR-UI-092: the record's own facts sit between the title and the verdict. -->
-                <p v-if="eyebrow" class="micro-label audit-eyebrow" data-testid="audit-finding-eyebrow">{{ eyebrow }}</p>
-                <!-- DAR-UI-140. Where the level came from: its statement, or the cause it was set on. -->
-                <p v-if="levelLine" class="audit-row-sub audit-eyebrow" data-testid="audit-finding-level">{{ levelLine }}</p>
-                <p class="audit-lead" data-testid="audit-finding-headline">{{ lead }}</p>
-
-                <!-- DAR-UI-139 (Aditi: "all finding have the basix details row"). The same four cells on every finding: each
-                     system the check compared and its status, the amount, the day. -->
-                <StaticFactStrip :facts="basics" test-id="audit-finding-basics" />
-
-                <dl v-if="money.length" class="audit-facts">
-                  <template v-for="item in money" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></template>
-                </dl>
-
-                <!-- DAR-UI-092 (Aditi: "not logically ordered"). The record the finding is about, under its title: then the verdict,
-                     then the records it sits among. -->
-                <!-- DAR-UI-139 ("based on type the detaisl are displayed slightly differently"): the rest of the record's
-                     facts under what it is, an order, a return or an exchange. -->
-                <h3 v-if="details.length" class="micro-label" data-testid="audit-record-kind">{{ kind }}</h3>
-                <dl v-if="details.length" class="audit-facts audit-records">
-                  <div v-for="fact in details" :key="fact.key" data-testid="audit-record-detail">
-                    <dt>{{ fact.label }}</dt>
-                    <dd>{{ fact.value }}<span v-if="fact.status" class="audit-muted"> · {{ fact.status }}</span></dd>
-                  </div>
-                </dl>
-
-                <!-- DAR-BE-368 (Aditi: "include the line item details, expecially the SKU", "show both shopify and HW"). An order
-                     finding's lines, each by SKU with every system's word for it; an order-line finding lists its lines below. -->
-                <template v-if="recordLines.length && !orderUnit?.lines?.length">
-                  <h3 class="micro-label">Lines <span class="audit-fold-count">{{ recordLines.length }}</span></h3>
-                  <ul class="audit-lines audit-lines--grid">
-                    <li v-for="line in recordLines" :key="line.key" class="audit-line" data-testid="audit-record-line">
-                      <span>{{ line.label }}</span>
-                      <span class="audit-row-sub">{{ line.statuses.map((said) => `${said.system} ${said.status}`).join(' · ') }}</span>
-                      <span class="audit-row-sub">{{ line.quantity ? `× ${line.quantity}` : '' }}</span>
-                    </li>
-                  </ul>
-                </template>
-
-                <p v-if="whyLine && !findingDoc.finding.fix.action" class="audit-body audit-muted">{{ whyLine }}</p>
-
-                <div v-if="stuckOn || findingDoc.finding.fix.action" class="audit-verdict" data-testid="audit-finding-verdict">
-                  <template v-if="stuckOn">
-                    <span class="micro-label">Stuck on</span>
-                    <p class="audit-body" data-testid="audit-finding-stuck">{{ stuckOn }}</p>
-                  </template>
-                  <template v-if="findingDoc.finding.fix.action">
-                    <span class="micro-label">Do this</span>
-                    <div class="audit-verdict-do">
-                      <p class="audit-body" data-testid="audit-finding-fix">{{ findingDoc.finding.fix.action }}</p>
-                      <p v-if="fixOwner" class="audit-row-sub audit-body">Owner · {{ fixOwner }}</p>
-                    </div>
-                  </template>
-                </div>
-
-                <!-- DAR-UI-081/092. A return held behind another: each record after the one it is made from, a missing one dashed,
-                     the return holding it outlined on the first missing step. -->
-                <ol v-if="chain.length" class="audit-chain" aria-label="Where it stopped">
-                  <li v-for="step in chain" :key="step.key" class="audit-chain-step" :class="{ 'audit-chain-step--missing': !step.present }" data-testid="audit-chain-step">
-                    <span class="audit-chain-mark" aria-hidden="true" />
-                    <span class="audit-chain-body">
-                      <span class="audit-chain-line">
-                        <span>{{ step.label }}<span v-if="step.sub" class="audit-row-sub audit-block">{{ step.sub }}</span></span>
-                        <span class="audit-row-sub">{{ step.status }}</span>
-                      </span>
-                      <span v-if="step.heldBy" class="audit-chain-line audit-chain-held" data-testid="audit-chain-held">
-                        <span><span class="audit-row-sub audit-block">Held by</span>{{ step.heldBy.label }}<span class="audit-row-sub audit-block">{{ step.heldBy.sub }}</span></span>
-                        <span class="audit-row-sub">{{ step.heldBy.status }}</span>
-                      </span>
-                    </span>
-                  </li>
-                </ol>
-
-                <!-- DAR-UI-075. An order's lines: the one holding it up outlined. DAR-UI-081 (Aditi: "all info needed is already
-                     available, remove the click"): each line says what it is in place, so it opens nothing. -->
-                <template v-if="orderUnit?.lines?.length">
-                  <h3 class="micro-label">Lines <span class="audit-fold-count">{{ orderUnit.lines.length + otherLines.length }}</span></h3>
-                  <ul class="audit-lines">
-                    <li
-                      v-for="line in orderUnit.lines"
-                      :key="line.id"
-                      class="audit-line"
-                      :class="{ 'audit-line--stuck': orderUnit.stuck?.includes(line.id) }"
-                      data-testid="audit-order-line"
-                    >
-                      <span>{{ lineLabel(orderUnit.order ?? orderUnit.id, line, orderUnit.lines) }}</span>
-                      <span class="audit-row-sub">{{ lineWhy(line) }}</span>
-                      <!-- DAR-UI-081. The item fulfillment that shipped it and where it is fulfilled from (HotWax facility). -->
-                      <span class="audit-row-sub" data-testid="audit-line-location">{{ [lineFulfillments(line), lineLocation(line)].filter(Boolean).join(' · ') }}</span>
-                    </li>
-                    <!-- DAR-UI-099 (Aditi: "always make sure all lines are present within the order... a store credit line item
-                         is added"): the order's other lines, with no finding of their own, after the lines that have one. -->
-                    <li
-                      v-for="other in otherLines"
-                      :key="`other-${other.item}`"
-                      class="audit-line audit-line--other"
-                      data-testid="audit-order-other-line"
-                    >
-                      <span>{{ otherLineLabel(orderUnit.order ?? orderUnit.id, other, otherLines) }}</span>
-                      <span class="audit-row-sub">{{ otherLineWhy(other) }}</span>
-                      <span class="audit-row-sub"></span>
-                    </li>
-                    <!-- DAR-OPS-029 S99-012. The read keeps 60 lines of an order per side: the rest, counted per system, so an
-                         order past the cap never reads as whole. Other lines of the order too, so the same anchor. -->
-                    <li
-                      v-for="left in omittedLines"
-                      :key="`left-${left.why}`"
-                      class="audit-line audit-line--other"
-                      data-testid="audit-order-other-line"
-                    >
-                      <span>{{ left.label }}</span>
-                      <span class="audit-row-sub">{{ left.why }}</span>
-                      <span class="audit-row-sub"></span>
-                    </li>
-                  </ul>
-                </template>
-
-                <!-- DAR-BE-250. Earliest step wins: later statements' findings on this order are listed here, not counted there. -->
-                <template v-if="waiting?.length">
-                  <h3 class="micro-label">Also on this order <span class="audit-fold-count">{{ waiting.length }}</span></h3>
-                  <ul class="audit-lines">
-                    <li v-for="item in waiting" :key="`${item.statement}-${item.id}`" class="audit-line audit-line--other" data-testid="audit-waiting">
-                      <!-- DAR-BE-254: the item first (Aditi: "it says R4 here.. shouldnt it be the SKU"); the statement after it. -->
-                      <span>{{ item.item || item.statement }}</span>
-                      <span class="audit-row-sub">{{ item.cause || item.headline }}</span>
-                      <span class="audit-row-sub">{{ item.item ? item.statement : '' }}</span>
-                    </li>
-                  </ul>
-                </template>
-
-                <!-- DAR-UI-071. A finding its cause explains needs no evidence: the fix and the records already say it. -->
-                <details v-if="findingDoc.finding.evidence.checks.length && !findingDoc.finding.diagnosis.conclusion" class="audit-fold" :open="evidenceFailed">
-                  <summary class="micro-label">Evidence <span class="audit-fold-count">{{ evidenceLine }}</span></summary>
-                  <ul class="audit-evidence">
-                    <li v-for="(item, index) in findingDoc.finding.evidence.checks" :key="index" data-testid="audit-evidence-row">
-                      <span :class="item.passed ? 'audit-pass' : 'audit-hot'" aria-hidden="true">{{ item.passed ? '✓' : '✗' }}</span>
-                      <span>{{ item.label }}<span class="sr-only">{{ item.passed ? ' passed' : ' failed' }}</span></span>
-                      <span class="audit-row-sub">{{ item.value ?? '' }}</span>
-                    </li>
-                  </ul>
-                </details>
-
-                <details class="audit-fold">
-                  <summary class="micro-label">History <span class="audit-fold-count">{{ findingDoc.finding.history.length }}</span></summary>
-                  <ul class="audit-history">
-                    <li v-for="(event, index) in findingDoc.finding.history" :key="index" data-testid="audit-history-row">
-                      <span class="audit-row-sub">{{ shortDate(event.at) }}</span>
-                      <span>{{ eventLabel(event.event) }}<template v-if="event.by.type !== 'check' && event.by.label"> · {{ event.by.label }}</template></span>
-                    </li>
-                  </ul>
-                </details>
-              </template>
+              <AuditFindingDetail
+                :finding="finding"
+                :finding-doc="findingDoc"
+                :finding-loading="findingLoading"
+                :finding-error="findingError"
+                :order-unit="orderUnit"
+                :waiting="waiting"
+                :statement="statement"
+                :statement-doc="statementDoc"
+                :row="findingRow"
+                :acknowledgement="acknowledgement"
+                :ack-error="ackError"
+                :remind-days="remindDays"
+                :time-zone="report.report.tenant.timeZone"
+                :can-resolve="canResolve"
+                :verifying="verifying"
+                @verify="emit('verify')"
+                @export="emit('export', 'finding')"
+                @acknowledge="ack.acknowledge"
+                @change-ack="ack.change"
+                @reopen-ack="ack.reopen"
+              />
             </template>
 
             <template v-else-if="statementDoc">
@@ -575,15 +409,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
-import StaticFactStrip from '../ui/StaticFactStrip.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
-import AuditAcknowledgePopover from './AuditAcknowledgePopover.vue'
-import AuditFeedbackBubble from './AuditFeedbackBubble.vue'
+import AuditFindingDetail from './AuditFindingDetail.vue'
 import type { AgentFindingCard } from './AuditAgentPanel.vue'
-import { ackWho, lineFulfillments, lineLocation, lineWhy, useFindingDetail } from '../../composables/useFindingDetail'
+import { ackWho, useFindingDetail } from '../../composables/useFindingDetail'
 import { useOptimisticAck } from '../../composables/useOptimisticAck'
 import type {
   AuditAcknowledgement,
@@ -599,7 +431,6 @@ import type {
 import { AUDIT_LEVELS } from '../../lib/api/auditTypes'
 import {
   checkStatusBadge,
-  eventLabel,
   findingStateBadge,
   shortDate,
   shortRange,
@@ -618,10 +449,7 @@ import {
   comparedGap,
   countFor,
   findStatement,
-  lineLabel,
   narrowedCounts,
-  otherLineLabel,
-  otherLineWhy,
   progressLine,
   progressSteps,
   peakLine,
@@ -872,13 +700,10 @@ const ack = useOptimisticAck({
 const acknowledgement = ack.acknowledgement
 const ackError = ack.error
 
-// DAR-UI-065/081. What the finding detail shows (useFindingDetail); its markup stays here, where the mascot reads its anchors.
+// DAR-UI-065/081. The finding detail is AuditFindingDetail (DAR-UI-165); the Agent tab's card needs its lead and basics too.
 // DAR-UI-140. The finding's row in the column gives its level while the order carries none.
 const findingRow = computed(() => findings.value.find((item) => item.id === props.finding) ?? null)
-const {
-  lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner, whyLine, sinceLine,
-  evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
-} = useFindingDetail({
+const { lead, basics } = useFindingDetail({
   findingDoc: () => props.findingDoc,
   orderUnit: () => props.orderUnit,
   statement: () => props.statement,
@@ -900,30 +725,6 @@ function rowAcknowledged(item: AuditFindingSummary): boolean {
 function ackRowLine(ack: AuditAcknowledgement): string {
   return [ackWho(ack), shortDate(ack.at.slice(0, 10)), (ack.note ?? '').split('\n')[0]!.trim()].filter(Boolean).join(' · ')
 }
-const ackEditing = ref<'new' | 'edit' | null>(null)
-watch(() => props.finding, () => { ackEditing.value = null })
-function toggleAck(kind: 'new' | 'edit'): void {
-  ackEditing.value = ackEditing.value === kind ? null : kind
-}
-// Focus never falls to the page: Esc or a press outside hands it back to the trigger (AuditPopover), a save to the pencil
-// (the Acknowledge icon is gone), a reopen to the Acknowledge icon (the pencil is gone).
-const ackNew = ref<InstanceType<typeof AuditAcknowledgePopover> | null>(null)
-const ackEdit = ref<InstanceType<typeof AuditAcknowledgePopover> | null>(null)
-function focusAfterRender(target: typeof ackNew): void {
-  void nextTick(() => target.value?.focus())
-}
-function submitAck(kind: 'new' | 'edit', note: string, remind: boolean): void {
-  ackEditing.value = null
-  if (kind === 'edit') ack.change(note, remind)
-  else ack.acknowledge(note, remind)
-  focusAfterRender(ackEdit)
-}
-function reopenAck(): void {
-  ackEditing.value = null
-  ack.reopen()
-  focusAfterRender(ackNew)
-}
-
 function statementText(id: string): string {
   return findStatement(props.report, id)?.statement.text ?? ''
 }
@@ -1227,55 +1028,6 @@ function statementText(id: string): string {
   gap: var(--space-1);
 }
 
-.audit-lines {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* DAR-BE-368 (browser look on prod, 2026-11-25): one grid for every row, so each line's SKU, statuses and quantity start
-   where the row above's do; a long SKU no longer pushes only its own row's statuses right. */
-.audit-lines--grid {
-  grid-template-columns: minmax(4rem, max-content) minmax(0, 1fr) max-content;
-}
-
-.audit-lines--grid > .audit-line {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-
-/* DAR-UI-075. One line of an order; the line holding the order up takes the solid border (attention). */
-.audit-line {
-  box-sizing: border-box;
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(4rem, max-content) minmax(0, 1fr) max-content;
-  gap: var(--space-2);
-  align-items: baseline;
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-size: var(--type-label-size);
-}
-
-.audit-line--stuck {
-  border-color: var(--text-soft);
-  background: var(--surface-3);
-}
-
-/* DAR-UI-099. A line with no finding of its own: present, quieter than the lines the finding is about (not dashed: in
-   this design system dashed means empty). */
-.audit-line--other {
-  color: var(--text-muted);
-}
-
-.audit-muted {
-  color: var(--text-muted);
-}
-
 .audit-fold summary {
   display: flex;
   gap: var(--space-1);
@@ -1334,10 +1086,6 @@ function statementText(id: string): string {
 .audit-rail-count--hot,
 .audit-hot {
   color: var(--text);
-}
-
-.audit-pass {
-  color: var(--text-dim);
 }
 
 /* Open = a filled count, clean = a quiet number. A check that has not run today still shows its count (DAR-UI-149). */
@@ -1443,19 +1191,6 @@ function statementText(id: string): string {
   gap: var(--space-2);
 }
 
-.audit-ack-card {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-.audit-ack-note {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 .audit-detail-head .micro-label {
   margin: 0;
 }
@@ -1512,106 +1247,6 @@ function statementText(id: string): string {
 .audit-col--detail h3.micro-label,
 .audit-col--detail h2.micro-label {
   margin: var(--space-2) 0 0;
-}
-
-/* DAR-UI-081. Verdict first: what it is stuck on and what to do, in the panel's one solid border (attention). */
-.audit-eyebrow {
-  margin: 0;
-}
-
-.audit-verdict {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1-5) var(--space-3);
-  align-items: baseline;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--text-soft);
-  border-radius: var(--radius-md);
-}
-
-.audit-col--detail .audit-verdict .micro-label {
-  margin: 0;
-}
-
-.audit-verdict-do {
-  display: grid;
-  gap: var(--space-00);
-}
-
-/* A return held behind another: one step per record, joined by a rule; a missing record dashed, the record holding it
-   outlined inside the first missing step. */
-.audit-chain {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.audit-chain-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--space-2) minmax(0, 1fr);
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  font-size: var(--type-label-size);
-}
-
-.audit-chain-step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: var(--space-4);
-  bottom: 0;
-  left: calc(var(--space-2) / 2);
-  border-left: 1px solid var(--border);
-}
-
-.audit-chain-mark {
-  width: var(--space-1-5);
-  height: var(--space-1-5);
-  margin-top: var(--space-1);
-  border: 1px solid var(--text-soft);
-  border-radius: var(--radius-pill);
-  background: var(--text-soft);
-}
-
-.audit-chain-body {
-  display: grid;
-  gap: var(--space-1-5);
-  overflow-wrap: anywhere;
-}
-
-.audit-chain-line {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.audit-chain-step--missing .audit-chain-mark {
-  border-style: dashed;
-  border-color: var(--text-dim);
-  background: none;
-}
-
-.audit-chain-step--missing .audit-chain-body {
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.audit-chain-held {
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--text-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-}
-
-.audit-block {
-  display: block;
-}
-
-/* A record's dt and dd sit in the list's grid; the wrapper only groups them for the test and a reader. */
-.audit-records > div {
-  display: contents;
 }
 
 .audit-facts {
@@ -1713,21 +1348,12 @@ function statementText(id: string): string {
   background: var(--text-muted);
 }
 
-.audit-evidence,
 .audit-history {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--type-label-size);
-}
-
-.audit-evidence li {
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--border-soft);
 }
 
 .audit-history {

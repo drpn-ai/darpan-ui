@@ -30,8 +30,7 @@ import { acknowledgedDaysAgo, lineLabel, omittedOrderLines, otherOrderLines } fr
 /**
  * DAR-UI-065/081 / DAR-OPS-029 U05b. What the audit board's finding detail shows, read from the open finding: verdict first
  * (the statement and record, what is wrong), then the record's facts, what it is stuck on and what to do, its lines, its
- * evidence. The markup stays in AuditColumns: the mascot reads a route's anchors only from the routed page and the files it
- * imports, so the detail's test ids must stay there.
+ * evidence. Drawn by AuditFindingDetail; AuditColumns reads the lead and basics for the Agent tab's card.
  */
 export interface FindingDetailOptions {
   findingDoc: () => AuditFindingDocument | null
