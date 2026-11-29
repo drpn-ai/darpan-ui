@@ -346,15 +346,7 @@
     </section>
   </AppDialog>
 
-  <div
-    v-if="passwordFlow.isOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="password-workflow-title"
-    @click.self="passwordFlow.close"
-  >
+  <AppDialog v-if="passwordFlow.isOpen" labelledby="password-workflow-title" @close="passwordFlow.close">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="password-workflow-title">Change Password</h2>
@@ -387,7 +379,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 
   <TwoFactorSettingsPopup
     v-if="twoFactorAction"
@@ -682,15 +674,9 @@ function openSwitchTenant(): void {
 
 // Esc on the two step popups, which show no cancel of WorkflowStepForm's own; the others close through theirs.
 function handleCancelRequest(event: Event): void {
-  if (recoveryFlow.isOpen) {
-    event.preventDefault()
-    recoveryFlow.close()
-    return
-  }
-  if (!passwordFlow.isOpen) return
-
+  if (!recoveryFlow.isOpen) return
   event.preventDefault()
-  passwordFlow.close()
+  recoveryFlow.close()
 }
 
 async function loadNotificationDefault(): Promise<void> {
@@ -805,8 +791,7 @@ const signInCards = computed<SignInCard[]>(() => {
   return cards.filter((card): card is SignInCard => card !== false)
 })
 const isPopupOpen = computed(() => (
-  passwordFlow.isOpen
-  || isNotificationDefaultWorkflowOpen.value
+  isNotificationDefaultWorkflowOpen.value
   || recoveryFlow.isOpen
 ))
 

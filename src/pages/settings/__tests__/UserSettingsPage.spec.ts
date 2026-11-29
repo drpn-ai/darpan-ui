@@ -423,7 +423,8 @@ describe('UserSettingsPage', () => {
 
     await wrapper.get('.user-settings-password-trigger').trigger('click')
     expect(wrapper.get('[role="dialog"]').text()).toContain('Enter your current password.')
-    expect(wrapper.get('.static-page-frame').classes()).toContain('user-settings-page--popup-open')
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
     expect(wrapper.get('form.wizard-question-shell').classes()).toContain('workflow-form--popup-compact')
     expect(wrapper.find('.popup-workflow-modal .workflow-panel-header button').exists()).toBe(false)
     expect(wrapper.get('.wizard-actions .wizard-enter-hint').text()).toContain('press Enter')
@@ -536,18 +537,19 @@ describe('UserSettingsPage', () => {
     }
   })
 
-  it('closes the password workflow through the shared workflow cancel request', async () => {
+  it('closes the password workflow on Esc, which the dialog takes wherever focus is (DAR-UI-166)', async () => {
     const wrapper = mountPage()
 
     await wrapper.get('.user-settings-password-trigger').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
 
-    const cancelRequest = new Event(WORKFLOW_CANCEL_REQUEST_EVENT, { cancelable: true })
-    document.dispatchEvent(cancelRequest)
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(escape)
     await flushPromises()
 
-    expect(cancelRequest.defaultPrevented).toBe(true)
+    expect(escape.defaultPrevented).toBe(true)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
     expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
   })
 
