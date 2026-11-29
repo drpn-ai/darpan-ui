@@ -24,7 +24,7 @@
       </li>
     </ul>
     <form class="audit-feedback-form" data-testid="audit-feedback-form" @submit.prevent="send">
-      <textarea v-model="draft" class="audit-feedback-input" rows="2" aria-label="Feedback note" placeholder="What should Darpan know" data-testid="audit-feedback-input" />
+      <textarea v-model="draft" class="audit-feedback-input" rows="2" aria-label="Feedback note" placeholder="What should Darpan know" autofocus data-testid="audit-feedback-input" />
       <InlineValidation v-if="error" tone="error" :message="error" data-testid="audit-feedback-error" />
       <div class="audit-feedback-foot">
         <span class="audit-feedback-reply">Darpan replies by email</span>

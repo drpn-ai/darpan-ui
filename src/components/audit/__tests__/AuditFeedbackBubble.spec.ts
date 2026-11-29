@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { AuditFeedbackNote } from '../../../lib/api/auditTypes'
 
 // DAR-UI-144. The feedback bubble: the team's recent notes on a statement + cause, and a box to send another.
@@ -18,9 +18,18 @@ const NOTES: AuditFeedbackNote[] = [
   { feedbackId: 'N2', note: 'Newer note', sentAt: '2026-11-24T09:00:00Z', by: { id: 'U2', label: 'Ana K.' }, record: '#1002' },
 ]
 
+// Each spec's bubble leaves with it: one left open in the page would keep its note box, and its focus, for the next.
+let mounted: VueWrapper[] = []
 function mountBubble(count = 2) {
-  return mount(AuditFeedbackBubble, { props: { findingId: 'F-1', recordLabel: '#1003', count }, attachTo: document.body })
+  const w = mount(AuditFeedbackBubble, { props: { findingId: 'F-1', recordLabel: '#1003', count }, attachTo: document.body })
+  mounted.push(w)
+  return w
 }
+
+afterEach(() => {
+  mounted.forEach((w) => w.unmount())
+  mounted = []
+})
 
 beforeEach(() => {
   getFindingFeedback.mockReset()
@@ -67,7 +76,6 @@ describe('AuditFeedbackBubble', () => {
     await w.get('[data-testid="audit-feedback"]').trigger('click')
     await flushPromises()
     expect(w.get('[data-testid="audit-feedback-note"]').text()).toContain('Nov 24')
-    w.unmount()
   })
 
   // DAR-OPS-029 U05b. The notes asked for on one finding never land on the next one opened.
@@ -83,7 +91,6 @@ describe('AuditFeedbackBubble', () => {
     await flushPromises()
     expect(getFindingFeedback).toHaveBeenLastCalledWith('F-2')
     expect(w.findAll('[data-testid="audit-feedback-note"]')).toHaveLength(0)
-    w.unmount()
   })
 
   it('shows no header and no sentence when there are no notes yet', async () => {
@@ -146,15 +153,22 @@ describe('AuditFeedbackBubble', () => {
     expect((w.get('[data-testid="audit-feedback-input"]').element as HTMLTextAreaElement).value).toBe('a <b>')
   })
 
-  it('closes on Esc and hands focus back to the trigger', async () => {
+  // DAR-UI-166: on AppPopover. Opened, the note box has the focus and the dialog is named and as wide as before; Esc,
+  // heard by the dialog layer wherever focus sits, closes it and hands focus back to the trigger.
+  it('opens on the note box, closes on Esc and hands focus back to the trigger', async () => {
     const w = mountBubble()
     const trigger = w.get('[data-testid="audit-feedback"]')
     await trigger.trigger('click')
     await flushPromises()
-    await w.get('[data-testid="audit-feedback-popover"]').trigger('keydown', { key: 'Escape' })
+    const popover = w.get('[data-testid="audit-feedback-popover"]')
+    expect(popover.attributes('role')).toBe('dialog')
+    expect(popover.attributes('aria-label')).toBe('Feedback')
+    expect(popover.attributes('style')).toContain('min(22rem')
+    expect(trigger.attributes('aria-controls')).toBe(popover.attributes('id'))
+    expect(document.activeElement).toBe(w.get('[data-testid="audit-feedback-input"]').element)
+    await popover.trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(w.find('[data-testid="audit-feedback-popover"]').exists()).toBe(false)
     expect(document.activeElement).toBe(trigger.element)
-    w.unmount()
   })
 })

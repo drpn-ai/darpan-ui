@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import type { AuditAcknowledgement } from '../../../lib/api/auditTypes'
 
 // DAR-UI-144. Acknowledge a finding's row: a note and whether to raise it again if it is still open.
@@ -17,8 +17,17 @@ const ACK: AuditAcknowledgement = {
 
 function mountPopover(props: Partial<{ initial: AuditAcknowledgement | null; remindDays: number; open: boolean }> = {}) {
   const testId = props.initial ? 'audit-ack-edit' : 'audit-acknowledge'
-  return mount(AuditAcknowledgePopover, { props: { initial: null, remindDays: 5, open: true, testId, ...props } })
+  const w = mount(AuditAcknowledgePopover, { props: { initial: null, remindDays: 5, open: true, testId, ...props }, attachTo: document.body })
+  mounted.push(w)
+  return w
 }
+
+// Attached, so Esc reaches the dialog layer's document listener (DAR-UI-166); each spec's popover leaves with it.
+let mounted: VueWrapper[] = []
+afterEach(() => {
+  mounted.forEach((w) => w.unmount())
+  mounted = []
+})
 
 describe('AuditAcknowledgePopover', () => {
   // DAR-UI-152 (Aditi: "typing something doesnt need to be required").
@@ -69,10 +78,14 @@ describe('AuditAcknowledgePopover', () => {
     expect(w.emitted('submit')).toHaveLength(1)
   })
 
-  it('closes on Escape', async () => {
+  // DAR-UI-166: on AppPopover. Opened, the note box has the focus; Esc closes it once, and a press outside closes it too.
+  it('opens on the note box and closes on Escape or a press outside', async () => {
     const w = mountPopover()
+    expect(document.activeElement).toBe(w.get('[data-testid="audit-ack-note-input"]').element)
     await w.get('[data-testid="audit-ack-popover"]').trigger('keydown', { key: 'Escape' })
     expect(w.emitted('close')).toHaveLength(1)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(w.emitted('close')).toHaveLength(2)
   })
 
   // DAR-OPS-029 U05b. The trigger is the Acknowledge icon, or the pencil with an acknowledgement in hand; closed, it keeps

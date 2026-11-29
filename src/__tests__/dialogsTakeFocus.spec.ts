@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest'
  * (DAR-UI-166) takes focus through them, so it counts as a dialog here and passes by construction.
  */
 const OWN_FOCUS: Record<string, string> = {
-  'src/components/audit/AuditPopover.vue': 'focuses its note field on open and hands focus back to its own trigger',
   'src/components/shell/CommandPalette.vue': 'focuses the search box on open and walks focus over the results',
   'src/components/shell/MascotWarningPopup.vue': 'focuses Dismiss on open and hands focus back to the mascot',
 }

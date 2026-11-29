@@ -71,7 +71,7 @@ describe('useOutsidePress', () => {
   })
 
   it('is the only outside-press listener in the three places that each drew their own', () => {
-    for (const file of ['src/components/audit/AuditPopover.vue', 'src/components/reconciliation/RuleSetBoard.vue', 'src/lib/useInlineSelect.ts']) {
+    for (const file of ['src/components/ui/AppPopover.vue', 'src/components/reconciliation/RuleSetBoard.vue', 'src/lib/useInlineSelect.ts']) {
       const source = readFileSync(file, 'utf-8')
       expect(source, file).toContain('useOutsidePress(')
       expect(source, `${file} still adds its own press listener`).not.toMatch(/addEventListener\('(pointerdown|mousedown)'/)

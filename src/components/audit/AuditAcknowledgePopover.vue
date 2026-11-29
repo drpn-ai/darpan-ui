@@ -20,6 +20,7 @@
         rows="2"
         aria-label="Note"
         placeholder="Why it is known"
+        autofocus
         data-testid="audit-ack-note-input"
       />
       <div class="audit-ack-remind">
