@@ -811,6 +811,22 @@ export interface AutomationPrimaryIdOption {
   type?: string
 }
 
+/**
+ * DAR-BE-404 OC-3. The run's stored counts record, as the backend builds it (RunCounts, old runs through ofStored). Read
+ * as-is: the page adds and subtracts nothing. missingInFile1 = present in file 2, missing in file 1; both are null on a
+ * single-sided (evaluate) run, whose findings are all `rule`. `hidden` and `hiddenByBucket` sit outside `total`.
+ */
+export interface RunCounts {
+  total: number
+  twoSided: boolean
+  missingInFile1: number | null
+  missingInFile2: number | null
+  rule: number
+  duplicate: number
+  hidden: number
+  hiddenByBucket: { MISSING_IN_FILE_1: number; MISSING_IN_FILE_2: number; RULE: number; DUPLICATE: number }
+}
+
 export interface GeneratedOutput {
   fileName: string
   reconciliationRunResultId?: string
@@ -1144,6 +1160,9 @@ export interface GeneratedOutputDifferencesFile {
 export interface GetGeneratedOutputDifferencesResponse extends ApiEnvelope {
   metadata?: GeneratedOutputDifferencesMetadata
   summary?: GeneratedOutputDifferencesSummary
+  /** DAR-BE-404 OC-3: the tiles' numbers. Absent from an older backend, which keeps the facet reads. */
+  counts?: RunCounts
+  /** Row counts for filtering the table, never tile numbers once `counts` is present. */
   bucketCounts?: Record<string, number>
   ruleOptions?: GeneratedOutputDifferencesRuleOption[]
   differences?: GeneratedOutputDifferenceRow[]

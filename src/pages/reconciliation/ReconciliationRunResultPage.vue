@@ -562,6 +562,7 @@ import type {
   RunConclusionCount,
   RunConclusionQuestion,
   RunConclusionSuggestedFilter,
+  RunCounts,
   SavedRunSummary,
 } from '../../lib/api/types'
 import { usePermissionsStore } from '../../stores/permissions'
@@ -641,6 +642,8 @@ const savedOutput = ref<SavedResultView | null>(null)
 // System 2". null = not loaded yet, and is deliberately NOT the same as false.
 const documentHasSecondSide = ref<boolean | null>(null)
 const diffDetailsSummary = ref<DiffDetailsSummary>({})
+// DAR-BE-404 OC-3: the run's stored counts, the tiles' numbers. null = a backend older than the record (or not loaded).
+const runCounts = ref<RunCounts | null>(null)
 
 const savedRunId = computed(() =>
   typeof route.params.savedRunId === 'string' ? route.params.savedRunId.trim() : '',
@@ -961,8 +964,10 @@ const {
 // back through the route query, which carries file2SystemLabel=System+2, so it is never empty and
 // cannot be the signal. The document writes file2Label null and both onlyIn* counts null.
 // The DOCUMENT being rendered is the authority. Until it has loaded the answer is "unknown", which
-// renders as two-sided — the shape every existing run has.
-const isSingleSidedResult = computed(() => documentHasSecondSide.value === false)
+// renders as two-sided — the shape every existing run has. The run's counts record says it outright when it is there.
+const isSingleSidedResult = computed(() =>
+  runCounts.value ? !runCounts.value.twoSided : documentHasSecondSide.value === false,
+)
 
 // DAR-UI-044. A run whose scope had conclusion rules wrote summary.conclusions; every other run
 // (all of them before this, and scopes with no rules) keeps the page exactly as it was.
@@ -994,17 +999,35 @@ function toggleExpanded(row: Record<string, unknown>): void {
   expandedRowKeys.value = isExpanded(row) ? [] : [String(row.rowKey)]
 }
 
-// A tile's number is the number of rows its click shows, so the clickable tiles read the server's
-// whole-document bucket facets, never the run summary: a server before OC52 holds duplicate-id rows in the
-// rule bucket that the summary's ruleDifferenceCount leaves out (DAR-BE-063), and a HIDE conclusion takes
-// rows out of the document without lowering it. "Missing from <file 1 system>" = facet file-1 (rows only the second
-// side has), "Missing from <file 2 system>" = facet file-2, "Rule differences" = facet rule (one row per
-// rule a matched pair failed), "Duplicated" = facet duplicate (rows a side reported under a key it already
-// had; OC52 — a server before it keeps them in rule and sends no duplicate facet, so the tile stays hidden).
-// Their sum is the All count (totalDifferences).
+// DAR-BE-404 OC-3. The tiles read the run's stored counts record as-is: the page computes no total or bucket of
+// its own, so the result page, history, the notification and the dashboard all show one number for a run.
+// "Missing from <file 1 system>" = missingInFile1 (rows only the second side has), "Missing from <file 2 system>" =
+// missingInFile2, "Rule differences" = rule, "Duplicated" = duplicate (repeated keys, both sides), Findings = total.
+// The facets stay row counts for filtering the table: a tile click still filters to its bucket's rows.
+// Fallback, to delete once every deployed backend sends counts: an older backend's descriptor has none, so the tiles
+// keep its whole-document bucket facets and summary total.
+const tileCounts = computed(() => {
+  const counts = runCounts.value
+  if (counts) {
+    return {
+      file1: counts.missingInFile1 ?? 0,
+      file2: counts.missingInFile2 ?? 0,
+      rule: counts.rule,
+      duplicate: counts.duplicate,
+      total: counts.total,
+    }
+  }
+  const facets = diffDetailBucketCounts.value
+  return {
+    file1: facets['file-1'],
+    file2: facets['file-2'],
+    rule: facets.rule,
+    duplicate: facets.duplicate,
+    total: diffDetailsSummary.value.totalDifferences ?? diffTotalCount.value,
+  }
+})
 const overviewDiffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
-  const ruleDifferenceCount = diffDetailBucketCounts.value.rule
-  const duplicateCount = diffDetailBucketCounts.value.duplicate
+  const { rule: ruleDifferenceCount, duplicate: duplicateCount } = tileCounts.value
 
   // One population, one tile. No "screened out" count beside it: the rows that did not survive the
   // extractor's own gate are not findings, and putting them back on screen re-opens the question the
@@ -1013,7 +1036,7 @@ const overviewDiffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
     return [{
       key: 'findings',
       label: 'Findings',
-      count: diffDetailsSummary.value.totalDifferences ?? diffTotalCount.value,
+      count: tileCounts.value.total,
       testId: 'diff-bucket-findings',
     }]
   }
@@ -1023,14 +1046,14 @@ const overviewDiffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
       key: 'file-1',
       bucketKey: 'file-1',
       label: `Missing from ${diffDetailsSystemNames.value.file1}`,
-      count: diffDetailBucketCounts.value['file-1'],
+      count: tileCounts.value.file1,
       testId: 'diff-bucket-file-1',
     },
     {
       key: 'file-2',
       bucketKey: 'file-2',
       label: `Missing from ${diffDetailsSystemNames.value.file2}`,
-      count: diffDetailBucketCounts.value['file-2'],
+      count: tileCounts.value.file2,
       testId: 'diff-bucket-file-2',
     },
     ...(ruleDifferenceCount > 0
@@ -1098,6 +1121,7 @@ function resetDiffDetailsState(): void {
   resetRunNameState()
   documentHasSecondSide.value = null
   diffDetailsSummary.value = {}
+  runCounts.value = null
   resetDifferencesState()
 }
 
@@ -1178,6 +1202,7 @@ async function loadSavedResult(): Promise<void> {
       if (editableRunName.value === persistedRunName.value) editableRunName.value = nextRunName
       persistedRunName.value = nextRunName
       documentHasSecondSide.value = Boolean(normalizeDisplayText(metadata.file2Label))
+      runCounts.value = response.counts ?? null
       diffDetailsSummary.value = {
         totalDifferences: descriptor.totalDifferences,
         conclusions: summary.conclusions,

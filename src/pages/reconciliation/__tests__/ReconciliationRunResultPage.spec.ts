@@ -2411,6 +2411,79 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(4)
   })
 
+  // DAR-BE-404 OC-3. A backend with the counts record sends it beside the summary; the tiles read it as-is, even where
+  // the document's rows say otherwise (a verify clamp or a HIDE the rows never saw). The facets keep filtering the table.
+  // The tests above, which send no counts, are the older backend's shape: the tiles keep its facets.
+  function withCounts(document: Rec, counts: Rec, options: { legacyDuplicates?: boolean } = {}) {
+    const simulate = simulateDifferences(document, {}, options)
+    return async (payload: DifferencesQuery) => ({ ...(await simulate(payload)), counts })
+  }
+  const hiddenNone = { MISSING_IN_FILE_1: 0, MISSING_IN_FILE_2: 0, RULE: 0, DUPLICATE: 0 }
+
+  it('reads each tile from the run counts record, not the row facets, and a click still filters to the rows', async () => {
+    getGeneratedOutputDifferences.mockImplementation(withCounts(withDuplicates, {
+      total: 17, twoSided: true, missingInFile1: 5, missingInFile2: 7, rule: 3, duplicate: 2, hidden: 4,
+      hiddenByBucket: { ...hiddenNone, RULE: 4 },
+    }))
+
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="diff-bucket-file-1"]').text()).toMatch(/5$/)
+    expect(wrapper.get('[data-testid="diff-bucket-file-2"]').text()).toMatch(/7$/)
+    expect(wrapper.get('[data-testid="diff-bucket-rule"]').text()).toBe('Rule differences3')
+    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').text()).toBe('Duplicated2')
+    // hidden is offered, not shown: no tile carries it.
+    expect(wrapper.text()).not.toContain('Hidden')
+
+    for (const bucket of ['file-1', 'file-2', 'duplicate']) await wrapper.get(`[data-testid="diff-bucket-${bucket}"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="diff-details-row"]').map((row) => row.text())).toEqual([expect.stringContaining('1005')])
+  })
+
+  it('hides the Rule differences and Duplicated tiles when the record has none, whatever the rows hold', async () => {
+    getGeneratedOutputDifferences.mockImplementation(withCounts(withDuplicates, {
+      total: 2, twoSided: true, missingInFile1: 1, missingInFile2: 1, rule: 0, duplicate: 0, hidden: 2,
+      hiddenByBucket: { ...hiddenNone, RULE: 1, DUPLICATE: 1 },
+    }))
+
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="diff-bucket-duplicate"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(true)
+  })
+
+  it('shows one Findings tile with the record total on a single-sided run, whose missing counts are null', async () => {
+    getGeneratedOutputDifferences.mockImplementation(withCounts(singleSidedDiffDetails, {
+      total: 9, twoSided: false, missingInFile1: null, missingInFile2: null, rule: 9, duplicate: 0, hidden: 0,
+      hiddenByBucket: hiddenNone,
+    }))
+
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="diff-bucket-findings"]').text()).toBe('Findings9')
+    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Missing from')
+  })
+
+  it('takes a single-sided run from the record even when the document names a second side', async () => {
+    getGeneratedOutputDifferences.mockImplementation(withCounts(withDuplicates, {
+      total: 4, twoSided: false, missingInFile1: null, missingInFile2: null, rule: 4, duplicate: 0, hidden: 0,
+      hiddenByBucket: hiddenNone,
+    }))
+
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="diff-bucket-findings"]').text()).toBe('Findings4')
+    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
+  })
+
   it('a run whose only non-missing rows are duplicate ids shows Duplicated and no Rule differences', async () => {
     getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
       ...defaultDiffDetails,
