@@ -157,6 +157,14 @@ export function useInlineSelect<Option extends InlineSelectOption>({
     document.addEventListener(DISMISS_INLINE_MENUS_EVENT, handleDismissInlineMenus)
   })
 
+  /** Esc on the trigger (OC251). Open, it closes the menu and is spent; closed, it is not the select's, so it goes on
+   *  to the page and the shell (back to the workflow's origin) unmarked. */
+  function handleTriggerEscape(event: KeyboardEvent): void {
+    if (!isOpen.value) return
+    event.preventDefault()
+    closeMenu()
+  }
+
   onBeforeUnmount(() => {
     document.removeEventListener(INLINE_MENU_OPEN_EVENT, handlePeerOpen)
     document.removeEventListener(DISMISS_INLINE_MENUS_EVENT, handleDismissInlineMenus)
@@ -180,5 +188,6 @@ export function useInlineSelect<Option extends InlineSelectOption>({
     selectOptionAndSubmit,
     submitClosestForm,
     closeAndFocusTrigger,
+    handleTriggerEscape,
   }
 }

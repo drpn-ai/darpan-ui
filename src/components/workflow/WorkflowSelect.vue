@@ -24,7 +24,7 @@
       @keydown.space.prevent="toggleMenu"
       @keydown.down.prevent="openMenuAndFocus('selected')"
       @keydown.up.prevent="openMenuAndFocus('last')"
-      @keydown.escape.prevent="closeMenu"
+      @keydown.escape="handleTriggerEscape"
     >
       <span class="workflow-select-trigger-label">{{ selectedLabel || placeholder }}</span>
       <span class="workflow-select-trigger-icon" aria-hidden="true">
@@ -148,6 +148,7 @@ const {
   selectOptionAndSubmit,
   submitClosestForm,
   closeAndFocusTrigger,
+  handleTriggerEscape,
 } = useInlineSelect({
   idPrefix: 'workflow-select',
   options: () => props.options,

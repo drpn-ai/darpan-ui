@@ -22,7 +22,7 @@
       @keydown.space.prevent="toggleMenu"
       @keydown.down.prevent="openMenuAndFocus('selected')"
       @keydown.up.prevent="openMenuAndFocus('last')"
-      @keydown.escape.prevent="closeMenu"
+      @keydown.escape="handleTriggerEscape"
     >
       <span class="app-select-trigger-label">{{ triggerSelectedLabel || placeholder }}</span>
       <span class="app-select-trigger-icon" aria-hidden="true">
@@ -143,7 +143,6 @@ const {
   isEmpty,
   hasSelection,
   setOptionRef,
-  closeMenu,
   toggleMenu,
   focusOption,
   focusRelative,
@@ -151,6 +150,7 @@ const {
   selectOption,
   selectOptionAndSubmit,
   closeAndFocusTrigger,
+  handleTriggerEscape,
 } = useInlineSelect({
   idPrefix: 'app-select',
   options: () => filteredOptions.value,
