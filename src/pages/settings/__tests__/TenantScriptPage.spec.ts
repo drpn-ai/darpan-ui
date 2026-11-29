@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { config, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { QueryRun, TenantQuery, TenantQuerySchedule } from '../../../lib/api/scriptTypes'
 import { ApiCallError } from '../../../lib/api/client'
@@ -50,7 +50,11 @@ vi.mock('vue-router', async () => {
 })
 
 import TenantScriptPage from '../TenantScriptPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import { useMascotStore } from '../../../stores/mascot'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 const READ = '{"inputs":[{"name":"orders","source":"dataset","datasetId":"DS_ORDERS","fields":["id","status"]}]}'
 
@@ -153,7 +157,9 @@ describe('TenantScriptPage (query)', () => {
     expect(wrapper.find('[data-testid="script-save"]').classes('app-icon-action--dirty')).toBe(false)
     await wrapper.findAll('[data-testid="script-read-part"]')[0]!.trigger('click')
     expect(wrapper.find('[data-testid="query-data-popup"]').exists()).toBe(true)
-    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(true)
+    // The page blurs through the dialog layer (AppDialog), once: the frame keeps no class of its own for it (DAR-UI-166).
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
     await wrapper.findAll('[data-testid="query-data-keep"]').find((chip) => chip.text() === 'qty')!.trigger('click')
     await wrapper.find('[data-testid="query-data-window"]').setValue('7')
     await wrapper.find('[data-testid="query-data-save"]').trigger('click')

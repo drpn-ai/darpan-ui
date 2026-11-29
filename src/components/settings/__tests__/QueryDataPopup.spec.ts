@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { config, mount, type VueWrapper } from '@vue/test-utils'
 import QueryDataPopup from '../QueryDataPopup.vue'
 import type { QueryCatalog, ReadInput } from '../../../lib/queryRead'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 const catalog: QueryCatalog = {
   audits: [
@@ -43,6 +46,17 @@ function keep(wrapper: VueWrapper, field: string) {
 describe('QueryDataPopup', () => {
   beforeEach(() => {
     document.body.replaceChildren()
+  })
+
+  it('is a dialog named by its heading that cancels on Esc and on a press outside it', async () => {
+    const wrapper = mountPopup()
+    const dialog = wrapper.get('[data-testid="query-data-popup"]')
+    expect(dialog.attributes('role')).toBe('dialog')
+    expect(dialog.attributes('aria-labelledby')).toBe('query-data-title')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await dialog.trigger('pointerdown')
+    expect(wrapper.emitted('cancel')).toHaveLength(2)
+    wrapper.unmount()
   })
 
   it('opens on the input as it is, and saves it untouched', async () => {

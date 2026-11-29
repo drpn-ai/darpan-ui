@@ -1,13 +1,5 @@
 <template>
-  <div
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="query-data-title"
-    data-testid="query-data-popup"
-    @click.self="emit('cancel')"
-  >
+  <AppDialog labelledby="query-data-title" data-testid="query-data-popup" @close="emit('cancel')">
     <section class="popup-workflow-modal workflow-panel query-data-popup">
       <header class="workflow-panel-header">
         <h2 id="query-data-title" v-explain="'queryData'">Data</h2>
@@ -161,7 +153,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -172,6 +164,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // as it was; the page writes it into the read JSON. Inputs with or-conditions, groups, measures or an order are not
 // opened here (queryRead.editLimits): the page sends those to the JSON.
 import { computed, ref } from 'vue'
+import AppDialog from '../ui/AppDialog.vue'
 import AppSelect, { type AppSelectOption } from '../ui/AppSelect.vue'
 import AppToggleSwitch from '../ui/AppToggleSwitch.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
@@ -204,7 +197,6 @@ import {
   type ReadInput,
   type ReadSourceKind,
 } from '../../lib/queryRead'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface ConditionRow {
   key: number

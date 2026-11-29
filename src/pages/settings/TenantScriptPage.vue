@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': activePopup !== null || dataEdit !== null }">
+  <StaticPageFrame :class="{ 'static-page-frame--popup-open': activePopup !== null }">
     <template #hero>
       <StaticRecordTitle
         v-if="draft"
