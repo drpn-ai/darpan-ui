@@ -1,6 +1,5 @@
 <template>
   <WorkflowPage
-    :class="{ 'static-page-frame--popup-open': addSpaceOpen }"
     :progress-percent="progressPercent"
     aria-label="Automation setup progress"
     center-stage

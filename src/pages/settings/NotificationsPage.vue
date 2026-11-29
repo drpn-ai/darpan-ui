@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': isPopupOpen }">
+  <StaticPageFrame :class="{ 'static-page-frame--popup-open': isPopupOpen && activePopup?.type !== 'add' }">
     <template #hero>
       <h1 v-explain="'notificationRoutes'">Notifications</h1>
     </template>

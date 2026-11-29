@@ -1,15 +1,8 @@
 <template>
-  <!-- DAR-UI-123. One Add space flow ("A · Where first"), one question per card. Rendered by its caller outside its
-       frame, which blurs while this is open. -->
-  <div
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="add-chat-space-title"
-    data-testid="add-chat-space"
-    @click.self="requestClose"
-  >
+  <!-- DAR-UI-123. One Add space flow ("A · Where first"), one question per card. On AppDialog (DAR-UI-166): outside the
+       caller's frame, the page blurred behind it. Esc and a press outside go through requestClose, so neither closes it
+       while a save is in flight. -->
+  <AppDialog labelledby="add-chat-space-title" data-testid="add-chat-space" @close="requestClose">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="add-chat-space-title">{{ title }}</h2>
@@ -135,11 +128,12 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppDialog from '../ui/AppDialog.vue'
 import AppSelect, { type AppSelectOption } from '../ui/AppSelect.vue'
 import AppToggleSwitch from '../ui/AppToggleSwitch.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
@@ -152,7 +146,6 @@ import type { SaveTenantChatSpacePayload } from '../../lib/api/facadeTypes'
 import type { NotificationRoute, TenantChatSpace } from '../../lib/api/types'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
 import { forgetPendingAddSpace, rememberPendingAddSpace, useSlackWorkspace } from '../../composables/useSlackWorkspace'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 type Step = 'where' | 'slack-connect' | 'slack-token' | 'channel' | 'webhook' | 'name' | 'routes' | 'done'
 

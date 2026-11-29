@@ -65,6 +65,7 @@ vi.mock('../../../stores/auth', () => ({
 }))
 
 import ReconciliationAutomationWorkflowPage from '../ReconciliationAutomationWorkflowPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 import { useMascotStore } from '../../../stores/mascot'
 
 function optionsResponse() {
@@ -948,6 +949,35 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     await wrapper.get('[data-testid="add-chat-space-save"]').trigger('click')
     await flushPromises()
   }
+
+  it('the Add space popup blurs the wizard, holds through Esc while it saves, then puts away on Esc (DAR-UI-166)', async () => {
+    let finishSave: (value: unknown) => void = () => {}
+    saveTenantChatSpace.mockReturnValue(new Promise((resolve) => { finishSave = resolve }))
+    const wrapper = mount(ReconciliationAutomationWorkflowPage)
+    await flushPromises()
+    await walkToChatSpaceStep(wrapper)
+    const pressEscape = async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+
+    await addGoogleChatSpace(wrapper)
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+
+    // Saving: neither Esc nor a press outside puts it away mid-save.
+    await pressEscape()
+    await wrapper.get('[data-testid="add-chat-space"]').trigger('pointerdown')
+    expect(wrapper.find('[data-testid="add-chat-space"]').exists()).toBe(true)
+
+    finishSave({ ok: true, messages: [], errors: [], chatSpace: { chatSpaceId: 'CS9', spaceName: 'Ops Alerts', isActive: 'Y', inUse: true } })
+    await flushPromises()
+    await pressEscape()
+    expect(wrapper.find('[data-testid="add-chat-space"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+    // Esc put the popup away, not the wizard behind it: like Done, it carries on with the new space.
+    expect(wrapper.text()).toContain('What should this automation be called?')
+  })
 
   it('adds a Slack space through the shared Add space flow and comes back with it selected', async () => {
     getSlackInstall.mockResolvedValue({
