@@ -138,13 +138,20 @@ describe('AppDialog', () => {
     const wrapper = mountHost()
     const dialog = await openHost(wrapper)
 
-    dialog.querySelector('[data-testid="host-panel"]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    const inside = new Event('pointerdown', { bubbles: true, cancelable: true })
+    dialog.querySelector('[data-testid="host-panel"]')!.dispatchEvent(inside)
     await nextTick()
     expect(wrapper.emitted('closed')).toBeUndefined()
+    // A press inside keeps its default, so a field still takes focus and text still selects.
+    expect(inside.defaultPrevented).toBe(false)
 
-    dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    const outside = new Event('pointerdown', { bubbles: true, cancelable: true })
+    dialog.dispatchEvent(outside)
     await nextTick()
     expect(wrapper.emitted('closed')).toHaveLength(1)
+    // Its default is cancelled: otherwise the mousedown after it focuses the page under the wash, and focus never gets
+    // back to the opener (seen in the browser, 2026-11-29).
+    expect(outside.defaultPrevented).toBe(true)
   })
 
   it('keeps its contents mounted when the page behind it updates, on <body> and rendered in place for specs', async () => {

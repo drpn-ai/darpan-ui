@@ -13,7 +13,7 @@
       aria-modal="true"
       :aria-labelledby="labelledby"
       :aria-label="label"
-      @pointerdown.self="emit('close')"
+      @pointerdown.self="pressOutside"
     >
       <slot />
     </div>
@@ -36,6 +36,13 @@ defineProps<{
 
 /** Esc, or a press outside the panel. A press that starts inside (selecting text in a field) and ends outside is not one. */
 const emit = defineEmits<{ close: [] }>()
+
+// preventDefault keeps the browser's mousedown that follows from focusing the page under the wash once the overlay is
+// gone, which would undo vDialogFocus handing focus back to the opener. A press inside the panel is left alone.
+function pressOutside(event: PointerEvent): void {
+  event.preventDefault()
+  emit('close')
+}
 
 let release: (() => void) | null = null
 onMounted(() => {
