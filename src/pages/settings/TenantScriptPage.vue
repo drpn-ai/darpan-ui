@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': activePopup !== null }">
+  <StaticPageFrame>
     <template #hero>
       <StaticRecordTitle
         v-if="draft"
@@ -322,15 +322,7 @@
     </template>
   </StaticPageFrame>
 
-  <div
-    v-if="activePopup && draft"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="script-popup-title"
-    @click.self="closePopup"
-  >
+  <AppDialog v-if="activePopup && draft" labelledby="script-popup-title" @close="closePopup">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="script-popup-title">{{ popupTitle }}</h2>
@@ -439,7 +431,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 
   <QueryDataPopup
     v-if="dataEdit && draft"
@@ -459,10 +451,11 @@
 // The read JSON stays the one source of truth: the popup's changes are written into it. One Save keeps the query and
 // its schedule together; the popups and the toggle only change this page until then. DAR-OPS-029 U09: the ask box
 // (useQueryAsk), this visit's runs (useQueryRuns) and the schedule (useQuerySchedule) live in their own composables.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import QueryDataPopup from '../../components/settings/QueryDataPopup.vue'
 import AppCancelAction from '../../components/ui/AppCancelAction.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import AppSaveAction from '../../components/ui/AppSaveAction.vue'
 import AppSelect from '../../components/ui/AppSelect.vue'
@@ -493,13 +486,11 @@ import {
   type ReadInput,
 } from '../../lib/queryRead'
 import { statusWords } from '../../lib/scriptDeployment'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { formatDateTime } from '../../lib/utils/date'
 import { hintsFor } from '../../lib/mascotHints'
 import { useAuthStore } from '../../stores/auth'
 import { useMascotStore } from '../../stores/mascot'
 import { usePermissionsStore } from '../../stores/permissions'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   tenantQueryId: string
@@ -872,20 +863,9 @@ async function save(): Promise<void> {
 }
 
 // Esc closes a popup; the delete popup has no cancel of WorkflowStepForm's own to catch it.
-function handleCancelRequest(event: Event): void {
-  if (!activePopup.value || popupBusy.value) return
-  event.preventDefault()
-  closePopup()
-}
-
 onMounted(() => {
-  document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
   void load(routeQueryId.value)
   void loadChoices()
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
 })
 </script>
 

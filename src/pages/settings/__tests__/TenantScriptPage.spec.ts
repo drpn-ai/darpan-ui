@@ -149,6 +149,24 @@ describe('TenantScriptPage (query)', () => {
     expect(wrapper.find('[data-testid="query-step-script"] [data-testid="script-functions-link"]').exists()).toBe(true)
   })
 
+  it('the script popup blurs the page through the dialog layer and puts away on Esc or a press outside (DAR-UI-166)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-delete"]').trigger('click')
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('script-popup-title')
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+
+    await wrapper.find('[data-testid="script-delete"]').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(deleteTenantQuery).not.toHaveBeenCalled()
+  })
+
   it('a part of the sentence opens the Data popup, and its save changes the read and marks it edited', async () => {
     const wrapper = await mountPage()
     expect(wrapper.find('[data-testid="script-save"]').classes('app-icon-action--dirty')).toBe(false)
