@@ -17,7 +17,7 @@
       <template #header>
         <h2 v-explain="'tenantSchedule'" class="static-page-section-heading">Schedule</h2>
       </template>
-      <ul class="tenant-settings-rows">
+      <ul class="tenant-settings-rows static-row-list">
         <!-- DAR-BE-328. Busy windows that move runs out of the way. Each row is its own button (no Open text). -->
         <li>
           <button
@@ -292,21 +292,6 @@ onMounted(() => {
 
 <style scoped>
 /* One bordered list: label | value | arrow, each row its own button with the same minimum height. */
-.tenant-settings-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-  overflow: hidden;
-}
-
-.tenant-settings-rows > li + li {
-  border-top: 1px solid var(--static-tile-border);
-}
-
 .tenant-settings-row {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr) auto;

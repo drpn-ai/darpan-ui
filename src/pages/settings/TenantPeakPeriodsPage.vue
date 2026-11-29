@@ -11,7 +11,7 @@
     <template v-else>
       <template v-for="group in groups" :key="group.key">
         <h2 v-if="group.ended" v-explain="'peakPeriodsEnded'" class="static-page-section-heading">Ended</h2>
-        <ul class="peak-rows" :class="{ 'peak-rows--ended': group.ended }" :data-testid="group.listTestId">
+        <ul class="peak-rows static-row-list" :class="{ 'peak-rows--ended': group.ended }" :data-testid="group.listTestId">
           <li v-for="row in group.rows" :key="row.peakPeriodId">
             <button type="button" class="peak-row" :aria-label="`Open peak period ${row.periodName}`" :data-testid="group.rowTestId" @click="open(row.peakPeriodId)">
               <span class="peak-row__name">{{ row.periodName }}</span>
@@ -114,20 +114,6 @@ onBeforeUnmount(() => controller.abort())
 </script>
 
 <style scoped>
-.peak-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-}
-
-.peak-rows li + li {
-  border-top: 1px solid var(--static-tile-border);
-}
-
 /* The whole row is the button. */
 .peak-row {
   display: grid;

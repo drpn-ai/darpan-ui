@@ -104,7 +104,7 @@
             />
           </label>
 
-          <ul v-else-if="step === 'routes'" class="add-chat-space-routes" data-testid="add-chat-space-routes">
+          <ul v-else-if="step === 'routes'" class="add-chat-space-routes static-row-list" data-testid="add-chat-space-routes">
             <li v-for="route in routeChoices" :key="routeKey(route)" class="add-chat-space-route">
               <span class="add-chat-space-route__text">
                 <span>{{ route.label }}</span>
@@ -480,13 +480,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .add-chat-space-routes {
   width: 100%;
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
 }
 
 .add-chat-space-route {
@@ -497,10 +490,6 @@ onBeforeUnmount(() => {
   min-height: 3.25rem;
   padding: var(--space-1) var(--space-2);
   font-size: var(--static-tile-text-size);
-}
-
-.add-chat-space-route + .add-chat-space-route {
-  border-top: 1px solid var(--static-tile-border);
 }
 
 .add-chat-space-route__text {

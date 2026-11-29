@@ -9,7 +9,7 @@
     <EmptyState v-else-if="pairs.length === 0" title="No sync pairs." />
 
     <template v-else>
-      <ul v-if="view.pulsing.length" class="pair-rows" data-testid="sync-pair-rows">
+      <ul v-if="view.pulsing.length" class="pair-rows static-row-list" data-testid="sync-pair-rows">
         <li v-for="row in view.pulsing" :key="row.syncPairId">
           <button type="button" class="pair-row" :aria-label="`Open sync pair ${row.label}`" data-testid="sync-pair-row" @click="open(row.syncPairId)">
             <span class="pair-row__name">{{ row.label }}<span class="pair-row__check">{{ row.checkName }}</span></span>
@@ -32,7 +32,7 @@
           <span v-explain="'syncPairAllowance'">Start allowance only</span>
           <span class="pair-row__counts">{{ view.allowanceOnly.length }}</span>
         </button>
-        <ul v-if="showAllowanceOnly" id="sync-allowance-rows" class="pair-rows" data-testid="sync-allowance-rows">
+        <ul v-if="showAllowanceOnly" id="sync-allowance-rows" class="pair-rows static-row-list" data-testid="sync-allowance-rows">
           <li v-for="row in view.allowanceOnly" :key="row.syncPairId">
             <button type="button" class="pair-row" :aria-label="`Open sync pair ${row.label}`" data-testid="sync-allowance-row" @click="open(row.syncPairId)">
               <span class="pair-row__name">{{ row.label }}<span class="pair-row__check">{{ row.checkName }}</span></span>
@@ -119,20 +119,6 @@ onBeforeUnmount(() => controller.abort())
 </script>
 
 <style scoped>
-.pair-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-}
-
-.pair-rows li + li {
-  border-top: 1px solid var(--static-tile-border);
-}
-
 /* The whole row is the button. */
 .pair-row {
   display: grid;

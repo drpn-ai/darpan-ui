@@ -123,7 +123,7 @@
     <!-- DAR-UI-123. The Slack workspace's upkeep, out of the add-space flow. -->
     <StaticPageSection v-if="connected || slackLoadError" data-testid="notifications-section-slack">
       <InlineValidation v-if="slackLoadError" tone="warning" :message="slackLoadError" data-testid="notifications-slack-error" />
-      <ul v-if="connected" class="notifications-rows" data-testid="notifications-slack-line">
+      <ul v-if="connected" class="notifications-rows static-row-list" data-testid="notifications-slack-line">
         <li class="notifications-row">
           <span v-explain="'slackWorkspace'" class="notifications-row__name">Slack</span>
           <span class="notifications-row__value">{{ connected.teamName || 'Connected' }}</span>
@@ -871,16 +871,6 @@ onBeforeUnmount(() => {
 }
 
 /* The Slack line: label | value | actions, as Tenant Settings' rows read. */
-.notifications-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--static-tile-border);
-  border-radius: var(--static-surface-radius);
-  background: var(--static-tile-bg);
-}
-
 .notifications-row {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr) auto;
