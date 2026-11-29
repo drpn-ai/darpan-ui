@@ -42,6 +42,7 @@ vi.mock('vue-router', async () => {
 })
 
 import TenantSyncPairPage from '../TenantSyncPairPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 
 const pair = (over: Partial<SyncPair> = {}): SyncPair => ({
   syncPairId: 'SP1', label: 'HotWax → NetSuite orders', automationId: 'A1', automationName: 'Daily Order Reconciliation',
@@ -358,6 +359,24 @@ describe('TenantSyncPairPage', () => {
     expect(text(wrapper, 'sync-pair-fact-every')).toMatch(/last pulse failed \d{1,2}:\d{2}/)
     expect(text(wrapper, 'sync-pair-fact-waiting')).toContain('1,240')
     expect(text(wrapper, 'sync-pair-fact-oldest')).toContain('6h 40m')
+  })
+
+  it('a popup blurs the page through the dialog layer and puts away on Esc or a press outside (DAR-UI-166)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="sync-pair-delete"]').trigger('click')
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('sync-pair-popup-title')
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+
+    await wrapper.find('[data-testid="sync-pair-delete"]').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(deleteSyncPair).not.toHaveBeenCalled()
   })
 
   it('deletes the pair after asking, then goes back to Pulses', async () => {

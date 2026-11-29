@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': activePopup !== null }">
+  <StaticPageFrame>
     <template #hero>
       <StaticRecordTitle
         v-if="draft"
@@ -99,15 +99,7 @@
     </template>
   </StaticPageFrame>
 
-  <div
-    v-if="activePopup && draft"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="sync-pair-popup-title"
-    @click.self="closePopup"
-  >
+  <AppDialog v-if="activePopup && draft" labelledby="sync-pair-popup-title" @close="closePopup">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="sync-pair-popup-title" data-testid="sync-pair-popup-title">{{ popupTitle }}</h2>
@@ -274,7 +266,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -289,6 +281,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PulseOldestChart from '../../components/pulse/PulseOldestChart.vue'
 import PulseWaitingChart from '../../components/pulse/PulseWaitingChart.vue'
 import AppCancelAction from '../../components/ui/AppCancelAction.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import AppSaveAction from '../../components/ui/AppSaveAction.vue'
 import AppSelect from '../../components/ui/AppSelect.vue'
 import AppToggleSwitch from '../../components/ui/AppToggleSwitch.vue'
@@ -316,11 +309,9 @@ import {
   PULSE_EVERY_CHOICES,
   pulseEveryWords,
 } from '../../lib/pulseWords'
-import { WORKFLOW_CANCEL_REQUEST_EVENT } from '../../lib/uiEvents'
 import { formatClockTime } from '../../lib/utils/date'
 import { calendarDayWords, latestReadSample, loadSyncPulseView, pairSidesLabel } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 interface Draft {
   syncPairId: string
@@ -826,14 +817,7 @@ watch(routePairId, (id) => {
 })
 
 // Esc closes a popup; the delete popup has no cancel of WorkflowStepForm's own to catch it.
-function handleCancelRequest(event: Event): void {
-  if (!activePopup.value || popupBusy.value) return
-  event.preventDefault()
-  closePopup()
-}
-
 onMounted(() => {
-  document.addEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
   void load(routePairId.value)
   void loadPulseViewLabel(routePairId.value)
   scheduleRefresh()
@@ -853,7 +837,6 @@ async function loadPulseViewLabel(syncPairId: string): Promise<void> {
 onBeforeUnmount(() => {
   unmounted = true
   stopRefresh()
-  document.removeEventListener(WORKFLOW_CANCEL_REQUEST_EVENT, handleCancelRequest)
 })
 </script>
 
