@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ApiCallError } from '../../../lib/api/client'
-import { COMMAND_PALETTE_OPEN_REQUEST_EVENT, WORKFLOW_CANCEL_REQUEST_EVENT, WORKFLOW_HINT_REQUEST_EVENT } from '../../../lib/uiEvents'
+import { COMMAND_PALETTE_OPEN_REQUEST_EVENT, WORKFLOW_HINT_REQUEST_EVENT } from '../../../lib/uiEvents'
 
 type TestSessionInfo = {
   userId: string
@@ -424,7 +424,6 @@ describe('UserSettingsPage', () => {
     await wrapper.get('.user-settings-password-trigger').trigger('click')
     expect(wrapper.get('[role="dialog"]').text()).toContain('Enter your current password.')
     expect(isModalOpen.value).toBe(true)
-    expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
     expect(wrapper.get('form.wizard-question-shell').classes()).toContain('workflow-form--popup-compact')
     expect(wrapper.find('.popup-workflow-modal .workflow-panel-header button').exists()).toBe(false)
     expect(wrapper.get('.wizard-actions .wizard-enter-hint').text()).toContain('press Enter')
@@ -550,7 +549,6 @@ describe('UserSettingsPage', () => {
     expect(escape.defaultPrevented).toBe(true)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(isModalOpen.value).toBe(false)
-    expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
   })
 
   it('shows Last sign-in read-only, and no placeholder when there is none', () => {
@@ -714,30 +712,32 @@ describe('UserSettingsPage', () => {
     expect(dialog.find('[data-testid="user-chat-space-choice-CS1"]').exists()).toBe(true)
   })
 
-  it('closes the notification default workflow through the shared workflow cancel request', async () => {
+  it('closes the notification default workflow on Esc, which the dialog takes wherever focus is (DAR-UI-166)', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
     await wrapper.get('[data-testid="user-notification-default-change"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(isModalOpen.value).toBe(true)
 
-    const cancelRequest = new Event(WORKFLOW_CANCEL_REQUEST_EVENT, { cancelable: true })
-    document.dispatchEvent(cancelRequest)
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(escape)
     await flushPromises()
 
-    expect(cancelRequest.defaultPrevented).toBe(true)
+    expect(escape.defaultPrevented).toBe(true)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
   })
 
-  it('closes the notification default workflow when clicking the overlay background', async () => {
+  it('closes the notification default workflow on a press on the overlay background', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
     await wrapper.get('[data-testid="user-notification-default-change"]').trigger('click')
     await flushPromises()
 
-    await wrapper.get('[role="dialog"]').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
     await flushPromises()
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
@@ -1079,7 +1079,6 @@ describe('UserSettingsPage', () => {
       await wrapper.get('[data-testid="two-factor-setup"]').trigger('click')
       // The page blurs through the dialog layer (AppDialog), not a frame class of its own (DAR-UI-166).
       expect(isModalOpen.value).toBe(true)
-      expect(wrapper.find('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
       expect(wrapper.text()).toContain('Enter your current password.')
       await wrapper.get('[data-testid="two-factor-password"]').setValue('current-pass')
       await wrapper.get('[data-testid="two-factor-proof-next"]').trigger('click')
@@ -1235,7 +1234,6 @@ describe('UserSettingsPage', () => {
       await click(wrapper, 'passkeys-manage')
       const popup = wrapper.get('[data-testid="passkeys-manage-popup"]')
       expect(isModalOpen.value).toBe(true)
-      expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
       expect(wrapper.find('.static-page-frame [data-testid="passkeys-manage-popup"]').exists()).toBe(false)
       const rows = popup.findAll('[data-testid="passkey-row"]')
       expect(rows.map((row) => row.get('[data-testid="passkey-name"]').text())).toEqual(['MacBook', 'YubiKey'])
@@ -1465,7 +1463,7 @@ describe('UserSettingsPage', () => {
       await click(wrapper, 'passkeys-manage')
       await click(wrapper, 'passkeys-manage-close')
       expect(wrapper.find('[data-testid="passkeys-manage-popup"]').exists()).toBe(false)
-      expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
+      expect(isModalOpen.value).toBe(false)
 
       // On AppDialog (DAR-UI-166): Esc is the dialog's, wherever focus is, and taken before any workflow cancel.
       await click(wrapper, 'passkeys-manage')

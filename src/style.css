@@ -847,7 +847,6 @@ button.app-plain-row:disabled {
 
 /* What sits behind an open popup: blurred and dimmed (S99-225: one rule, it was written three times). */
 .app-shell--popup-open,
-.user-settings-page--popup-open,
 .static-page-frame--popup-open {
   filter: blur(var(--popup-background-blur));
   opacity: var(--popup-background-opacity);

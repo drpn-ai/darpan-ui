@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'user-settings-page--popup-open': isPopupOpen }">
+  <StaticPageFrame>
     <template #hero>
       <h1>User Settings</h1>
     </template>
@@ -427,15 +427,7 @@
     </section>
   </AppDialog>
 
-  <div
-    v-if="isNotificationDefaultWorkflowOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="notification-default-workflow-title"
-    @click.self="closeNotificationDefaultWorkflow"
-  >
+  <AppDialog v-if="isNotificationDefaultWorkflowOpen" labelledby="notification-default-workflow-title" @close="closeNotificationDefaultWorkflow">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 v-explain="'userNotificationDefault'" id="notification-default-workflow-title">Notifications</h2>
@@ -463,7 +455,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 
   <TimezonePopup
     v-if="isTimezoneWorkflowOpen"
@@ -516,7 +508,6 @@ import {
   type CommandPaletteOpenRequestDetail,
 } from '../../lib/uiEvents'
 import { formatDateTime, formatShortDate } from '../../lib/utils/date'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 const authStore = useAuthStore()
 const permissionsStore = usePermissionsStore()
@@ -774,10 +765,6 @@ const signInCards = computed<SignInCard[]>(() => {
   ]
   return cards.filter((card): card is SignInCard => card !== false)
 })
-const isPopupOpen = computed(() => (
-  isNotificationDefaultWorkflowOpen.value
-))
-
 onMounted(() => {
   void loadTwoFactorStatus()
   void loadNotificationDefault()
