@@ -1,5 +1,5 @@
 <template>
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': isPopupOpen && activePopup?.type !== 'add' }">
+  <StaticPageFrame>
     <template #hero>
       <h1 v-explain="'notificationRoutes'">Notifications</h1>
     </template>
@@ -198,15 +198,7 @@
     @close="closePopup"
   />
 
-  <div
-    v-else-if="isPopupOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="notifications-popup-title"
-    @click.self="closePopup"
-  >
+  <AppDialog v-else-if="isPopupOpen" labelledby="notifications-popup-title" @close="closePopup">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="notifications-popup-title">{{ popupTitle }}</h2>
@@ -282,7 +274,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -291,6 +283,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddChatSpaceFlow from '../../components/settings/AddChatSpaceFlow.vue'
 import SlackBotTokenField from '../../components/settings/SlackBotTokenField.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'
@@ -305,7 +298,6 @@ import { settingsFacade } from '../../lib/api/facade'
 import type { NotificationRoute, NotificationRouteSpace, TenantChatSpace } from '../../lib/api/types'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
 import { usePermissionsStore } from '../../stores/permissions'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 type NotificationsPopup =
   | { type: 'add'; startAt: 'where' | 'channel' }

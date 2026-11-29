@@ -44,6 +44,7 @@ vi.mock('../../../stores/permissions', () => ({
 }))
 
 import NotificationsPage from '../NotificationsPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
 
 const SPACES = [
   { chatSpaceId: 'CS1', spaceName: 'Ops', chatProviderEnumId: 'CHAT_PROV_GOOGLE', chatProviderLabel: 'Google Chat', deliveryMode: 'WEBHOOK', webhookConfigured: true, isActive: 'Y' },
@@ -136,6 +137,25 @@ describe('NotificationsPage', () => {
   })
 
   // DAR-UI-159 (Aditi 2026-11-27: "there is no back button on notifications list page").
+  it('a space popup blurs the page through the dialog layer and puts away on Esc or a press outside (DAR-UI-166)', async () => {
+    const wrapper = mount(NotificationsPage, { attachTo: document.body })
+    await flushPromises()
+    await openMenu(wrapper, 'CS1')
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('notifications-popup-title')
+    expect(isModalOpen.value).toBe(true)
+    expect(wrapper.find('.static-page-frame--popup-open').exists()).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(isModalOpen.value).toBe(false)
+
+    await openMenu(wrapper, 'CS1')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('goes back to Tenant Settings from the footer back icon', async () => {
     const wrapper = mount(NotificationsPage)
     await flushPromises()
