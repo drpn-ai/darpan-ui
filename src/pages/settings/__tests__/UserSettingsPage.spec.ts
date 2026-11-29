@@ -1217,7 +1217,8 @@ describe('UserSettingsPage', () => {
       expect(wrapper.find('[data-testid="passkey-row"]').exists()).toBe(false)
       await click(wrapper, 'passkeys-manage')
       const popup = wrapper.get('[data-testid="passkeys-manage-popup"]')
-      expect(wrapper.get('.static-page-frame').classes()).toContain('user-settings-page--popup-open')
+      expect(isModalOpen.value).toBe(true)
+      expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
       expect(wrapper.find('.static-page-frame [data-testid="passkeys-manage-popup"]').exists()).toBe(false)
       const rows = popup.findAll('[data-testid="passkey-row"]')
       expect(rows.map((row) => row.get('[data-testid="passkey-name"]').text())).toEqual(['MacBook', 'YubiKey'])
@@ -1439,7 +1440,7 @@ describe('UserSettingsPage', () => {
       expect(wrapper.find('[data-testid="passkeys-card"]').exists()).toBe(false)
     })
 
-    it('Manage closes by its Close button, by Esc and by a click outside', async () => {
+    it('Manage closes by its Close button, by Esc and by a press outside', async () => {
       getTwoFactorStatus.mockResolvedValue(status())
       const wrapper = mountPage()
       await flushPromises()
@@ -1449,15 +1450,17 @@ describe('UserSettingsPage', () => {
       expect(wrapper.find('[data-testid="passkeys-manage-popup"]').exists()).toBe(false)
       expect(wrapper.get('.static-page-frame').classes()).not.toContain('user-settings-page--popup-open')
 
+      // On AppDialog (DAR-UI-166): Esc is the dialog's, wherever focus is, and taken before any workflow cancel.
       await click(wrapper, 'passkeys-manage')
-      const cancelRequest = new Event(WORKFLOW_CANCEL_REQUEST_EVENT, { cancelable: true })
-      document.dispatchEvent(cancelRequest)
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(escape)
       await flushPromises()
-      expect(cancelRequest.defaultPrevented).toBe(true)
+      expect(escape.defaultPrevented).toBe(true)
       expect(wrapper.find('[data-testid="passkeys-manage-popup"]').exists()).toBe(false)
 
       await click(wrapper, 'passkeys-manage')
-      await click(wrapper, 'passkeys-manage-popup')
+      await wrapper.get('[data-testid="passkeys-manage-popup"]').trigger('pointerdown')
+      await flushPromises()
       expect(wrapper.find('[data-testid="passkeys-manage-popup"]').exists()).toBe(false)
     })
 

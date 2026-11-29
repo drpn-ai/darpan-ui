@@ -290,16 +290,7 @@
     </StaticPageSection>
   </StaticPageFrame>
 
-  <div
-    v-if="isManagePasskeysOpen"
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    aria-labelledby="manage-passkeys-title"
-    data-testid="passkeys-manage-popup"
-    @click.self="closeManagePasskeys"
-  >
+  <AppDialog v-if="isManagePasskeysOpen" labelledby="manage-passkeys-title" data-testid="passkeys-manage-popup" @close="closeManagePasskeys">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 v-explain="'twoFactorPasskeys'" id="manage-passkeys-title">Passkeys</h2>
@@ -353,7 +344,7 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 
   <div
     v-if="passwordFlow.isOpen"
@@ -514,6 +505,7 @@
 // their own composables; the page keeps the badge, the preferences and the popups' chrome.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
 import PasswordRules from '../../components/auth/PasswordRules.vue'
 import type { AppSelectOption } from '../../components/ui/AppSelect.vue'
 import TimezonePopup from '../../components/settings/TimezonePopup.vue'
@@ -816,7 +808,6 @@ const isPopupOpen = computed(() => (
   passwordFlow.isOpen
   || isNotificationDefaultWorkflowOpen.value
   || recoveryFlow.isOpen
-  || isManagePasskeysOpen.value
 ))
 
 onMounted(() => {
