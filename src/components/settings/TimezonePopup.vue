@@ -1,14 +1,8 @@
 <template>
-  <!-- S99-122: the timezone popup the tenant and user settings pages each drew. Rendered outside the page's frame, which
-       blurs while it is open. Test ids come in as props so each page source still names them. -->
-  <div
-    class="popup-workflow-overlay"
-    role="dialog"
-    v-dialog-focus
-    aria-modal="true"
-    :aria-labelledby="titleId"
-    @click.self="emit('cancel')"
-  >
+  <!-- S99-122: the timezone popup the tenant and user settings pages each drew. On AppDialog (DAR-UI-166), which puts it
+       outside the page's frame and blurs the page while it is open. Test ids come in as props so each page source still
+       names them. -->
+  <AppDialog :labelledby="titleId" @close="emit('cancel')">
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 :id="titleId">Timezone</h2>
@@ -45,14 +39,14 @@
         </WorkflowStepForm>
       </div>
     </section>
-  </div>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
+import AppDialog from '../ui/AppDialog.vue'
 import AppSelect, { type AppSelectOption } from '../ui/AppSelect.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
 import WorkflowStepForm from '../workflow/WorkflowStepForm.vue'
-import { vDialogFocus } from '../../directives/vDialogFocus'
 
 withDefaults(defineProps<{
   titleId: string

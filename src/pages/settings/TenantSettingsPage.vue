@@ -2,7 +2,7 @@
   <!-- DAR-UI-159. The settings header: the tenant's name, then its facts (each opens its popup or page); then Schedule,
        the busy days and the pulse that watches them. AI provider settings left the app; Config history moved to Audit
        settings (it is audit config, and not every client has audits). -->
-  <StaticPageFrame :class="{ 'static-page-frame--popup-open': timezoneOpen }">
+  <StaticPageFrame>
     <template #hero>
       <StaticRecordTitle :model-value="tenantSettingsTitle" :editable="false" test-id="tenant-settings-name" />
     </template>

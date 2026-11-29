@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { config, mount, type VueWrapper } from '@vue/test-utils'
 import TimezonePopup from '../TimezonePopup.vue'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 // S99-122: the tenant and user settings pages each drew the same timezone popup.
 const options = [
@@ -40,12 +43,18 @@ describe('TimezonePopup', () => {
     expect(wrapper.get('[data-testid="save-tz"]').attributes('aria-label')).toBe('Save Timezone')
   })
 
+  it('cancels once on Esc, wherever focus is (the dialog takes the key before the form would)', async () => {
+    wrapper = mount(TimezonePopup, { props: base, attachTo: document.body })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+  })
+
   it('emits submit and cancel, and cancel on a press on the backdrop', async () => {
     wrapper = mount(TimezonePopup, { props: base })
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('submit')).toHaveLength(1)
     await wrapper.get('[data-testid="cancel-tz"]').trigger('click')
-    await wrapper.get('[role="dialog"]').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('pointerdown')
     expect(wrapper.emitted('cancel')).toHaveLength(2)
   })
 

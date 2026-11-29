@@ -815,7 +815,6 @@ const signInCards = computed<SignInCard[]>(() => {
 const isPopupOpen = computed(() => (
   passwordFlow.isOpen
   || isNotificationDefaultWorkflowOpen.value
-  || isTimezoneWorkflowOpen.value
   || recoveryFlow.isOpen
   || isManagePasskeysOpen.value
   || twoFactorAction.value !== null

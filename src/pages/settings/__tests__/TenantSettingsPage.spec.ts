@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const getTenantSettings = vi.hoisted(() => vi.fn())
 const saveTenantSettings = vi.hoisted(() => vi.fn())
@@ -100,6 +100,10 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import TenantSettingsPage from '../TenantSettingsPage.vue'
+import { isModalOpen } from '../../../lib/dialogLayer'
+
+// DAR-UI-166: AppDialog teleports to <body>; render it in place so this spec's wrapper finds the popup.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 /** The value of a Schedule row (the row is its own button). */
 function rowValue(wrapper: ReturnType<typeof mount>, testId: string): string {
@@ -389,7 +393,8 @@ describe('TenantSettingsPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[role="dialog"]').text()).toContain('Set the tenant timezone.')
-    expect(wrapper.get('.static-page-frame').classes()).toContain('static-page-frame--popup-open')
+    // The page blurs through the dialog layer (AppDialog), not a class of its own (DAR-UI-166).
+    expect(isModalOpen.value).toBe(true)
     expect(wrapper.get('[data-testid="tenant-timezone-select"]').text()).toContain('America/Los_Angeles')
     await wrapper.get('[data-testid="tenant-timezone-select"]').trigger('click')
     await wrapper.get('[data-testid="app-select-search"]').setValue('Europe/London')
