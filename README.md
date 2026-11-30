@@ -92,7 +92,7 @@ The wrapper script checks for JDK 21 and exports the Spark `--add-opens` JVM fla
 
 UI: `http://localhost:5173`. Backend: `http://localhost:8080`.
 
-`npm run dev:stack` (`scripts/dev-stack.sh`) starts Vite plus `../darpan-backend/gradlew run`, clears existing listeners on ports 8080 and 5173 first, and stops both on exit. It reads these overrides, which also pass through `./dev-stack.sh`:
+`npm run dev:stack` (`scripts/dev-stack.sh`) starts Vite plus `../darpan-backend/gradlew run` and stops both on exit. If port 8080 or 5173 is already in use (perhaps by another session's stack), it names the listener and exits; `DARPAN_CLEAR_PORTS=1` (or `npm run dev:stack -- --force`) kills the listener first instead. It reads these overrides, which also pass through `./dev-stack.sh`:
 
 ```bash
 DARPAN_BACKEND_DIR=/absolute/path/to/darpan-backend

@@ -10,8 +10,19 @@ BACKEND_TASK=${DARPAN_BACKEND_TASK:-run}
 BACKEND_COMMAND=${DARPAN_BACKEND_COMMAND:-}
 BACKEND_PORT=${DARPAN_BACKEND_PORT:-8080}
 FRONTEND_PORT=${DARPAN_FRONTEND_PORT:-5173}
+CLEAR_PORTS=${DARPAN_CLEAR_PORTS:-0}
 BACKEND_PID=""
 FRONTEND_PID=""
+
+for arg in "$@"; do
+  case "$arg" in
+    --force) CLEAR_PORTS=1 ;;
+    *)
+      echo "darpan-ui dev stack error: unknown argument '$arg' (only --force is accepted)" >&2
+      exit 1
+      ;;
+  esac
+done
 
 stop_process() {
   pid="$1"
@@ -84,8 +95,25 @@ if [ -z "$BACKEND_COMMAND" ] && [ ! -x "$BACKEND_DIR/gradlew" ]; then
   exit 1
 fi
 
-clear_port "$BACKEND_PORT"
-clear_port "$FRONTEND_PORT"
+# A busy port may be another session's stack (a recording, a browser check), so
+# refuse by default and clear only when asked to.
+if [ "$CLEAR_PORTS" = "1" ]; then
+  clear_port "$BACKEND_PORT"
+  clear_port "$FRONTEND_PORT"
+else
+  busy=0
+  for port in "$BACKEND_PORT" "$FRONTEND_PORT"; do
+    for pid in $(find_listener_pids "$port"); do
+      busy=1
+      echo "darpan-ui dev stack error: port $port is in use by PID $pid: $(ps -o command= -p "$pid" 2>/dev/null)" >&2
+    done
+  done
+  if [ "$busy" = "1" ]; then
+    echo "It may be another session's stack. Stop it, pick free ports with DARPAN_BACKEND_PORT / DARPAN_FRONTEND_PORT," >&2
+    echo "or kill the listener(s) by rerunning with DARPAN_CLEAR_PORTS=1 (or npm run dev:stack -- --force)." >&2
+    exit 1
+  fi
+fi
 
 echo "Starting backend from $BACKEND_DIR"
 if [ -n "$BACKEND_COMMAND" ]; then
