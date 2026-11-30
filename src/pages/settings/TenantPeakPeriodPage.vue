@@ -373,6 +373,8 @@ import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue
 import { useCalendarWidget } from '../../composables/useCalendarWidget'
 import { peakFacade } from '../../lib/api/facade'
 import { errorMessage, refusalText } from '../../lib/api/client'
+import { peakPeriod } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type { GetPeakPeriodResponse, PeakHeldRun, PeakPeriod, PeakRunTime, PeakSyncRow, PeakTarget } from '../../lib/api/peakTypes'
 import { peakDateRange, peakDay } from '../../lib/peakPeriodWords'
 import { ALLOWANCE_CHOICES, PULSE_EVERY_CHOICES, allowanceWords, pulseCadence } from '../../lib/pulseWords'
@@ -647,11 +649,16 @@ function apply(response: GetPeakPeriodResponse): void {
   syncRows.value = response.syncRows ?? []
 }
 
-/** Reads the period again. The draft starts over from it only when asked; a run-time change keeps unsaved edits. */
-async function read(peakPeriodId: string, restartDraft: boolean, stillCurrent: () => boolean = () => true): Promise<void> {
+async function fetchPeriod(peakPeriodId: string): Promise<GetPeakPeriodResponse> {
   const response = await peakFacade.getPeakPeriod({ peakPeriodId })
   const refusal = refusalText(response, 'Could not load the peak period.')
   if (refusal) throw new Error(refusal)
+  return response
+}
+
+/** Reads the period again. The draft starts over from it only when asked; a run-time change keeps unsaved edits. */
+async function read(peakPeriodId: string, restartDraft: boolean, stillCurrent: () => boolean = () => true): Promise<void> {
+  const response = await fetchPeriod(peakPeriodId)
   if (!stillCurrent()) return
   apply(response)
   if (restartDraft) resetDraft()
@@ -666,9 +673,22 @@ async function load(peakPeriodId: string): Promise<void> {
   heldRuns.value = []
   targets.value = []
   syncRows.value = []
+  // DAR-UI-170: the last copy at once, then the fresh one. The fresh one starts the draft over only when nothing was
+  // begun on the drawn copy (no unsaved change, popup or save), so it never undoes an edit.
+  const at = savesSent
+  let drawn = false
   try {
-    await read(peakPeriodId, true)
+    await cachedRead(peakPeriod(peakPeriodId).key, () => fetchPeriod(peakPeriodId), (response) => {
+      // A refusal a prefetch kept is never drawn; the page's own read throws it as the error.
+      if (refusalText(response, '') || routePeriodId.value !== peakPeriodId) return
+      if (drawn && (dirty.value || activePopup.value || busy.value || savesSent !== at)) return
+      apply(response)
+      resetDraft()
+      drawn = true
+      loading.value = false
+    })
   } catch (error) {
+    // Drawn from the last visit: the page stays and shows the error, as a read after a run-time change does.
     pageError.value = errorMessage(error, 'Could not load the peak period.')
   } finally {
     loading.value = false

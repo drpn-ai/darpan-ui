@@ -198,6 +198,7 @@ import { useMascotStore } from '../../stores/mascot'
 import type { GetAgentStatusResponse } from '../../lib/api/agentTypes'
 import { boardDrafts, type DraftPreview } from '../../lib/agentDrafts'
 import { ApiCallError } from '../../lib/api/client'
+import { cachedRead } from '../../lib/api/readCache'
 import { downloadTextFile } from '../../lib/utils/download'
 import { requestWorkflowHint } from '../../lib/uiEvents'
 import { AUDIT_LEVELS, type AuditAcknowledgement, type AuditFindingDocument, type AuditFindingListItem, type AuditLevel, type AuditProgress, type AuditReport } from '../../lib/api/auditTypes'
@@ -419,27 +420,41 @@ async function loadReport(options: { quiet?: boolean } = {}): Promise<boolean> {
     loading.value = true
     pageError.value = ''
   }
+  const params = { audit: auditCode.value, ...carriedQuery.value }
+  const controller = abort
   try {
-    const response = await auditFacade.getAuditReport(
-      { audit: auditCode.value, ...carriedQuery.value },
-      abort.signal,
-    )
+    const fetchReport = () => auditFacade.getAuditReport(params, controller.signal)
+    // DAR-UI-170. The first draw comes through the read cache: the last copy at once, then the fresh answer. Quiet
+    // refreshes stay live. A fresh answer equal to the copy on show is not drawn again, so the columns' "more" reads
+    // and the open finding are left as they are.
+    const response = options.quiet ? await fetchReport() : await cachedRead(auditReportKey(params), fetchReport, (next) => {
+      if (controller.signal.aborted || next.ok === false || !next.report) return
+      if (!report.value || JSON.stringify(report.value) !== JSON.stringify(next.report)) report.value = next.report
+      loading.value = false
+    })
     if (response.ok === false || !response.report) {
       if (options.quiet) return false
       report.value = null
       pageError.value = errorOf(response, 'The audit got lost on the way here. Send a search party.')
     } else {
-      report.value = response.report
       // DAR-UI-143. The list moved under an open finding: read the finding too, so the row and the detail agree.
-      if (options.quiet) void loadFinding({ quiet: true })
+      if (options.quiet) {
+        report.value = response.report
+        void loadFinding({ quiet: true })
+      }
       return true
     }
   } catch {
-    if (!abort.signal.aborted && !options.quiet) pageError.value = 'The audit got lost on the way here. Send a search party.'
+    if (!controller.signal.aborted && !options.quiet) pageError.value = 'The audit got lost on the way here. Send a search party.'
   } finally {
     if (!options.quiet) loading.value = false
   }
   return false
+}
+
+/** The report read's cache key: the audit and the morning the URL carries (period, then date: auditMorningQuery's order). */
+function auditReportKey(params: { audit: string } & Record<string, string>): string {
+  return `audit.report:${params.audit}:${JSON.stringify(auditMorningQuery(params))}`
 }
 
 // DAR-UI-085. What the checks are doing right now, for Run health. Read when the audit opens, then every 10 s while any

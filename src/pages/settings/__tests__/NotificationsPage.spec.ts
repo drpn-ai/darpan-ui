@@ -43,8 +43,25 @@ vi.mock('../../../stores/permissions', () => ({
   usePermissionsStore: () => permissions,
 }))
 
+// DAR-UI-170: every answer the page hands the read cache, to prove no webhook URL is ever kept.
+const offeredToCache = vi.hoisted(() => [] as Array<{ key: string; value: unknown }>)
+vi.mock('../../../lib/api/readCache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/api/readCache')>()
+  return {
+    ...actual,
+    cachedRead: <T>(key: string, fetcher: () => Promise<T>, apply: (value: T) => void, options?: { persist?: boolean }) => (
+      actual.cachedRead(key, async () => {
+        const value = await fetcher()
+        offeredToCache.push({ key, value })
+        return value
+      }, apply, options)
+    ),
+  }
+})
+
 import NotificationsPage from '../NotificationsPage.vue'
 import { isModalOpen } from '../../../lib/dialogLayer'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 
 const SPACES = [
   { chatSpaceId: 'CS1', spaceName: 'Ops', chatProviderEnumId: 'CHAT_PROV_GOOGLE', chatProviderLabel: 'Google Chat', deliveryMode: 'WEBHOOK', webhookConfigured: true, isActive: 'Y' },
@@ -118,6 +135,9 @@ describe('NotificationsPage', () => {
     route.query = {}
     permissions.canEditTenantSettings = true
     window.sessionStorage.clear()
+    // The cache this spec's pages read through (the recorder wraps the real one).
+    invalidateReadCache()
+    offeredToCache.length = 0
     for (const mock of [
       getNotificationRoutes, setNotificationRoute, sendChatSpaceTest, listTenantChatSpaces, saveTenantChatSpace,
       deleteTenantChatSpace, getSlackInstall, saveSlackBotToken, beginSlackInstall, listSlackChannels,
@@ -758,6 +778,73 @@ describe('NotificationsPage', () => {
       expect(saveSlackBotToken).toHaveBeenCalledWith({ botAccessToken: 'xoxb-2' }, expect.any(AbortSignal))
       expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="notifications-status"]').text()).toBe('Connected to Acme as darpan.')
+    })
+  })
+  describe('reads through the cache (DAR-UI-170)', () => {
+    it('a revisit draws the last grid at once, then the fresh answer', async () => {
+      const first = mount(NotificationsPage)
+      await flushPromises()
+      first.unmount()
+
+      const fresh = deferred<ReturnType<typeof routesResponse>>()
+      getNotificationRoutes.mockImplementation(() => fresh.promise)
+      const again = mount(NotificationsPage)
+      await again.vm.$nextTick()
+
+      expect(again.find('[data-testid="page-loading"]').exists()).toBe(false)
+      expect(again.get('[data-testid="notifications-space-name-CS1"]').text()).toBe('Ops')
+      expect(checkedSpaceIds(again, 'STREAKS-tenant')).toEqual(['CS1'])
+
+      const changed = routesResponse()
+      changed.spaces[0]!.spaceName = 'Ops room'
+      changed.routes[0]!.chatSpaceId = 'CS2'
+      fresh.resolve(changed)
+      await flushPromises()
+
+      expect(again.get('[data-testid="notifications-space-name-CS1"]').text()).toBe('Ops room')
+      expect(checkedSpaceIds(again, 'STREAKS-tenant')).toEqual(['CS2'])
+      expect(getNotificationRoutes).toHaveBeenCalledTimes(2)
+    })
+
+    it('reads the chat spaces live on every visit and never keeps a webhook URL', async () => {
+      const secret = 'https://chat.googleapis.com/v1/spaces/AAA/messages?key=SECRET'
+      listTenantChatSpaces.mockResolvedValue({
+        ok: true, messages: [], errors: [],
+        chatSpaces: SPACES.map((space) => fullSpace(space, { webhookUrl: secret })),
+      })
+      mount(NotificationsPage).unmount()
+      await flushPromises()
+      const again = mount(NotificationsPage)
+      await flushPromises()
+
+      expect(listTenantChatSpaces).toHaveBeenCalledTimes(2)
+      // The space menu still has its full list.
+      await openMenu(again, 'CS1')
+      expect(dialog(again).text()).toContain('Replace webhook')
+      expect(offeredToCache.length).toBeGreaterThan(0)
+      for (const { value } of offeredToCache) {
+        expect(JSON.stringify(value)).not.toContain('webhookUrl')
+        expect(JSON.stringify(value)).not.toContain('SECRET')
+      }
+    })
+
+    it('a dot moved on the drawn copy is not undone by a fresh answer that left before the save', async () => {
+      const first = mount(NotificationsPage)
+      await flushPromises()
+      first.unmount()
+
+      const fresh = deferred<ReturnType<typeof routesResponse>>()
+      getNotificationRoutes.mockImplementation(() => fresh.promise)
+      setNotificationRoute.mockReturnValue(new Promise(() => {}))
+      const again = mount(NotificationsPage)
+      await again.vm.$nextTick()
+      await dot(again, 'STREAKS-tenant', 'CS3').trigger('click')
+      expect(checkedSpaceIds(again, 'STREAKS-tenant')).toEqual(['CS3'])
+
+      fresh.resolve(routesResponse())
+      await flushPromises()
+
+      expect(checkedSpaceIds(again, 'STREAKS-tenant')).toEqual(['CS3'])
     })
   })
 })

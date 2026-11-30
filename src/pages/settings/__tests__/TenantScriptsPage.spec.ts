@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { TenantQuery } from '../../../lib/api/scriptTypes'
 import { ApiCallError } from '../../../lib/api/client'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 
 const listTenantQueries = vi.hoisted(() => vi.fn())
 const saveTenantQueryPins = vi.hoisted(() => vi.fn())
@@ -63,6 +64,7 @@ async function drop(wrapper: VueWrapper, testid: string, tenantQueryId: string) 
 describe('TenantScriptsPage (/queries)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    invalidateReadCache()
     permissions.canEditTenantSettings = true
     document.body.replaceChildren()
     listTenantQueries.mockResolvedValue({ queries: QUERIES, library: [], limits: {}, pinnedQueryIds: ['600', '200'] })
@@ -150,6 +152,22 @@ describe('TenantScriptsPage (/queries)', () => {
     expect(wrapper.find('[data-testid="queries-empty"]').text()).toBe('No queries yet.')
     expect(wrapper.find('[data-testid="pinned-queries"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="query-new"]').exists()).toBe(true)
+  })
+
+  it('draws the last visit\'s queries at once on a revisit, then the fresh answer (DAR-UI-170)', async () => {
+    (await mountPage()).unmount()
+
+    let answer: (value: unknown) => void = () => {}
+    listTenantQueries.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const revisit = mount(TenantScriptsPage, { attachTo: document.body })
+    await flushPromises()
+    expect(revisit.find('[data-testid="page-loading"]').exists()).toBe(false)
+    expect(tileNames(revisit, 'pinned-queries')).toEqual(['Late payments', 'Unmatched orders'])
+
+    answer({ queries: QUERIES, library: [], limits: {}, pinnedQueryIds: ['100'] })
+    await flushPromises()
+    expect(tileNames(revisit, 'pinned-queries')).toEqual(['Open findings'])
+    expect(listTenantQueries).toHaveBeenCalledTimes(2)
   })
 
   it('shows the load error', async () => {

@@ -1,9 +1,29 @@
 import { ref, type Ref } from 'vue'
 import { ApiCallError, isAbortError, refusedResult } from '../lib/api/client'
 import { reconciliationFacade } from '../lib/api/facade'
+import { cachedRead } from '../lib/api/readCache'
 import type { GeneratedOutput, RunSavedRunDiffResponse, SavedRunSummary } from '../lib/api/types'
 import type { RunSavedRunDiffPayload } from '../lib/api/facadeTypes'
 import { useRunResultsStore } from '../stores/runResults'
+
+// DAR-UI-170: the Diff page draws its last copy at once, then the fresh answer.
+const DIFF_SAVED_RUNS_REQUEST = { pageIndex: 0, pageSize: 50, query: '' }
+const diffSavedRunsQuery = {
+  key: `reconciliationDiff.listSavedRuns:${DIFF_SAVED_RUNS_REQUEST.pageIndex}:${DIFF_SAVED_RUNS_REQUEST.pageSize}:${DIFF_SAVED_RUNS_REQUEST.query}`,
+  fetch: (signal?: AbortSignal) => reconciliationFacade.listSavedRuns(DIFF_SAVED_RUNS_REQUEST, signal),
+}
+
+function diffLatestOutputQuery(savedRunId: string) {
+  const request = { savedRunId, pageIndex: 0, pageSize: 1, query: '' }
+  return {
+    key: `reconciliationDiff.listGeneratedOutputs:${savedRunId}:${request.pageIndex}:${request.pageSize}:${request.query}`,
+    fetch: (signal?: AbortSignal) => reconciliationFacade.listGeneratedOutputs(request, signal),
+  }
+}
+
+function sameRuns(a: SavedRunSummary[], b: SavedRunSummary[]): boolean {
+  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
+}
 
 function cacheRunResult(output: GeneratedOutput | null | undefined): void {
   if (!output) return
@@ -89,12 +109,12 @@ export function useReconciliationDiff(): UseReconciliationDiff {
     loadError.value = null
 
     try {
-      const response = await reconciliationFacade.listSavedRuns({
-        pageIndex: 0,
-        pageSize: 50,
-        query: '',
-      }, signal)
-      savedRuns.value = response.savedRuns ?? []
+      await cachedRead(diffSavedRunsQuery.key, () => diffSavedRunsQuery.fetch(signal), (response) => {
+        const next = response.savedRuns ?? []
+        // An unchanged fresh answer keeps the drawn rows: a new copy of the selected run would restart its workflow.
+        if (!sameRuns(savedRuns.value, next)) savedRuns.value = next
+        loadingSavedRuns.value = false
+      })
     } catch (error) {
       if (isAbortError(error)) return
       loadError.value = error instanceof ApiCallError ? error.message : 'The saved runs went out for snacks and never came back.'
@@ -136,16 +156,14 @@ export function useReconciliationDiff(): UseReconciliationDiff {
     latestSavedOutputLoading.value = true
 
     try {
-      const response = await reconciliationFacade.listGeneratedOutputs({
-        savedRunId: normalizedSavedRunId,
-        pageIndex: 0,
-        pageSize: 1,
-        query: '',
-      }, controller.signal)
-      if (controller.signal.aborted) return
-      const nextLatest = response.generatedOutputs?.[0] ?? null
-      latestSavedOutput.value = nextLatest
-      cacheRunResult(nextLatest)
+      const query = diffLatestOutputQuery(normalizedSavedRunId)
+      await cachedRead(query.key, () => query.fetch(controller.signal), (response) => {
+        if (controller.signal.aborted) return
+        const nextLatest = response.generatedOutputs?.[0] ?? null
+        latestSavedOutput.value = nextLatest
+        latestSavedOutputLoading.value = false
+        cacheRunResult(nextLatest)
+      })
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) return
       latestSavedOutput.value = null

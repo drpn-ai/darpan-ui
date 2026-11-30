@@ -33,6 +33,7 @@ import { useMascotStore } from '../../../stores/mascot'
 import { agentFacade, auditFacade, reconciliationFacade } from '../../../lib/api/facade'
 import { ApiCallError } from '../../../lib/api/client'
 import { installLocalStorageStub } from '../../../test/localStorage'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 import AuditReportPage from '../AuditReportPage.vue'
 import AuditAgentPanel from '../../../components/audit/AuditAgentPanel.vue'
 import AuditColumns from '../../../components/audit/AuditColumns.vue'
@@ -116,6 +117,8 @@ const findingDocument = {
 }
 
 beforeEach(() => {
+  // DAR-UI-170: the report's first draw is cached per tab; each test starts from an empty cache.
+  invalidateReadCache()
   Object.values(f).forEach((fn) => (fn as ReturnType<typeof vi.fn>).mockReset())
   replace.mockReset()
   push.mockReset()
@@ -136,6 +139,30 @@ async function openCauses(w: ReturnType<typeof mount>): Promise<void> {
 }
 
 describe('AuditReportPage', () => {
+  // DAR-UI-170. A revisit draws the morning's last copy at once, then the fresh answer; the key names the morning.
+  it('draws the cached report at once on a revisit, then the fresh answer', async () => {
+    liveRoute.query = { period: '2026-10', date: '2026-10-08' }
+    mount(AuditReportPage).unmount()
+    await flushPromises()
+    let land: (value: unknown) => void = () => {}
+    const fresh = report()
+    fresh.summary = { ...fresh.summary, newToday: 5 }
+    f.getAuditReport.mockReturnValueOnce(new Promise((resolve) => (land = resolve)) as never)
+    const w = mount(AuditReportPage)
+    await flushPromises()
+    expect(f.getAuditReport).toHaveBeenLastCalledWith({ audit: 'month-close', period: '2026-10', date: '2026-10-08' }, expect.anything())
+    expect(w.find('[data-testid="page-loading"]').exists()).toBe(false)
+    expect(w.get('[data-testid="audit-today"]').text()).toBe('2 new · 0 fixed today · oldest R2, 6d')
+    land({ ok: true, report: fresh })
+    await flushPromises()
+    expect(w.get('[data-testid="audit-today"]').text()).toBe('5 new · 0 fixed today · oldest R2, 6d')
+    // Another morning is another key: it waits for its own answer.
+    f.getAuditReport.mockReturnValueOnce(new Promise(() => {}) as never)
+    liveRoute.query = { period: '2026-09' }
+    await flushPromises()
+    expect(w.find('[data-testid="page-loading"]').exists()).toBe(true)
+  })
+
   // DAR-UI-065. Drill-down columns: category › statement › finding › the deepest pick.
   it('opens on the category with the most open findings, its first statement with findings, and that statement\'s check', async () => {
     const w = mount(AuditReportPage)

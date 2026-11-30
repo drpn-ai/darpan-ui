@@ -1,4 +1,5 @@
-import { reconciliationFacade, settingsFacade } from './facade'
+import { auditFacade, configFacade, peakFacade, pulseFacade, reconciliationFacade, scriptFacade, settingsFacade } from './facade'
+import { loadSyncPulseView } from '../syncPulseView'
 import type { ReadQuery } from './readCache'
 import { nsAccountLabels } from '../nsAccountLabel'
 import { ALL_RULE_FILTER_KEY, DIFF_BUCKET_ORDER, DIFF_DETAILS_PAGE_SIZE } from '../runResultDiffDetails'
@@ -111,6 +112,7 @@ export function runResultFirstPage(fileName: string) {
 
 /** useSettingsPagedList appends `:<pageIndex>:<pageSize>` to these; its default page size is 12. */
 export const SETTINGS_LIST_KEYS = {
+  netsuite: 'netSuiteSettings.listNsAuthConfigs',
   oms: 'omsRestSettings.listOmsRestSourceConfigs',
   runs: 'runsSettings.listSavedRuns',
   sftp: 'sftpServers.listSftpServers',
@@ -125,3 +127,78 @@ export const settingsLists = {
   sftp: { key: `${SETTINGS_LIST_KEYS.sftp}:0:${SETTINGS_LIST_PAGE_SIZE}`, fetch: () => settingsFacade.listSftpServers(firstSettingsPage) },
   shopify: { key: `${SETTINGS_LIST_KEYS.shopify}:0:${SETTINGS_LIST_PAGE_SIZE}`, fetch: () => settingsFacade.listShopifyAuthConfigs(firstSettingsPage) },
 }
+
+/*
+ * DAR-UI-170 (Aditi 2026-11-30: "App should be caching lists like these by practice"). The reads of the pages DAR-UI-051
+ * left fresh. The cache is per tab and cleared on every write, tenant switch, sign-in and sign-out (readCache.ts), so a
+ * key names the call and its parameters only.
+ */
+
+/** Pulses (/pulses) and the sync pulse settings list: every pair, the new-pair pickers and the live peak periods. */
+export const pulsesView = {
+  key: 'pulses.view',
+  fetch: (signal?: AbortSignal) => loadSyncPulseView(signal),
+}
+
+/** One pulse's page (/pulses/:syncPairId); without an id, only the new-pair pickers. */
+export function syncPair(syncPairId: string) {
+  return {
+    key: `pulses.pair:${syncPairId}`,
+    fetch: (signal?: AbortSignal) => pulseFacade.getSyncPair(syncPairId ? { syncPairId } : {}, signal),
+  }
+}
+
+export const peakPeriods = {
+  key: 'peak.listPeakPeriods',
+  fetch: (signal?: AbortSignal) => peakFacade.listPeakPeriods(signal),
+}
+
+export function peakPeriod(peakPeriodId: string) {
+  return {
+    key: `peak.period:${peakPeriodId}`,
+    fetch: (signal?: AbortSignal) => peakFacade.getPeakPeriod({ peakPeriodId }, signal),
+  }
+}
+
+/**
+ * The tenant's chat spaces for pickers and names. For an editor the API answers each space's webhook URL in clear text;
+ * a webhook URL is a secret, so this copy drops it before anything is kept. The page that edits a space
+ * (NotificationsPage) reads the full list live and never through here.
+ */
+export const chatSpaceNames = {
+  key: 'chatSpaces.names',
+  fetch: async (signal?: AbortSignal) => {
+    const response = await settingsFacade.listTenantChatSpaces(signal)
+    return {
+      ...response,
+      chatSpaces: (response.chatSpaces ?? []).map((space) => {
+        const kept = { ...space }
+        delete kept.webhookUrl
+        return kept
+      }),
+    }
+  },
+}
+
+export function auditSettings(audit: string) {
+  return {
+    key: `audit.settings:${audit}`,
+    fetch: (signal?: AbortSignal) => auditFacade.getAuditSettings({ audit }, signal),
+  }
+}
+
+export const configVersions = {
+  key: 'config.getTenantConfigVersions',
+  fetch: (signal?: AbortSignal) => configFacade.getTenantConfigVersions({}, signal),
+}
+
+export const tenantQueries = {
+  key: 'scripts.listTenantQueries',
+  fetch: (signal?: AbortSignal) => scriptFacade.listTenantQueries({}, signal),
+}
+
+export const notificationRoutes = {
+  key: 'notifications.getNotificationRoutes',
+  fetch: (signal?: AbortSignal) => settingsFacade.getNotificationRoutes(signal),
+}
+

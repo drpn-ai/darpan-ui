@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { ApiCallError } from '../../../lib/api/client'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 import type { ConfigRestorePlan, ConfigVersion } from '../../../lib/api/configTypes'
 import { setDefaultDisplayTimeZone } from '../../../lib/utils/date'
 
@@ -67,6 +68,7 @@ const rowNames = (wrapper: Awaited<ReturnType<typeof mountPage>>) => rows(wrappe
 describe('TenantConfigHistoryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    invalidateReadCache()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(NOW))
     setDefaultDisplayTimeZone('America/Los_Angeles')
@@ -95,6 +97,25 @@ describe('TenantConfigHistoryPage', () => {
     ])
     expect(strip.find('button').exists()).toBe(false)
     expect(rowNames(wrapper)).toEqual(['Version 3', 'Version 2', 'Version 1'])
+  })
+
+  it('draws the last visit\'s versions at once on a revisit, then the fresh answer (DAR-UI-170)', async () => {
+    (await mountPage()).unmount()
+
+    let answer: (value: unknown) => void = () => {}
+    getTenantConfigVersions.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const revisit = mount(TenantConfigHistoryPage, {
+      attachTo: document.body,
+      global: { stubs: { RouterLink: RouterLinkStub }, directives: { explain: {} } },
+    })
+    await flushPromises()
+    expect(revisit.find('[data-testid="page-loading"]').exists()).toBe(false)
+    expect(rows(revisit)).toHaveLength(3)
+
+    answer({ versions: [v(5), ...HISTORY()] })
+    await flushPromises()
+    expect(rows(revisit)).toHaveLength(4)
+    expect(getTenantConfigVersions).toHaveBeenCalledTimes(2)
   })
 
   it('has no intro sentence, no Now section and no Current or Restore status words', async () => {

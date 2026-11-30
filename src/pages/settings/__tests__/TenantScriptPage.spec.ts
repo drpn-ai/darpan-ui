@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { QueryRun, TenantQuery, TenantQuerySchedule } from '../../../lib/api/scriptTypes'
 import { ApiCallError } from '../../../lib/api/client'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 
 const listTenantQueries = vi.hoisted(() => vi.fn())
 const saveTenantQuery = vi.hoisted(() => vi.fn())
@@ -99,6 +100,7 @@ async function choose(wrapper: VueWrapper, selectTestId: string, value: string):
 describe('TenantScriptPage (query)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    invalidateReadCache()
     setActivePinia(createPinia())
     route.name = 'settings-tenant-script'
     permissions.canEditTenantSettings = true
@@ -130,7 +132,31 @@ describe('TenantScriptPage (query)', () => {
     expect(text(wrapper, 'script-fact-sends-to')).toContain('2 addresses · #ops-daily')
     expect(text(wrapper, 'script-fact-last-run')).toMatch(/· sent$/)
     expect(text(wrapper, 'script-fact-sends-as')).toBe('Sends asAditi Patelsaved the schedule')
-    expect(listTenantQuerySchedules).toHaveBeenCalledWith({ tenantQueryId: '100' })
+    expect(listTenantQuerySchedules).toHaveBeenCalledWith({ tenantQueryId: '100' }, undefined)
+  })
+
+  it('seeds the draft once, from a copy read moments ago, with no second answer to land over typing (DAR-UI-170)', async () => {
+    (await mountPage()).unmount()
+
+    listTenantQueries.mockResolvedValue({ queries: [query({ queryName: 'Renamed elsewhere' })], library: [], limits: {} })
+    const revisit = await mountPage()
+    expect(text(revisit, 'script-name')).toBe('Open backorders')
+    expect(listTenantQueries).toHaveBeenCalledTimes(1)
+    expect(listTenantQuerySchedules).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws its pickers and read names from the last copy at once, then asks again (DAR-UI-170)', async () => {
+    (await mountPage()).unmount()
+    expect(listTenantChatSpaces).toHaveBeenCalledTimes(1)
+
+    let answer: (value: unknown) => void = () => {}
+    getTenantQueryCatalog.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const revisit = await mountPage()
+    expect(revisit.find('[data-testid="script-read-sentence"]').text()).toContain('HotWax DS_ORDERS')
+    answer(CATALOG)
+    await flushPromises()
+    expect(listTenantChatSpaces).toHaveBeenCalledTimes(2)
+    expect(getTenantQueryCatalog).toHaveBeenCalledTimes(2)
   })
 
   it('reads top to bottom: facts, then 1 Data, 2 Script, 3 Result, with no tabs', async () => {

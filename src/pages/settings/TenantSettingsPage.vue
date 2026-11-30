@@ -85,11 +85,12 @@ import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import { ApiCallError, isAbortError } from '../../lib/api/client'
-import { peakFacade, settingsFacade } from '../../lib/api/facade'
+import { chatSpaceNames, peakPeriods as peakPeriodsQuery, pulsesView } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type { SyncPairSummary } from '../../lib/api/pulseTypes'
 import type { PeakPeriodSummary } from '../../lib/api/peakTypes'
 import { peakSettingsValue } from '../../lib/peakPeriodWords'
-import { loadSyncPulseView, syncPulseSettingsValue, type SyncPulseView } from '../../lib/syncPulseView'
+import { syncPulseSettingsValue, type SyncPulseView } from '../../lib/syncPulseView'
 import type { TenantChatSpace, TenantSettings } from '../../lib/api/types'
 import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
@@ -223,8 +224,11 @@ async function loadChatSpaces(): Promise<void> {
   chatSpacesLoading.value = true
   chatSpacesError.value = null
   try {
-    const response = await settingsFacade.listTenantChatSpaces(pageAbortController.signal)
-    chatSpaces.value = response.chatSpaces ?? []
+    // DAR-UI-170: the names only (no webhook URL is ever kept); the last copy at once, then the fresh answer.
+    await cachedRead(chatSpaceNames.key, () => chatSpaceNames.fetch(pageAbortController.signal), (response) => {
+      chatSpaces.value = response.chatSpaces ?? []
+      chatSpacesLoading.value = false
+    })
   } catch (loadError) {
     if (isAbortError(loadError)) return
     chatSpacesError.value = loadError instanceof ApiCallError ? loadError.message : 'The chat spaces drifted into outer space.'
@@ -241,8 +245,10 @@ const peakValue = computed(() => (peakError.value ? '—' : peakSettingsValue(pe
 
 async function loadPeakPeriods(): Promise<void> {
   try {
-    const response = await peakFacade.listPeakPeriods(pageAbortController.signal)
-    peakPeriods.value = response.peakPeriods ?? []
+    await cachedRead(peakPeriodsQuery.key, () => peakPeriodsQuery.fetch(pageAbortController.signal), (response) => {
+      peakPeriods.value = response.peakPeriods ?? []
+      peakLoaded.value = true
+    })
   } catch (loadError) {
     if (isAbortError(loadError)) return
     peakPeriods.value = []
@@ -267,9 +273,11 @@ const syncValue = computed(() => (syncError.value ? '—' : syncPulseSettingsVal
 const syncLoaded = ref(false)
 async function loadSyncPairs(): Promise<void> {
   try {
-    const loaded = await loadSyncPulseView(pageAbortController.signal)
-    syncPairs.value = loaded.pairs
-    syncView.value = loaded.view
+    await cachedRead(pulsesView.key, () => pulsesView.fetch(pageAbortController.signal), (loaded) => {
+      syncPairs.value = loaded.pairs
+      syncView.value = loaded.view
+      syncLoaded.value = true
+    })
   } catch (loadError) {
     if (isAbortError(loadError)) return
     syncPairs.value = []

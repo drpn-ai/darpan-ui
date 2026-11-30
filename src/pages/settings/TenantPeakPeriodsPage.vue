@@ -58,8 +58,9 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
-import { peakFacade } from '../../lib/api/facade'
 import type { PeakPeriodSummary } from '../../lib/api/peakTypes'
+import { peakPeriods } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import { peakDateRange, peakWhen } from '../../lib/peakPeriodWords'
 import { usePermissionsStore } from '../../stores/permissions'
 
@@ -95,12 +96,16 @@ async function load(): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
-    const response = await peakFacade.listPeakPeriods(controller.signal)
-    if (response.ok === false) {
-      pageError.value = response.errors?.[0] ?? 'Could not load the peak periods.'
-      return
-    }
-    periods.value = response.peakPeriods ?? []
+    // DAR-UI-170: the last copy at once, then the fresh one. A refusal is never kept or drawn.
+    await cachedRead(peakPeriods.key, async () => {
+      const response = await peakPeriods.fetch(controller.signal)
+      if (response.ok === false) throw new Error(response.errors?.[0] ?? 'Could not load the peak periods.')
+      return response
+    }, (response) => {
+      if (response.ok === false) return
+      periods.value = response.peakPeriods ?? []
+      loading.value = false
+    })
   } catch (error) {
     if ((error as { name?: string })?.name === 'AbortError') return
     pageError.value = error instanceof Error && error.message ? error.message : 'Could not load the peak periods.'

@@ -422,7 +422,9 @@ import WorkflowChipTextInput from '../../components/workflow/WorkflowChipTextInp
 import WorkflowShortcutChoiceCards, { type WorkflowShortcutChoiceOption } from '../../components/workflow/WorkflowShortcutChoiceCards.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
-import { auditFacade, settingsFacade } from '../../lib/api/facade'
+import { auditFacade } from '../../lib/api/facade'
+import { auditSettings, chatSpaceNames } from '../../lib/api/queries'
+import { cachedRead, readQueryOnce } from '../../lib/api/readCache'
 import { auditCheckFacade } from '../../lib/api/authoringFacade'
 import type { TenantChatSpace } from '../../lib/api/types'
 import { auditMorningQuery } from '../../lib/auditReport'
@@ -917,10 +919,13 @@ async function addStatement() {
   }
 }
 
+// DAR-UI-170. The settings seed the name's draft and every popup, so they are read once (readQueryOnce): a copy from
+// the last minute, else the network, never a second answer over what the person started editing.
 async function load() {
   error.value = null
   try {
-    const response = await auditFacade.getAuditSettings({ audit: auditCode.value }, abort.signal)
+    const response = await readQueryOnce(auditSettings(auditCode.value))
+    if (abort.signal.aborted) return
     if (response.settings) {
       adopt(response.settings)
       if (response.settings.runEmail) void loadChatSpaces()
@@ -932,11 +937,13 @@ async function load() {
 }
 
 // DAR-UI-111. Spaces that fail to load leave only None and the saved one (by id); the rest of the page still works.
+// DAR-UI-170: the spaces' names through the read cache, webhook URLs stripped (the page needs only webhookConfigured).
 async function loadChatSpaces() {
   try {
-    const response = await settingsFacade.listTenantChatSpaces(abort.signal)
-    chatSpaces.value = response.chatSpaces ?? []
-    chatSpacesLoaded.value = response.ok !== false && Array.isArray(response.chatSpaces)
+    await cachedRead(chatSpaceNames.key, () => chatSpaceNames.fetch(abort.signal), (response) => {
+      chatSpaces.value = response.chatSpaces ?? []
+      chatSpacesLoaded.value = response.ok !== false && Array.isArray(response.chatSpaces)
+    })
   } catch {
     chatSpaces.value = []
     chatSpacesLoaded.value = false

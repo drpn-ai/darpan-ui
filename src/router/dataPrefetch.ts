@@ -75,6 +75,25 @@ export const ROUTE_DATA: Record<string, RoutePrefetch> = {
   'settings-runs': () => { void prefetchQuery(q.settingsLists.runs) },
   'settings-sftp': () => { void prefetchQuery(q.settingsLists.sftp) },
   'settings-shopify': () => { void prefetchQuery(q.settingsLists.shopify) },
+  // DAR-UI-170: the pages DAR-UI-051 left fresh.
+  pulses: () => { void prefetchQuery(q.pulsesView) },
+  pulse: (route) => {
+    const id = param(route, 'syncPairId')
+    if (id) void prefetchQuery(q.syncPair(id))
+  },
+  'settings-tenant-sync-pairs': () => { void prefetchQuery(q.pulsesView) },
+  'settings-tenant-peak-periods': () => { void prefetchQuery(q.peakPeriods) },
+  'settings-tenant-peak-period': (route) => {
+    const id = param(route, 'peakPeriodId')
+    if (id) void prefetchQuery(q.peakPeriod(id))
+  },
+  'settings-tenant-config-history': () => { void prefetchQuery(q.configVersions) },
+  'settings-tenant-scripts': () => { void prefetchQuery(q.tenantQueries) },
+  'settings-notifications': () => { void prefetchQuery(q.notificationRoutes) },
+  'audit-settings': (route) => {
+    const audit = param(route, 'audit')
+    if (audit) void prefetchQuery(q.auditSettings(audit))
+  },
 }
 
 /** How long a pointer must rest on a link before it counts as intent: sweeping across a tile grid does not. */

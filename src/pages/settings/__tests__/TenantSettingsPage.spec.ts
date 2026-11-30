@@ -100,6 +100,8 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import TenantSettingsPage from '../TenantSettingsPage.vue'
+import { readQueryOnce } from '../../../lib/api/readCache'
+import { chatSpaceNames } from '../../../lib/api/queries'
 import { isModalOpen } from '../../../lib/dialogLayer'
 
 /** The value of a Schedule row (the row is its own button). */
@@ -432,5 +434,39 @@ describe('TenantSettingsPage', () => {
     await wrapper.get('[data-testid="tenant-timezone-workflow-cancel"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(replace).not.toHaveBeenCalled()
+  })
+  describe('reads through the cache (DAR-UI-170)', () => {
+    it('a revisit draws the last counts at once, then the fresh answer', async () => {
+      listTenantChatSpaces.mockResolvedValue({ ok: true, messages: [], errors: [], chatSpaces: [{ chatSpaceId: 'CS1', spaceName: 'Ops' }] })
+      mount(TenantSettingsPage).unmount()
+      await flushPromises()
+
+      let answer!: (value: unknown) => void
+      listTenantChatSpaces.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+      const again = mount(TenantSettingsPage)
+      await again.vm.$nextTick()
+      expect(factValue(again, 'tenant-module-notifications')).toBe('1 space')
+      expect(again.get('[data-testid="tenant-peak-value"]').text()).toBe('None')
+
+      answer({ ok: true, messages: [], errors: [], chatSpaces: [{ chatSpaceId: 'CS1', spaceName: 'Ops' }, { chatSpaceId: 'CS2', spaceName: 'Finance' }] })
+      await flushPromises()
+      expect(factValue(again, 'tenant-module-notifications')).toBe('2 spaces')
+      expect(listPeakPeriods).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the chat space names only, never a webhook URL', async () => {
+      listTenantChatSpaces.mockResolvedValue({
+        ok: true, messages: [], errors: [],
+        chatSpaces: [{ chatSpaceId: 'CS1', spaceName: 'Ops', webhookUrl: 'https://chat.googleapis.com/v1/spaces/AAA?key=SECRET' }],
+      })
+      mount(TenantSettingsPage)
+      await flushPromises()
+
+      const kept = await readQueryOnce<Awaited<ReturnType<typeof chatSpaceNames.fetch>>>({
+        key: chatSpaceNames.key, fetch: () => Promise.reject(new Error('not kept')),
+      })
+      expect(kept.chatSpaces).toEqual([{ chatSpaceId: 'CS1', spaceName: 'Ops' }])
+      expect(JSON.stringify(kept)).not.toContain('SECRET')
+    })
   })
 })

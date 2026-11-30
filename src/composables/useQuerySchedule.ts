@@ -3,6 +3,7 @@
 // Scheduling needs tenant admin (it sends the tenant's data out); only the schedule's owner can send it by hand.
 import { computed, ref, type Ref } from 'vue'
 import { scriptFacade } from '../lib/api/facade'
+import { readQueryOnce } from '../lib/api/readCache'
 import type { QueryScheduleOutcome, TenantQuerySchedule } from '../lib/api/scriptTypes'
 import type { TenantChatSpace } from '../lib/api/types'
 import {
@@ -18,6 +19,17 @@ import {
   timeFromCron,
 } from '../lib/scriptDeployment'
 import { formatDateTime } from '../lib/utils/date'
+
+/**
+ * DAR-UI-170. A query's schedules (no id: none, only the tenant's time zone), read through the cache. They seed what
+ * the page stages until Save, so the page and the reread take one answer (readQueryOnce), never a second one over it.
+ */
+export function querySchedules(tenantQueryId: string) {
+  return {
+    key: `scripts.listTenantQuerySchedules:${tenantQueryId}`,
+    fetch: (signal?: AbortSignal) => scriptFacade.listTenantQuerySchedules(tenantQueryId ? { tenantQueryId } : {}, signal),
+  }
+}
 
 /** The schedule as the page holds it until Save. */
 export interface StagedSchedule {
@@ -145,7 +157,8 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
   }
 
   async function reread(tenantQueryId: string): Promise<void> {
-    const listed = await scriptFacade.listTenantQuerySchedules({ tenantQueryId })
+    // Only ever after a save: the write dropped every cached copy, so this is the network's answer.
+    const listed = await readQueryOnce(querySchedules(tenantQueryId))
     savedSchedule.value = (listed.schedules ?? [])[0] ?? savedSchedule.value
   }
 

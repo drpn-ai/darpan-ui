@@ -294,6 +294,8 @@ import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import { ApiCallError, errorMessage, refusalText } from '../../lib/api/client'
 import { pulseFacade } from '../../lib/api/facade'
+import { pulsesView, syncPair } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type {
   GetSyncPairResponse,
   SyncAutomationOption,
@@ -310,7 +312,7 @@ import {
   pulseEveryWords,
 } from '../../lib/pulseWords'
 import { formatClockTime } from '../../lib/utils/date'
-import { calendarDayWords, latestReadSample, loadSyncPulseView, pairSidesLabel } from '../../lib/syncPulseView'
+import { calendarDayWords, latestReadSample, pairSidesLabel } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
 
 interface Draft {
@@ -585,10 +587,21 @@ async function load(syncPairId: string): Promise<void> {
   samples.value = []
   pastOrders.value = []
   activeHour.value = null
+  // DAR-UI-170: the last copy at once, then the fresh one. The fresh one restarts the draft only on the minute
+  // refresh's terms (nothing unsaved, no popup, no save in flight), so it never undoes an edit begun in between.
+  let drawn = false
   try {
-    apply(await fetchPair(syncPairId))
-    resetDraft()
+    await cachedRead(syncPair(syncPairId).key, () => fetchPair(syncPairId), (response) => {
+      // A refusal a prefetch kept is never drawn; the page's own read throws it as the error.
+      if (refusalText(response, '') || unmounted || routePairId.value !== syncPairId) return
+      if (drawn && !quiet()) return
+      apply(response)
+      resetDraft()
+      drawn = true
+      loading.value = false
+    })
   } catch (error) {
+    // Drawn from the last visit: the page stays and shows the error, as the minute's refresh does.
     pageError.value = errorMessage(error, 'Could not load the sync pair.')
   } finally {
     loading.value = false
@@ -826,9 +839,10 @@ onMounted(() => {
 async function loadPulseViewLabel(syncPairId: string): Promise<void> {
   if (!syncPairId) return
   try {
-    const loaded = await loadSyncPulseView()
-    const row = loaded.view.pulsing.find((r) => r.syncPairId === syncPairId)
-    if (!unmounted && routePairId.value === syncPairId && row) pulseViewLabel.value = row.label
+    await cachedRead(pulsesView.key, () => pulsesView.fetch(), (loaded) => {
+      const row = loaded.view.pulsing.find((r) => r.syncPairId === syncPairId)
+      if (!unmounted && routePairId.value === syncPairId && row) pulseViewLabel.value = row.label
+    })
   } catch {
     // Best effort: the pair's own label stands.
   }

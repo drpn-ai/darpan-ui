@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 
 const listPeakPeriods = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
@@ -96,6 +97,21 @@ describe('TenantPeakPeriodsPage', () => {
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('No peak periods.')
     expect(wrapper.find('[data-testid="peak-row"]').exists()).toBe(false)
+  })
+
+  it('draws the last visit at once on a revisit, then the fresh answer (DAR-UI-170)', async () => {
+    listPeakPeriods.mockResolvedValue({ ok: true, errors: [], messages: [], peakPeriods: [period({ peakPeriodId: '1' })] })
+    ;(await mountPage()).unmount()
+    let answer!: (value: unknown) => void
+    listPeakPeriods.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const wrapper = mount(TenantPeakPeriodsPage, { global: { directives: { explain: {} } } })
+    await nextTick()
+    expect(wrapper.text()).not.toContain('Loading')
+    expect(wrapper.findAll('[data-testid="peak-row"]').map((row) => row.text()).join(' ')).toContain('Black Friday sale')
+    answer({ ok: true, errors: [], messages: [], peakPeriods: [period({ peakPeriodId: '1' }), period({ peakPeriodId: '2', periodName: 'Cyber week' })] })
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="peak-row"]')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Cyber week')
   })
 
   it('shows the backend error when the list is refused', async () => {

@@ -147,4 +147,34 @@ describe('useReconciliationDiff', () => {
     expect(diff.validationErrors.value).toEqual(['Bad file'])
     expect(diff.processingWarnings.value).toEqual(['Heads up'])
   })
+  it('loadSavedRuns draws the last copy at once on a revisit, then the fresh answer (DAR-UI-170)', async () => {
+    const run1 = { savedRunId: 'r-1', runName: 'Run 1', requiresSystemSelection: false, systemOptions: [] }
+    const run2 = { savedRunId: 'r-2', runName: 'Run 2', requiresSystemSelection: false, systemOptions: [] }
+    listSavedRuns.mockResolvedValueOnce({ savedRuns: [run1] } as never)
+    await useReconciliationDiff().loadSavedRuns()
+
+    let answer!: (value: never) => void
+    listSavedRuns.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    const diff = useReconciliationDiff()
+    const loading = diff.loadSavedRuns()
+    expect(diff.savedRuns.value.map((run) => run.savedRunId)).toEqual(['r-1'])
+    expect(diff.loadingSavedRuns.value).toBe(false)
+
+    answer({ savedRuns: [run1, run2] } as never)
+    await loading
+    expect(diff.savedRuns.value.map((run) => run.savedRunId)).toEqual(['r-1', 'r-2'])
+    expect(listSavedRuns).toHaveBeenCalledWith({ pageIndex: 0, pageSize: 50, query: '' }, undefined)
+  })
+
+  it('loadSavedRuns keeps the drawn rows when the fresh answer is the same, so a chosen run is not restarted', async () => {
+    const runs = [{ savedRunId: 'r-1', runName: 'Run 1', requiresSystemSelection: false, systemOptions: [] }]
+    listSavedRuns.mockResolvedValue({ savedRuns: runs } as never)
+    await useReconciliationDiff().loadSavedRuns()
+
+    const diff = useReconciliationDiff()
+    const loading = diff.loadSavedRuns()
+    const drawn = diff.savedRuns.value
+    await loading
+    expect(diff.savedRuns.value).toBe(drawn)
+  })
 })

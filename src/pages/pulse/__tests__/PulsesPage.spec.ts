@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 
 const listSyncPairs = vi.hoisted(() => vi.fn())
 const getSyncPair = vi.hoisted(() => vi.fn())
@@ -160,6 +161,32 @@ describe('PulsesPage', () => {
     listSyncPairs.mockResolvedValue({ ok: false, errors: ['Not allowed.'], messages: [] })
     wrapper = await mountPage()
     expect(wrapper.text()).toContain('Not allowed.')
+  })
+
+  it('draws the last visit at once on a revisit, then the fresh answer (DAR-UI-170)', async () => {
+    gorjana()
+    ;(await mountPage()).unmount()
+    const base = getSyncPair.getMockImplementation()!
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    getSyncPair.mockImplementation(async (args: { syncPairId?: string }) => {
+      const response = await base(args)
+      await held
+      return args.syncPairId === '100000' ? { ...response, syncPair: { ...response.syncPair, pastAllowanceCount: 30 } } : response
+    })
+    const wrapper = mount(PulsesPage, { global: { directives: { explain: {} } } })
+    await nextTick()
+    // Before any answer lands: the cached cards, no loading state.
+    expect(wrapper.text()).not.toContain('Loading')
+    let cards = wrapper.findAll('[data-testid="pulse-card"]')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]!.get('[data-testid="pulse-fact-past"]').text()).toContain('12')
+    release()
+    await flushPromises()
+    cards = wrapper.findAll('[data-testid="pulse-card"]')
+    expect(cards[0]!.get('[data-testid="pulse-fact-past"]').text()).toContain('30')
+    // Each pair asked once per visit, though the view was drawn twice.
+    expect(getSyncPair.mock.calls.filter(([args]) => args.syncPairId === '100000')).toHaveLength(2)
   })
 
   it('keeps the other cards when one pulse fails to load', async () => {

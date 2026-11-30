@@ -2,6 +2,8 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import type { WorkflowShortcutChoiceOption } from '../components/workflow/WorkflowShortcutChoiceCards.vue'
 import { ApiCallError, refusedResult } from '../lib/api/client'
 import { reconciliationFacade, settingsFacade } from '../lib/api/facade'
+import { chatSpaceNames } from '../lib/api/queries'
+import { cachedRead } from '../lib/api/readCache'
 import type { GetReconciliationRunStatusResponse, TenantChatSpace } from '../lib/api/types'
 import { isActiveRunStatus } from '../stores/runResults'
 
@@ -97,8 +99,11 @@ export function useRunNotifyMe(deps: UseRunNotifyMeDeps): UseRunNotifyMe {
     notifyPickerSpaces.value = []
     notifyPickerLoading.value = true
     try {
-      const response = await settingsFacade.listTenantChatSpaces()
-      notifyPickerSpaces.value = (response.chatSpaces ?? []).filter((space) => space.isActive !== 'N')
+      // DAR-UI-170: the picker needs names only, so it reads the copy with no webhook URL in it.
+      await cachedRead(chatSpaceNames.key, () => chatSpaceNames.fetch(), (response) => {
+        notifyPickerSpaces.value = (response.chatSpaces ?? []).filter((space) => space.isActive !== 'N')
+        notifyPickerLoading.value = false
+      })
     } catch (error) {
       notifyPickerOpen.value = false
       notifyError.value = error instanceof ApiCallError ? error.message : 'The chat spaces drifted into outer space.'

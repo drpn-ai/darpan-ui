@@ -81,7 +81,9 @@ import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import type { SyncPairSummary } from '../../lib/api/pulseTypes'
-import { loadSyncPulseView, type SyncPulseView } from '../../lib/syncPulseView'
+import { pulsesView } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
+import type { SyncPulseView } from '../../lib/syncPulseView'
 import { usePermissionsStore } from '../../stores/permissions'
 
 const router = useRouter()
@@ -103,9 +105,12 @@ async function load(): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
-    const loaded = await loadSyncPulseView(controller.signal)
-    pairs.value = loaded.pairs
-    view.value = loaded.view
+    // DAR-UI-170: the last copy at once, then the fresh one.
+    await cachedRead(pulsesView.key, () => pulsesView.fetch(controller.signal), (loaded) => {
+      pairs.value = loaded.pairs
+      view.value = loaded.view
+      loading.value = false
+    })
   } catch (error) {
     if ((error as { name?: string })?.name === 'AbortError') return
     pageError.value = error instanceof Error && error.message ? error.message : 'Could not load the sync pairs.'

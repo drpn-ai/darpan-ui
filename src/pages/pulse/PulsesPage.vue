@@ -70,9 +70,11 @@ import StaticFactStrip, { type StaticFact } from '../../components/ui/StaticFact
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import { isAbortError } from '../../lib/api/client'
-import { pulseFacade } from '../../lib/api/facade'
 import type { PeakPeriodSummary } from '../../lib/api/peakTypes'
-import { calendarDayWords, loadSyncPulseView, pulseAsOfWords, pulseWatchFacts, type NextPulse, type SyncPulseRow } from '../../lib/syncPulseView'
+import type { GetSyncPairResponse } from '../../lib/api/pulseTypes'
+import { pulsesView, syncPair } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
+import { calendarDayWords, pulseAsOfWords, pulseWatchFacts, type LoadedSyncPulseView, type SyncPulseRow } from '../../lib/syncPulseView'
 import { formatClockTime } from '../../lib/utils/date'
 import { usePermissionsStore } from '../../stores/permissions'
 
@@ -111,31 +113,62 @@ function open(syncPairId: string): void {
   void router.push({ name: 'pulse', params: { syncPairId } })
 }
 
-async function cardFor(row: SyncPulseRow, nextPulse: Map<string, NextPulse>): Promise<PulseCard> {
+function cardFor(row: SyncPulseRow, loaded: LoadedSyncPulseView): PulseCard {
   const base = { syncPairId: row.syncPairId, label: row.label, checkName: row.checkName }
-  try {
-    const response = await pulseFacade.getSyncPair({ syncPairId: row.syncPairId }, controller.signal)
-    if (response.ok === false || !response.syncPair) {
-      return { ...base, facts: [], asOf: '', error: response.errors?.[0] ?? 'Could not load this pulse.' }
-    }
-    const facts = pulseWatchFacts(response.syncPair, response.samplesToday ?? [], response.pastOrders ?? [],
-      (value) => formatClockTime(value), nextPulse.get(row.syncPairId))
-    const asOf = pulseAsOfWords(response.syncPair, response.samplesToday ?? [], (value) => formatClockTime(value))
-    return { ...base, facts: facts.map((f) => ({ ...f, testId: `pulse-fact-${f.key}` })), asOf, error: '' }
-  } catch (error) {
-    if (isAbortError(error)) throw error
-    return { ...base, facts: [], asOf: '', error: 'Could not load this pulse.' }
+  const response = pairs.get(row.syncPairId)
+  if (!response || response.ok === false || !response.syncPair) {
+    return { ...base, facts: [], asOf: '', error: response?.errors?.[0] ?? 'Could not load this pulse.' }
   }
+  const facts = pulseWatchFacts(response.syncPair, response.samplesToday ?? [], response.pastOrders ?? [],
+    (value) => formatClockTime(value), loaded.nextPulse.get(row.syncPairId))
+  const asOf = pulseAsOfWords(response.syncPair, response.samplesToday ?? [], (value) => formatClockTime(value))
+  return { ...base, facts: facts.map((f) => ({ ...f, testId: `pulse-fact-${f.key}` })), asOf, error: '' }
+}
+
+// DAR-UI-170. The view and each pair read through the cache: a revisit draws the last copy at once, then the fresh one.
+// Each pair is asked once per visit; a pair that failed draws as its own card's error.
+let shown: LoadedSyncPulseView | null = null
+const pairs = new Map<string, GetSyncPairResponse | undefined>()
+const pairReads = new Map<string, Promise<void>>()
+
+/** The cards, once every pulsing pair has an answer (or failed): until then the last cards stay. */
+function draw(): void {
+  const loaded = shown
+  if (!loaded || !loaded.view.pulsing.every((row) => pairs.has(row.syncPairId))) return
+  cards.value = loaded.view.pulsing.map((row) => cardFor(row, loaded))
+  loading.value = false
+}
+
+async function readPair(syncPairId: string): Promise<void> {
+  const query = syncPair(syncPairId)
+  try {
+    await cachedRead(query.key, () => query.fetch(controller.signal), (response) => {
+      pairs.set(syncPairId, response)
+      draw()
+    })
+  } catch (error) {
+    if (isAbortError(error)) return
+    pairs.set(syncPairId, undefined)
+    draw()
+  }
+}
+
+function showView(loaded: LoadedSyncPulseView): void {
+  shown = loaded
+  periods.value = loaded.periods
+  pulsingPeriodIds.value = loaded.pulsingPeriodIds
+  for (const row of loaded.view.pulsing) {
+    if (!pairReads.has(row.syncPairId)) pairReads.set(row.syncPairId, readPair(row.syncPairId))
+  }
+  draw()
 }
 
 async function load(): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
-    const loaded = await loadSyncPulseView(controller.signal)
-    periods.value = loaded.periods
-    pulsingPeriodIds.value = loaded.pulsingPeriodIds
-    cards.value = await Promise.all(loaded.view.pulsing.map((row) => cardFor(row, loaded.nextPulse)))
+    await cachedRead(pulsesView.key, () => pulsesView.fetch(controller.signal), showView)
+    await Promise.all(pairReads.values())
   } catch (error) {
     if (isAbortError(error)) return
     pageError.value = error instanceof Error && error.message ? error.message : 'Could not load the pulses.'

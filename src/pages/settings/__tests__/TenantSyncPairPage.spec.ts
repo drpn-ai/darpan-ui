@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { ApiCallError } from '../../../lib/api/client'
 import type { GetSyncPairResponse, SyncPair } from '../../../lib/api/pulseTypes'
 import { lookupAction } from '../../../lib/mascotActions'
@@ -110,6 +111,35 @@ describe('TenantSyncPairPage', () => {
   afterEach(() => {
     vi.useRealTimers()
     setDefaultDisplayTimeZone(undefined)
+  })
+
+  // DAR-UI-170: the last copy at once, then the fresh one; the fresh one never undoes an edit begun in between.
+  it('draws the last visit at once on a revisit, then the fresh answer', async () => {
+    ;(await mountPage()).unmount()
+    let answer!: (value: GetSyncPairResponse) => void
+    getSyncPair.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const wrapper = mount(TenantSyncPairPage, { attachTo: document.body })
+    await nextTick()
+    expect(wrapper.text()).not.toContain('Loading')
+    expect(text(wrapper, 'sync-pair-fact-allowance')).toMatch(/6 hours/)
+    answer(got({ syncPair: pair({ allowanceMinutes: 120 }) }))
+    await flushPromises()
+    expect(text(wrapper, 'sync-pair-fact-allowance')).toMatch(/2 hours/)
+    expect(wrapper.find('[data-testid="sync-pair-save"]').exists()).toBe(false)
+  })
+
+  it('keeps an edit begun on the drawn copy when the fresh answer lands', async () => {
+    ;(await mountPage()).unmount()
+    let answer!: (value: GetSyncPairResponse) => void
+    getSyncPair.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const wrapper = mount(TenantSyncPairPage, { attachTo: document.body })
+    await nextTick()
+    await wrapper.find('[data-testid="sync-pair-on"]').trigger('click')
+    expect(wrapper.find('[data-testid="sync-pair-on"]').attributes('aria-checked')).toBe('false')
+    answer(got({ syncPair: pair({ allowanceMinutes: 120 }) }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="sync-pair-on"]').attributes('aria-checked')).toBe('false')
+    expect(wrapper.find('[data-testid="sync-pair-save"]').classes('app-icon-action--dirty')).toBe(true)
   })
 
   it('a past order the daily check has reported links to that run', async () => {

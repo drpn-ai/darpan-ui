@@ -40,6 +40,12 @@ Use this file as the shared contract reference before migrating or creating sett
 - **Icons are named, never drawn.** A page writes `<AppIcon name="settings" />`; `src/lib/icons.ts` holds each drawing once (its box, fill or stroke, weight and extra parts, such as the gear's hub). A new icon is a new entry there, in the design system's two families: filled on a 20-unit box, or stroked on a 20- or 24-unit box. One drawing per meaning. Guarded by `src/__tests__/iconsAreAppIcon.spec.ts` (DAR-UI-158).
 - Every settings or record page opens with `StaticRecordTitle` (the name, caret-only in place, optional bare toggle) and `StaticFactStrip`.
 
+## Reads
+
+- **Lists and records read through the cache.** A page, composable or loader that shows a list or a record reads with `cachedRead` (`src/lib/api/readCache.ts`, DAR-UI-051): the copy from the last visit draws at once, then the fresh answer replaces it. A settings list passes `cacheKey` to `useSettingsPagedList`. Name the read once in `src/lib/api/queries.ts` (its key names the call and every parameter) and add the route to `src/router/dataPrefetch.ts`, so hovering a link warms it.
+- The cache is per tab and cleared on every write, tenant switch, sign-in and sign-out, so nothing a user changed shows in its old form. Never keep a secret in it: `queries.chatSpaceNames` drops each space's webhook URL; the page that edits a space reads the full list live.
+- Fresh-only reads, and nothing else: sign-in, create and edit wizards and forms (a fresh answer would undo typing; seed a draft with `readQueryOnce`), a poller after its first draw, and a live run's state. Each is listed with its reason in `src/__tests__/pageReadsAreCached.spec.ts`, which fails a file that reads without the cache (DAR-UI-170).
+
 ## Motion
 
 Motion confirms, it never decorates. It may carry border, background, opacity, and scale or blur within 3% (`--motion-enter-scale`, `--motion-press-scale`, never below 0.97). Use the tokens in `src/style.css` (`--motion-*`, `--ease-*`), not literal durations or easings.

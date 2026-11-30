@@ -4,10 +4,29 @@
 import { ref } from 'vue'
 import { ApiCallError } from '../lib/api/client'
 import { authFacade } from '../lib/api/facade'
+import { cachedRead } from '../lib/api/readCache'
 import type { CliSession, MyCliAccess } from '../lib/api/types'
 
 const LOAD_ERROR = 'Could not load CLI sessions.'
 const REVOKE_ERROR = 'Could not revoke that CLI session.'
+
+class CliSessionsRefused extends Error {}
+
+// DAR-UI-170: the last copy at once, then the fresh answer. In memory only (never persisted): the cache is per tab and
+// cleared on every write (a revoke included), sign-in, sign-out and tenant switch, so a key names the call alone.
+const myCliAccessQuery = {
+  key: 'auth.getMyCliAccess',
+  fetch: (signal?: AbortSignal) => authFacade.getMyCliAccess(signal),
+}
+const cliSessionsQuery = {
+  key: 'auth.listCliSessions',
+  // A refused list is thrown, never kept: the next visit must not draw the refusal first.
+  fetch: async (signal?: AbortSignal) => {
+    const response = await authFacade.listCliSessions(signal)
+    if (!response.ok) throw new CliSessionsRefused(response.errors?.[0] ?? LOAD_ERROR)
+    return response
+  },
+}
 
 export function useCliSessions(signal: AbortSignal) {
   const cliSessions = ref<CliSession[]>([])
@@ -18,9 +37,9 @@ export function useCliSessions(signal: AbortSignal) {
 
   async function loadMyCliAccess(): Promise<void> {
     try {
-      const response = await authFacade.getMyCliAccess(signal)
-      if (signal.aborted) return
-      myCliAccess.value = response.access ?? null
+      await cachedRead(myCliAccessQuery.key, () => myCliAccessQuery.fetch(signal), (response) => {
+        if (!signal.aborted) myCliAccess.value = response.access ?? null
+      })
     } catch {
       if (!signal.aborted) myCliAccess.value = null
     }
@@ -28,18 +47,13 @@ export function useCliSessions(signal: AbortSignal) {
 
   async function loadCliSessions(): Promise<void> {
     try {
-      const response = await authFacade.listCliSessions(signal)
-      if (signal.aborted) return
-      if (!response.ok) {
-        cliSessionsLoadFailed.value = true
-        cliSessionsError.value = response.errors?.[0] ?? LOAD_ERROR
-        return
-      }
-      cliSessions.value = response.cliSessions ?? []
-    } catch {
+      await cachedRead(cliSessionsQuery.key, () => cliSessionsQuery.fetch(signal), (response) => {
+        if (!signal.aborted) cliSessions.value = response.cliSessions ?? []
+      })
+    } catch (error) {
       if (signal.aborted) return
       cliSessionsLoadFailed.value = true
-      cliSessionsError.value = LOAD_ERROR
+      cliSessionsError.value = error instanceof CliSessionsRefused ? error.message : LOAD_ERROR
     }
   }
 

@@ -470,9 +470,11 @@ import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
 import { cellText, queryErrorText as errorText, rowsWords, useQueryRuns } from '../../composables/useQueryRuns'
-import { useQuerySchedule } from '../../composables/useQuerySchedule'
-import { agentFacade, scriptFacade, settingsFacade } from '../../lib/api/facade'
+import { querySchedules, useQuerySchedule } from '../../composables/useQuerySchedule'
+import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
+import { chatSpaceNames, tenantQueries } from '../../lib/api/queries'
+import { cachedRead, readQueryOnce } from '../../lib/api/readCache'
 import type { QueryScheduleOutcome, TenantQuery } from '../../lib/api/scriptTypes'
 import type { TenantChatSpace } from '../../lib/api/types'
 import {
@@ -507,6 +509,16 @@ interface DataEdit {
   index: number | null
   input: ReadInput | null
   takenNames: string[]
+}
+
+// DAR-UI-170. The page's side reads, through the cache: names and choices only, never the draft.
+const agentStatus = {
+  key: 'agent.getAgentStatus',
+  fetch: (signal?: AbortSignal) => agentFacade.getAgentStatus({}, signal),
+}
+const queryCatalog = {
+  key: 'scripts.getTenantQueryCatalog',
+  fetch: (signal?: AbortSignal) => scriptFacade.getTenantQueryCatalog(signal),
 }
 
 const FUNCTIONS_DOCS_URL = 'https://developers.drpn.ai/tenant-queries/functions'
@@ -648,9 +660,11 @@ async function load(tenantQueryId: string): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
+    // These seed the draft and the staged schedule, so one answer each (DAR-UI-170): a recent copy (the list just
+    // drawn, or a prefetch) opens the editor at once, and no second answer lands over what the user typed.
     const [listed, scheduled] = await Promise.all([
-      tenantQueryId ? scriptFacade.listTenantQueries() : Promise.resolve(null),
-      scriptFacade.listTenantQuerySchedules(tenantQueryId ? { tenantQueryId } : {}),
+      tenantQueryId ? readQueryOnce(tenantQueries) : Promise.resolve(null),
+      readQueryOnce(querySchedules(tenantQueryId)),
     ])
     timeZone.value = scheduled.timeZone ?? ''
     if (tenantQueryId) {
@@ -664,20 +678,33 @@ async function load(tenantQueryId: string): Promise<void> {
     }
     resetDraft()
   } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') return
     pageError.value = errorMessage(error, 'Could not load the query.')
   } finally {
     loading.value = false
   }
 }
 
-// Names and choices only: the page still reads without them, as ids.
+// Names and choices only: the page still reads without them, as ids. Through the cache (the last copy, then the fresh
+// one): none of them is typed into. Chat spaces come without their webhook URLs (chatSpaceNames).
 async function loadChoices(): Promise<void> {
-  const [spaces, agent, reads] = await Promise.allSettled([settingsFacade.listTenantChatSpaces(), agentFacade.getAgentStatus(),
-    scriptFacade.getTenantQueryCatalog()])
-  chatSpaces.value = spaces.status === 'fulfilled' ? spaces.value.chatSpaces ?? [] : []
-  agentReady.value = agent.status === 'fulfilled' && agent.value.state === 'ON' && agent.value.grantState === 'LIVE'
-  catalog.value = reads.status === 'fulfilled' ? reads.value : null
-  catalogError.value = reads.status === 'fulfilled' ? '' : errorMessage(reads.reason, 'Could not read what queries can read; sources show as ids.')
+  const [spaces, agent, reads] = await Promise.allSettled([
+    cachedRead(chatSpaceNames.key, () => chatSpaceNames.fetch(), (out) => { chatSpaces.value = out.chatSpaces ?? [] }),
+    cachedRead(agentStatus.key, () => agentStatus.fetch(), (out) => {
+      agentReady.value = out.state === 'ON' && out.grantState === 'LIVE'
+    }),
+    cachedRead(queryCatalog.key, () => queryCatalog.fetch(), (out) => {
+      catalog.value = out
+      catalogError.value = ''
+      fillStarterAudit()
+    }),
+  ])
+  if (spaces.status === 'rejected') chatSpaces.value = []
+  if (agent.status === 'rejected') agentReady.value = false
+  if (reads.status === 'rejected') {
+    catalog.value = null
+    catalogError.value = errorMessage(reads.reason, 'Could not read what queries can read; sources show as ids.')
+  }
   fillStarterAudit()
 }
 

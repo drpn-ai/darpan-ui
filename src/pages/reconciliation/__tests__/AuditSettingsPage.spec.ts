@@ -37,6 +37,7 @@ import { isModalOpen } from '../../../lib/dialogLayer'
 import type { AuditSettings } from '../../../lib/api/auditTypes'
 import AuditSettingsPage from '../AuditSettingsPage.vue'
 import { ApiCallError } from '../../../lib/api/client'
+import { invalidateReadCache } from '../../../lib/api/readCache'
 
 const f = vi.mocked(auditFacade)
 const back = { name: 'audit-report', params: { audit: 'month-close' }, query: { period: '2026-09' } }
@@ -56,6 +57,8 @@ function settings(overrides: Partial<AuditSettings['schedule']> = {}): AuditSett
 }
 
 beforeEach(() => {
+  // DAR-UI-170: the settings and the spaces read through the per-tab cache; each test starts from an empty one.
+  invalidateReadCache()
   push.mockReset()
   f.getAuditSettings.mockReset()
   f.saveAuditSettings.mockReset()
@@ -99,7 +102,7 @@ async function click(w: W, testId: string) {
 describe('AuditSettingsPage', () => {
   it('opens with the name, the schedule switch, the facts strip and one row per statement', async () => {
     const w = await mountPage()
-    expect(f.getAuditSettings).toHaveBeenCalledWith({ audit: 'month-close' }, expect.anything())
+    expect(f.getAuditSettings).toHaveBeenCalledWith({ audit: 'month-close' }, undefined)
     expect(get(w, 'audit-settings-name').text()).toBe('Month close')
     expect(get(w, 'audit-settings-name').attributes('contenteditable')).toBe('plaintext-only')
     expect(get(w, 'audit-settings-schedule-active').attributes('aria-checked')).toBe('true')
@@ -660,8 +663,34 @@ describe('AuditSettingsPage after each run', () => {
 
     vi.mocked(settingsFacade.listTenantChatSpaces).mockRejectedValue(new Error('down'))
     f.getAuditSettings.mockResolvedValue({ ok: true, settings: { ...settings(), runEmail: { ...runEmail, chatSpaceId: 'spaces/GONE' } } } as never)
+    invalidateReadCache() // as a write would: the settings above are another answer
     const v = await mountPage()
     expect(problem(v)).toBeNull()
+    v.unmount()
+  })
+
+  // DAR-UI-170. The settings seed every draft, so they are read once: a revisit inside a minute opens from the copy and
+  // asks nothing; the spaces draw from the cache, then the fresh list, and never hold a webhook URL.
+  it('opens a revisit from the settings copy without asking again, and keeps no webhook URL', async () => {
+    f.getAuditSettings.mockResolvedValue({ ok: true, settings: { ...settings(), runEmail: { ...runEmail, chatSpaceId: 'spaces/AAA' } } } as never)
+    vi.mocked(settingsFacade.listTenantChatSpaces).mockResolvedValue({ ok: true, chatSpaces: [
+      { chatSpaceId: 'spaces/AAA', spaceName: 'Gorjana ops', isActive: 'Y', webhookConfigured: true, webhookUrl: 'https://chat.example/secret' },
+    ] } as never)
+    const w = await mountPage()
+    expect(factValue(w, 'audit-settings-fact-posts-to')).toBe('Gorjana ops')
+    w.unmount()
+
+    let land: (value: unknown) => void = () => {}
+    vi.mocked(settingsFacade.listTenantChatSpaces).mockReturnValueOnce(new Promise((resolve) => (land = resolve)) as never)
+    const v = mount(AuditSettingsPage, { attachTo: document.body, global: { stubs: { AuditCheckEditor: true } } })
+    await flushPromises()
+    expect(f.getAuditSettings).toHaveBeenCalledTimes(1)
+    expect(get(v, 'audit-settings-name').text()).toBe('Month close')
+    expect(factValue(v, 'audit-settings-fact-posts-to')).toBe('Gorjana ops')
+    expect(JSON.stringify((v.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState.chatSpaces)).not.toContain('secret')
+    land({ ok: true, chatSpaces: [{ chatSpaceId: 'spaces/AAA', spaceName: 'Gorjana operations', isActive: 'Y', webhookConfigured: true }] })
+    await flushPromises()
+    expect(factValue(v, 'audit-settings-fact-posts-to')).toBe('Gorjana operations')
     v.unmount()
   })
 

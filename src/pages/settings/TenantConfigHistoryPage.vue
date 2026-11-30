@@ -136,6 +136,8 @@ import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import { serviceErrors } from '../../lib/api/client'
 import { configFacade } from '../../lib/api/facade'
+import { configVersions } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type { ConfigVersion, PreviewTenantConfigRestoreResponse } from '../../lib/api/configTypes'
 import { countsDelta, countsSummary, groupVersionsByDay, restoreChangesNothing, restoreSections, sourceLabel, versionTime } from '../../lib/configHistory'
 import { useListPagination } from '../../lib/listPagination'
@@ -213,8 +215,14 @@ async function loadVersions(): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
-    versions.value = (await configFacade.getTenantConfigVersions()).versions ?? []
+    // DAR-UI-170: a revisit draws the last copy at once, then the fresh answer. Keep and restore are writes, so the
+    // reread after them never draws the old list.
+    await cachedRead(configVersions.key, () => configVersions.fetch(), (out) => {
+      versions.value = out.versions ?? []
+      loading.value = false
+    })
   } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') return
     pageError.value = messageOf(error, 'Could not load the config history.')
   } finally {
     loading.value = false

@@ -74,6 +74,8 @@ import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticPageTile from '../../components/ui/StaticPageTile.vue'
 import { scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
+import { tenantQueries } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type { TenantQuery } from '../../lib/api/scriptTypes'
 import { usePermissionsStore } from '../../stores/permissions'
 
@@ -170,10 +172,14 @@ async function load(): Promise<void> {
   loading.value = true
   pageError.value = ''
   try {
-    const listed = await scriptFacade.listTenantQueries()
-    queries.value = listed.queries ?? []
-    pinnedQueryIds.value = listed.pinnedQueryIds ?? []
+    // DAR-UI-170: a revisit draws the last copy at once, then the fresh answer.
+    await cachedRead(tenantQueries.key, () => tenantQueries.fetch(), (listed) => {
+      queries.value = listed.queries ?? []
+      pinnedQueryIds.value = listed.pinnedQueryIds ?? []
+      loading.value = false
+    })
   } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') return
     pageError.value = errorMessage(error, 'Could not load the queries.')
   } finally {
     loading.value = false

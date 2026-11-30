@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { ApiCallError } from '../../../lib/api/client'
 import type { GetPeakPeriodResponse, PeakPeriod } from '../../../lib/api/peakTypes'
 import WorkflowDateRangeCalendar from '../../../components/workflow/WorkflowDateRangeCalendar.vue'
@@ -103,6 +104,35 @@ describe('TenantPeakPeriodPage', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  // DAR-UI-170: the last copy at once, then the fresh one; the fresh one never undoes an edit begun in between.
+  it('draws the last visit at once on a revisit, then the fresh answer', async () => {
+    ;(await mountPage()).unmount()
+    let answer!: (value: GetPeakPeriodResponse) => void
+    getPeakPeriod.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const wrapper = mount(TenantPeakPeriodPage, { attachTo: document.body })
+    await nextTick()
+    expect(wrapper.text()).not.toContain('Loading')
+    expect(text(wrapper, 'peak-name')).toBe('Black Friday sale')
+    answer(got({ peakPeriod: period({ periodName: 'Cyber week' }) }))
+    await flushPromises()
+    expect(text(wrapper, 'peak-name')).toBe('Cyber week')
+    expect(wrapper.find('[data-testid="peak-save"]').classes('app-icon-action--dirty')).toBe(false)
+  })
+
+  it('keeps an edit begun on the drawn copy when the fresh answer lands', async () => {
+    ;(await mountPage()).unmount()
+    let answer!: (value: GetPeakPeriodResponse) => void
+    getPeakPeriod.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const wrapper = mount(TenantPeakPeriodPage, { attachTo: document.body })
+    await nextTick()
+    await wrapper.find('[data-testid="peak-on"]').trigger('click')
+    answer(got({ peakPeriod: period({ periodName: 'Cyber week' }) }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="peak-on"]').attributes('aria-checked')).toBe('false')
+    expect(text(wrapper, 'peak-name')).toBe('Black Friday sale')
+    expect(wrapper.find('[data-testid="peak-save"]').classes('app-icon-action--dirty')).toBe(true)
   })
 
   it('shows the name, the two facts, the run times and the runs that wait', async () => {

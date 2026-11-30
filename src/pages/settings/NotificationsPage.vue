@@ -295,6 +295,8 @@ import { useActivePopup } from '../../composables/useActivePopup'
 import { forgetPendingAddSpace, takePendingAddSpace, useSlackWorkspace } from '../../composables/useSlackWorkspace'
 import { ApiCallError } from '../../lib/api/client'
 import { settingsFacade } from '../../lib/api/facade'
+import { notificationRoutes } from '../../lib/api/queries'
+import { cachedRead } from '../../lib/api/readCache'
 import type { NotificationRoute, NotificationRouteSpace, TenantChatSpace } from '../../lib/api/types'
 import { normalizeStringOrEmpty } from '../../lib/utils/strings'
 import { usePermissionsStore } from '../../stores/permissions'
@@ -380,15 +382,21 @@ function isAbort(error: unknown): boolean {
 }
 
 async function loadAll(): Promise<void> {
+  // DAR-UI-170: the grid draws its last copy at once, then the fresh answer. A dot moved or a space changed on the
+  // drawn copy wins over an answer that may have left the server before that save.
+  const changesAtStart = routeSeq + spaceSeq
   const [routesResult, spacesResult] = await Promise.allSettled([
-    settingsFacade.getNotificationRoutes(pageAbortController.signal),
+    cachedRead(notificationRoutes.key, () => notificationRoutes.fetch(pageAbortController.signal), (response) => {
+      if (routeSeq + spaceSeq !== changesAtStart) return
+      spaces.value = response.spaces ?? []
+      routes.value = response.routes ?? []
+      loaded.value = true
+      loading.value = false
+    }),
+    // Live, never cached: for an editor each space carries its webhook URL, a secret.
     settingsFacade.listTenantChatSpaces(pageAbortController.signal),
   ])
-  if (routesResult.status === 'fulfilled') {
-    spaces.value = routesResult.value.spaces ?? []
-    routes.value = routesResult.value.routes ?? []
-    loaded.value = true
-  } else if (!isAbort(routesResult.reason)) {
+  if (routesResult.status === 'rejected' && !isAbort(routesResult.reason)) {
     pageError.value = describeError(routesResult.reason, 'The notifications got lost in the mail.')
   }
   // Only the space menu needs this list; a failure leaves the grid whole.

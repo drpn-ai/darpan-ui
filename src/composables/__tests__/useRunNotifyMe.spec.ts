@@ -13,6 +13,8 @@ vi.mock('../../lib/api/facade', () => ({
 
 import type { GetReconciliationRunStatusResponse } from '../../lib/api/types'
 import { useRunNotifyMe } from '../useRunNotifyMe'
+import { readQueryOnce } from '../../lib/api/readCache'
+import { chatSpaceNames } from '../../lib/api/queries'
 
 const needsDefault = () => new ApiCallError('Set a default chat space first.', 200, {
   result: { ok: false, errors: [], needsDefaultChatSpace: true },
@@ -72,5 +74,18 @@ describe('useRunNotifyMe', () => {
     await notify.toggleNotifyMe()
 
     expect(notify.notifyPickerOptions.value.map((option) => [option.value, option.shortcutKey])).toEqual([['CS1', 'A'], ['CS3', 'B']])
+  })
+  it('the picker reads the chat space names only: no webhook URL is held or kept (DAR-UI-170)', async () => {
+    subscribeRunNotification.mockRejectedValue(needsDefault())
+    listTenantChatSpaces.mockResolvedValue({ chatSpaces: [
+      { chatSpaceId: 'CS1', spaceName: 'Ops', isActive: 'Y', webhookUrl: 'https://chat.googleapis.com/v1/spaces/AAA?key=SECRET' },
+    ] })
+    const { notify } = setup()
+
+    await notify.toggleNotifyMe()
+
+    expect(notify.notifyPickerSpaces.value).toEqual([{ chatSpaceId: 'CS1', spaceName: 'Ops', isActive: 'Y' }])
+    const kept = await readQueryOnce({ key: chatSpaceNames.key, fetch: () => Promise.reject(new Error('not kept')) })
+    expect(JSON.stringify(kept)).not.toContain('SECRET')
   })
 })

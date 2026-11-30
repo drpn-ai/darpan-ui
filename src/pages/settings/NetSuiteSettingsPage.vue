@@ -21,6 +21,7 @@
       loadPage: (request) => settingsFacade.listNsAuthConfigs(request),
       selectRecords: (response) => response.authConfigs ?? [],
       fallbackErrorMessage: 'The NetSuite auth configs are still in a meeting.',
+      cacheKey: SETTINGS_LIST_KEYS.netsuite,
     }"
     :id-of="(row) => row.nsAuthConfigId"
     :record-route="(nsAuthConfigId) => ({ name: 'settings-netsuite-auth', params: { nsAuthConfigId } })"
@@ -30,5 +31,6 @@
 
 <script setup lang="ts">
 import { settingsFacade } from '../../lib/api/facade'
+import { SETTINGS_LIST_KEYS } from '../../lib/api/queries'
 import ConnectionListPage from './ConnectionListPage.vue'
 </script>
