@@ -68,6 +68,7 @@ export interface FindingDetail {
   chain: ComputedRef<ReturnType<typeof heldChain>>
   stuckOn: ComputedRef<string>
   fixOwner: ComputedRef<string>
+  passesWhen: ComputedRef<string>
   whyLine: ComputedRef<string>
   sinceLine: ComputedRef<string>
   evidenceFailed: ComputedRef<boolean>
@@ -173,6 +174,8 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
     return where ? (FIX_WHERE_LABELS[where] ?? where) : ''
   })
   const fixOwner = computed(() => finding()?.fix.owner || fixWhere.value)
+  // DAR-UI-169. The check's "passes when" line, filled whole by the backend, or none.
+  const passesWhen = computed(() => finding()?.fix.verify?.passesWhen?.trim() ?? '')
 
   // What the finding is stuck on, only where it adds to the headline (DAR-UI-071, said once): the return holding it, or the
   // order's line holding it up and that line's cause, in the fix's system.
@@ -240,6 +243,6 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
 
   return {
     records, comparedSystems, lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner,
-    whyLine, sinceLine, evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
+    passesWhen, whyLine, sinceLine, evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
   }
 }

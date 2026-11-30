@@ -552,6 +552,8 @@ describe('AuditReportPage', () => {
     // A finding its cause explains needs no evidence: the fix and the records say it.
     expect(w.find('[data-testid="audit-evidence-row"]').exists()).toBe(false)
     expect(w.get('[data-testid="audit-finding-fix"]').text()).toBe('Enter the Shopify order id on invoice INV1.')
+    // DAR-UI-169. One line under the owner: when the check closes it.
+    expect(w.get('[data-testid="audit-finding-passes-when"]').text()).toBe('Fixed when · the invoice carries the Etail id.')
     expect(w.findAll('[data-testid="audit-history-row"]')).toHaveLength(1)
     // DAR-UI-081. Verdict first: what is wrong, then the fix.
     const order = ['audit-finding-headline', 'audit-finding-fix']

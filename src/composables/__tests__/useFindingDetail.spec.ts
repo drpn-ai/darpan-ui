@@ -78,6 +78,14 @@ describe('useFindingDetail', () => {
   })
 
   // The conclusion's words are dropped when the headline already says them.
+  // DAR-UI-169. The check's "passes when" line as the backend filled it, or nothing.
+  it('says when the finding passes in the check\'s own words, else nothing', () => {
+    const fix = (passesWhen: string | null) => ({ owner: null, where: 'NETSUITE', action: 'Invoice it.', verify: { by: 'next check', nextCheck: null, passesWhen }, darpanChanges: '' })
+    expect(detail({ doc: doc({ fix: fix(' Invoice INV1 carries an Etail id. ') }) }).view.passesWhen.value).toBe('Invoice INV1 carries an Etail id.')
+    expect(detail({ doc: doc({ fix: fix(null) }) }).view.passesWhen.value).toBe('')
+    expect(detail({ doc: doc({ fix: fix('  ') }) }).view.passesWhen.value).toBe('')
+  })
+
   it('says only what the headline has not said', () => {
     const repeated = doc({ diagnosis: { conclusion: { label: 'Not invoiced.' }, explanation: 'NetSuite has no invoice yet' } })
     expect(detail({ doc: repeated }).view.whyLine.value).toBe('NetSuite has no invoice yet.')

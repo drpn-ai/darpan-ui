@@ -86,6 +86,7 @@
         <div class="audit-verdict-do">
           <p class="audit-body" data-testid="audit-finding-fix">{{ findingDoc.finding.fix.action }}</p>
           <p v-if="fixOwner" class="audit-row-sub audit-body">Owner · {{ fixOwner }}</p>
+          <p v-if="passesWhen" class="audit-row-sub audit-body" data-testid="audit-finding-passes-when">Fixed when · {{ passesWhen }}</p>
         </div>
       </template>
     </div>
@@ -237,7 +238,7 @@ const emit = defineEmits<{ verify: []; export: []; acknowledge: [note: string, r
 /** What feedback and an acknowledgement are on: the finding as read, else the one in the URL. */
 const findingId = computed(() => props.findingDoc?.finding.id ?? props.finding)
 const {
-  lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner, whyLine, sinceLine,
+  lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner, passesWhen, whyLine, sinceLine,
   evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
 } = useFindingDetail({
   findingDoc: () => props.findingDoc,
