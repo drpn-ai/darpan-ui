@@ -828,6 +828,69 @@ describe('ReconciliationRunHistoryPage', () => {
     expect(wrapper.get('[data-testid="run-history-featured-tile"]').text()).not.toContain('Failed')
   })
 
+  // DRP-158: the server sends dates as epoch numbers (Moqui WRITE_DATES_AS_TIMESTAMPS). Every failed and running tile
+  // showed the page's load time (here the faked 09:10) instead of the run's own time.
+  it('shows a failed run\'s own time when the server sends its dates as numbers', async () => {
+    const failedAt = Date.parse('2026-03-29T04:22:00.000Z')
+    listGeneratedOutputs.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      pagination: { pageIndex: 0, pageSize: 6, totalCount: 2, pageCount: 1 },
+      generatedOutputs: [
+        { ...buildFailedGeneratedOutput(), createdDate: Date.parse('2026-03-29T04:20:00.000Z'), completedDate: failedAt },
+        { ...buildGeneratedOutput(28), createdDate: Date.parse('2026-03-28T09:00:00.000Z') },
+      ],
+    })
+
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    const failedTile = wrapper.get('[data-testid="run-history-failed-tile"]')
+    expect(failedTile.text()).toContain(formatDateTime(failedAt))
+    expect(failedTile.text()).not.toContain(formatDateTime(Date.parse('2026-03-31T09:10:00.000Z')))
+  })
+
+  it('shows a dash, never the load time, for a failed run that carries no date', async () => {
+    const undated: Record<string, unknown> = { ...buildFailedGeneratedOutput() }
+    delete undated.createdDate
+    listGeneratedOutputs.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      pagination: { pageIndex: 0, pageSize: 6, totalCount: 1, pageCount: 1 },
+      generatedOutputs: [undated],
+    })
+
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    const failedTile = wrapper.get('[data-testid="run-history-failed-tile"]')
+    expect(failedTile.text()).not.toContain(formatDateTime(Date.parse('2026-03-31T09:10:00.000Z')))
+    expect(failedTile.get('.static-page-tile-title').text()).toBe('-')
+  })
+
+  it('shows a running run\'s start time when the server sends its dates as numbers', async () => {
+    const startedAt = Date.parse('2026-03-31T08:41:00.000Z')
+    listGeneratedOutputs.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      pagination: { pageIndex: 0, pageSize: 6, totalCount: 2, pageCount: 1 },
+      generatedOutputs: [
+        { ...buildRunningGeneratedOutput(), createdDate: startedAt, startedDate: startedAt },
+        buildGeneratedOutput(31),
+      ],
+    })
+
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    const runningTile = wrapper.get('[data-testid="run-history-running-tile"]')
+    expect(runningTile.text()).toContain(formatDateTime(startedAt))
+    expect(runningTile.text()).not.toContain(formatDateTime(Date.parse('2026-03-31T09:10:00.000Z')))
+  })
+
   it('failed tile falls back to the failing stage when no error message is available', async () => {
     listGeneratedOutputs.mockResolvedValue({
       ok: true,

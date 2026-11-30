@@ -24,7 +24,7 @@
           :to="runningRun.runResultId ? buildLiveRunRoute(runningRun.runResultId) : undefined"
         >
           <div class="run-history-tile__head run-history-tile__head--status">
-            <span class="static-page-tile-title">{{ formatSavedResultDateTime(runningRun.submittedAt) }}</span>
+            <span class="static-page-tile-title">{{ formatDateTime(runningRun.submittedAt) }}</span>
             <StatusBadge :label="runningRun.statusLabel" tone="warning" />
           </div>
           <p class="section-note" data-testid="run-history-running-progress">{{ runningProgressLine(runningRun) }}</p>
@@ -43,7 +43,7 @@
           :to="failedRun.runResultId ? buildLiveRunRoute(failedRun.runResultId) : undefined"
         >
           <div class="run-history-tile__head run-history-tile__head--status">
-            <span class="static-page-tile-title">{{ formatSavedResultDateTime(failedRun.failedAt) }}</span>
+            <span class="static-page-tile-title">{{ formatDateTime(failedRun.failedAt) }}</span>
             <StatusBadge label="Failed" tone="danger" />
           </div>
           <p class="section-note" data-testid="run-history-failed-error">{{ failedRun.errorLine }}</p>
@@ -204,7 +204,7 @@ import {
   buildReconciliationOutputRoute,
   type ReconciliationRunRouteContext,
 } from '../../lib/reconciliationRoutes'
-import { formatSavedResultDateTime } from '../../lib/utils/date'
+import { formatDateTime, formatSavedResultDateTime } from '../../lib/utils/date'
 import { darpanSystemNamePair } from '../../lib/utils/darpanSystems'
 
 const GENERATED_OUTPUT_FETCH_PAGE_SIZE = RUN_HISTORY_PAGE_SIZE
@@ -212,12 +212,16 @@ const OTHER_RESULTS_BATCH_SIZE = 5
 
 const FAILED_RUN_STATUS_ID = 'AUT_STAT_FAILED'
 
+/** DRP-158: the server sends dates as epoch numbers (Moqui WRITE_DATES_AS_TIMESTAMPS); a local marker keeps ISO text. */
+type RunDate = string | number | null
+
 interface FailedRunView {
   failedRunId: string
   // Backend run id when the server row exists; empty when the failure never got one, which leaves
   // the tile a plain article — same rule as RunningRunView.
   runResultId: string
-  failedAt: string
+  /** The run's own time as the server sent it (epoch ms or ISO text); null when it carries none. */
+  failedAt: RunDate
   errorLine: string
 }
 
@@ -226,7 +230,7 @@ interface RunningRunView {
   // Backend run id when the server row exists; empty for local pending markers,
   // which have nothing to open yet so their tile stays a plain article.
   runResultId: string
-  submittedAt: string
+  submittedAt: RunDate
   statusLabel: string
   currentStage: string
   progressPercent: number | null
@@ -353,9 +357,20 @@ function firstText(...values: unknown[]): string {
   return values.map(normalizeDisplayText).find(Boolean) ?? ''
 }
 
+/** The first date present, number or text, as sent. Never "now": a run with no date shows none (DRP-158). */
+function firstDate(...values: unknown[]): RunDate {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    const text = normalizeDisplayText(value)
+    if (text) return text
+  }
+  return null
+}
+
 function generatedOutputKey(output: GeneratedOutput): string {
   return firstText(output.fileName, output.reconciliationRunResultId) ||
-    [output.savedRunId, output.statusEnumId, output.createdDate].map(normalizeDisplayText).filter(Boolean).join(':')
+    [normalizeDisplayText(output.savedRunId), normalizeDisplayText(output.statusEnumId), String(firstDate(output.createdDate) ?? '')]
+      .filter(Boolean).join(':')
 }
 
 function isRunningGeneratedOutput(output: GeneratedOutput): boolean {
@@ -393,13 +408,13 @@ function buildFailedRunView(output: GeneratedOutput): FailedRunView {
   return {
     failedRunId: runResultId || generatedOutputKey(output),
     runResultId,
-    failedAt: firstText(output.completedDate, output.createdDate, output.lastUpdatedDate) || new Date().toISOString(),
+    failedAt: firstDate(output.completedDate, output.createdDate, output.lastUpdatedDate),
     errorLine: errorMessage || (stageLabel ? `Failed during ${stageLabel}` : 'Run failed before any results were produced.'),
   }
 }
 
 function buildBackendRunningRunView(output: GeneratedOutput): RunningRunView {
-  const submittedAt = firstText(output.startedDate, output.createdDate, output.lastUpdatedDate) || new Date().toISOString()
+  const submittedAt = firstDate(output.startedDate, output.createdDate, output.lastUpdatedDate)
   const statusLabel = normalizeDisplayText(output.statusLabel) || 'Running'
   // The per-run status poll is fresher than the list descriptor snapshot, so it wins.
   const runResultId = normalizeDisplayText(output.reconciliationRunResultId)
@@ -407,7 +422,7 @@ function buildBackendRunningRunView(output: GeneratedOutput): RunningRunView {
   const currentStage = normalizeDisplayText(liveStatus?.currentStage) || normalizeDisplayText(output.currentStage)
   const progressPercent = liveStatus?.progressPercent ?? output.progressPercent ?? null
   return {
-    runningRunId: generatedOutputKey(output) || `${savedRunId.value}:${submittedAt}`,
+    runningRunId: generatedOutputKey(output) || `${savedRunId.value}:${submittedAt ?? ''}`,
     runResultId,
     submittedAt,
     statusLabel,
