@@ -974,6 +974,83 @@ describe('ReconciliationDiffPage', () => {
     expect(window.localStorage.getItem('darpan.pendingReconciliationRuns')).toBeNull()
   })
 
+  async function executeHeaderOnlyUploads(reply: unknown) {
+    stubFileReader()
+    route.query = {
+      savedRunId: 'RS_ORDER_CSV',
+      runName: 'CSV Order Compare',
+      file1SystemLabel: 'OMS',
+      file2SystemLabel: 'SHOPIFY',
+    }
+    runSavedRunDiff.mockResolvedValue(reply)
+
+    const wrapper = mount(ReconciliationDiffPage)
+    await flushPromises()
+    for (const [testId, name] of [['file1-input', 'oms-orders.csv'], ['file2-input', 'shopify-orders.csv']]) {
+      const input = wrapper.get(`[data-testid="${testId}"]`)
+      Object.defineProperty(input.element, 'files', {
+        value: [new File(['order_id\n'], name as string, { type: 'text/csv' })],
+        configurable: true,
+      })
+      await input.trigger('change')
+      await wrapper.get('.workflow-step-shell').trigger('keydown.enter')
+      await flushPromises()
+    }
+    return wrapper
+  }
+
+  // DRP-153: a run that closed NO_DATA (OC19; uploads since DAR-BE-400b) writes no result file but names its run. It
+  // finished: open its page, which tells its own status, never "Did not start." with a Retry.
+  it('opens the run page when the run closed with no data and wrote no result file', async () => {
+    await executeHeaderOnlyUploads({
+      ok: true,
+      messages: [],
+      errors: [],
+      runResult: {
+        savedRunId: 'RS_ORDER_CSV',
+        runName: 'CSV Order Compare',
+        reconciliationRunResultId: 'RR_NO_DATA_1',
+        file1Name: 'oms-orders.csv',
+        file2Name: 'shopify-orders.csv',
+        validationErrors: [],
+        processingWarnings: [],
+      },
+    })
+
+    expect(runSavedRunDiff).toHaveBeenCalledTimes(1)
+    expect(startedSubmission()?.state).toEqual({
+      phase: 'done',
+      route: {
+        name: 'reconciliation-run-live',
+        params: { savedRunId: 'RS_ORDER_CSV', runResultId: 'RR_NO_DATA_1' },
+        state: { runName: 'CSV Order Compare', file1SystemLabel: 'OMS', file2SystemLabel: 'SHOPIFY' },
+      },
+    })
+    expect(window.localStorage.getItem('darpan.pendingReconciliationRuns')).toBeNull()
+  })
+
+  it('still fails a reply that names neither a result file nor a run', async () => {
+    await executeHeaderOnlyUploads({
+      ok: true,
+      messages: [],
+      errors: [],
+      runResult: { savedRunId: 'RS_ORDER_CSV', validationErrors: [], processingWarnings: [] },
+    })
+
+    expect(startedSubmission()?.state).toEqual({ phase: 'failed', error: 'Diff did not return a saved result.', details: [], retryable: true })
+  })
+
+  it('keeps a refusal that names a run as a refusal', async () => {
+    await executeHeaderOnlyUploads({
+      ok: false,
+      messages: [],
+      errors: ['The rule set has no compare scope.'],
+      runResult: { savedRunId: 'RS_ORDER_CSV', reconciliationRunResultId: 'RR_REFUSED_1', validationErrors: [], processingWarnings: [] },
+    })
+
+    expect(startedSubmission()?.state).toEqual({ phase: 'failed', error: 'The rule set has no compare scope.', details: [], retryable: true })
+  })
+
   it('asks for one API time period instead of file uploads when both saved-run sources are API-backed', async () => {
     route.query = {
       savedRunId: 'RS_API_ORDER_SYNC',

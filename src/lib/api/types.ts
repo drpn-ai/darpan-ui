@@ -880,6 +880,8 @@ export interface RunSavedRunDiffResult {
   runName?: string
   runType?: string
   reconciliationMappingId?: string
+  /** The run this call made; set on a run that ended without a result file too (closed no data). */
+  reconciliationRunResultId?: string
   ruleSetId?: string
   compareScopeId?: string
   file1Name?: string

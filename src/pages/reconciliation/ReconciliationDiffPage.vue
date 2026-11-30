@@ -182,6 +182,7 @@ import {
   buildReconciliationDiffRoute,
   buildReconciliationRunHistoryRoute,
   buildReconciliationOutputRoute,
+  buildReconciliationRunLiveRoute,
   buildReconciliationRunStartingRoute,
   type ReconciliationRunRouteContext,
 } from '../../lib/reconciliationRoutes'
@@ -858,9 +859,15 @@ async function submitSavedRun(payload: RunSavedRunDiffPayload, pendingRunId: str
   try {
     const response = await diff.submitDiff(payload)
     const fileName = response?.runResult?.generatedOutput?.fileName?.trim()
-    // A resolved response without an output is a synchronous failure (JSON-RPC error envelopes resolve rather than
-    // throw): clear the marker, or the run ghosts as "Running" with no error shown anywhere.
+    const runResultId = response?.runResult?.reconciliationRunResultId?.trim()
+    // The marker goes either way: a finished run opens its page, and a failure must not ghost as "Running".
     clearPendingReconciliationRun(pendingRunId)
+    // DRP-153: a run that closed with no data (OC19; uploads since DAR-BE-400b) writes no result file but names its run.
+    // It finished: its page tells its own status (no data, failed, cancelled), never "Did not start." with a Retry.
+    if (!fileName && runResultId && !response?.errors?.length && reconciliationRunRouteContext.value) {
+      return { route: buildReconciliationRunLiveRoute(reconciliationRunRouteContext.value, runResultId) }
+    }
+    // A resolved response with neither is a synchronous failure (JSON-RPC error envelopes resolve rather than throw).
     if (!fileName) {
       return { error: response?.errors?.[0] ?? 'Diff did not return a saved result.', details: response?.runResult?.validationErrors ?? [] }
     }
