@@ -25,7 +25,7 @@
             v-model="form.description"
             class="wizard-answer-control"
             type="text"
-            placeholder="Krewe HotWax"
+            placeholder="Main HotWax"
           />
         </label>
 
@@ -190,7 +190,7 @@
             v-model="form.description"
             :class="['wizard-answer-control', { empty: !form.description.trim() }]"
             type="text"
-            placeholder="Krewe HotWax"
+            placeholder="Main HotWax"
           />
         </label>
       </template>
