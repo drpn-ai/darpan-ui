@@ -697,7 +697,8 @@ function say(message: string): void {
 // on the read in flight for the same statement and pill; another statement starts its own.
 let moreLoading: { key: string; read: Promise<void> } | null = null
 function loadMore(): Promise<void> {
-  const key = `${selectedStatement.value}|${filter.value}|${pickedLevel.value ?? ''}`
+  // DAR-UI-171: the morning too, since the read is as of it.
+  const key = `${report.value?.report.date ?? ''}|${selectedStatement.value}|${filter.value}|${pickedLevel.value ?? ''}`
   if (moreLoading?.key !== key) {
     const read = readMore().finally(() => { if (moreLoading?.read === read) moreLoading = null })
     moreLoading = { key, read }
@@ -708,9 +709,11 @@ async function readMore(): Promise<void> {
   const statement = selectedStatement.value
   const pill = filter.value
   const level = pickedLevel.value
+  const day = report.value?.report.date
   if (!report.value || !statement) return
   // A read for a statement, pill or level no longer on show leaves the current one's state alone.
-  const stale = () => statement !== selectedStatement.value || pill !== filter.value || level !== pickedLevel.value
+  const stale = () => statement !== selectedStatement.value || pill !== filter.value || level !== pickedLevel.value ||
+    day !== report.value?.report.date
   more.value = { ...more.value, loading: true, error: '' }
   try {
     // DAR-UI-075. The rest as the report lists them, one per order, in one read. DAR-UI-140: at the level on show.
@@ -730,10 +733,15 @@ async function readMore(): Promise<void> {
 // DAR-UI-144. Open excludes acknowledged rows; the acknowledged pill lists only those; all lists both.
 const pillState = computed<{ state?: 'open' | 'acknowledged' }>(() =>
   filter.value === 'open' || filter.value === 'acknowledged' ? { state: filter.value } : {})
-/** Every finding of the period under the pill, one per order: a statement's when named, at a level when named. */
+/**
+ * Every finding of the period under the pill, one per order: a statement's when named, at a level when named. DAR-UI-171:
+ * as of the morning on show, so the groups count what its header counts.
+ */
 function readOrders(period: string, statement?: string, level?: AuditLevel | null) {
+  const date = report.value?.report.date
   return auditFacade.getAuditFindingsByOrder({
     audit: auditCode.value, period, ...(statement ? { statement } : {}), ...pillState.value, ...(level ? { priority: level } : {}),
+    ...(date ? { date } : {}),
   }, abort.signal)
 }
 

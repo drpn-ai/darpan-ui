@@ -802,7 +802,8 @@ export const auditFacade = {
     return callService<GetAuditFindingResponse>(AUDIT.getAuditFinding, payload, signal)
   },
   getAuditFindingsByOrder(
-    payload: { audit: string; statement?: string; state?: 'open' | 'acknowledged'; period?: string; priority?: AuditLevel },
+    // DAR-UI-171 / DAR-BE-442: date (with a period) reads the findings open on that morning, the ones its report counts.
+    payload: { audit: string; statement?: string; state?: 'open' | 'acknowledged'; period?: string; priority?: AuditLevel; date?: string },
     signal?: AbortSignal,
   ): Promise<GetAuditFindingsByOrderResponse> {
     return callService<GetAuditFindingsByOrderResponse>(AUDIT.getAuditFindingsByOrder, payload, signal)

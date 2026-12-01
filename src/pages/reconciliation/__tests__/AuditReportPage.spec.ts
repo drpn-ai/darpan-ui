@@ -685,7 +685,7 @@ describe('AuditReportPage', () => {
       await openCauses(w)
       return w.findAll('[data-testid="audit-finding-row"]').map((row) => row.attributes('title'))
     }
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10' }, expect.anything())
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10', date: '2026-10-08' }, expect.anything())
     expect(await rows()).toEqual(['F-1', 'F-2', 'F-4', 'F-5'])
     expect(w.find('[data-testid="audit-findings-more"]').exists()).toBe(false)
     expect(w.get('[data-testid="audit-findings-count"]').text()).toBe('4')
@@ -893,7 +893,7 @@ describe('AuditReportPage', () => {
     liveRoute.query = { category: 'orders', statement: 'R2', finding: 'M77' }
     const w = mount(AuditReportPage)
     await flushPromises()
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10' }, expect.anything())
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10', date: '2026-10-08' }, expect.anything())
     expect(f.getAuditFinding).toHaveBeenLastCalledWith({ findingId: 'F-7' }, expect.anything())
     expect(f.getAuditFinding).not.toHaveBeenCalledWith({ findingId: 'M77' }, expect.anything())
     expect(w.get('[data-testid="audit-finding-headline"]').text()).toBe('Line 1 is completed in HotWax and not billed in NetSuite')
@@ -961,7 +961,7 @@ describe('AuditReportPage', () => {
 
     await w.get('[data-testid="audit-export-findings"]').trigger('click')
     await flushPromises()
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10' }, expect.anything())
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10', date: '2026-10-08' }, expect.anything())
     const [name, text] = download.mock.lastCall!
     expect(name).toBe('month-close-2026-10-R2-findings.json')
     const doc = JSON.parse(text)
@@ -1067,7 +1067,7 @@ describe('AuditReportPage', () => {
 
     liveRoute.query = { category: 'orders', statement: 'R3' }
     await flushPromises()
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R3', period: '2026-10' }, expect.anything())
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R3', period: '2026-10', date: '2026-10-08' }, expect.anything())
     // R2's read answering late changes nothing on R3.
     answerR2({ ok: true, findings: [summary('F-20'), summary('F-21')] })
     await flushPromises()
@@ -1088,7 +1088,7 @@ describe('AuditReportPage', () => {
     liveRoute.query = { show: 'open', category: 'orders', statement: 'R2' }
     const w = mount(AuditReportPage)
     await flushPromises()
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10', state: 'open' }, expect.anything())
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R2', period: '2026-10', date: '2026-10-08', state: 'open' }, expect.anything())
     w.unmount()
   })
 
@@ -1110,7 +1110,8 @@ describe('AuditReportPage', () => {
     liveRoute.query = { category: 'orders', statement: 'R2', q: 'inv2' }
     const w = mount(AuditReportPage)
     await flushPromises()
-    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', period: '2026-10' }, expect.anything())
+    // DAR-UI-171: the groups read the morning on show, so they count what its header counts.
+    expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', period: '2026-10', date: '2026-10-08' }, expect.anything())
     expect(await rows(w)).toEqual(['F-2'])
     expect(w.get('[data-testid="audit-findings-count"]').text()).toBe('1')
     expect(badges(w)).toEqual([expect.stringContaining('R2')])
@@ -1650,7 +1651,7 @@ describe('AuditReportPage', () => {
       expect(atP0.map((row) => row.text())).toEqual([expect.stringContaining('R11')])
       expect(atP0[0]!.attributes('aria-current')).toBe('true')
       // The rest are read at the level only.
-      expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R11', period: '2026-10', priority: 'P0' }, expect.anything())
+      expect(f.getAuditFindingsByOrder).toHaveBeenLastCalledWith({ audit: 'month-close', statement: 'R11', period: '2026-10', date: '2026-10-08', priority: 'P0' }, expect.anything())
       await openCauses(w)
       expect(w.findAll('[data-testid="audit-finding-row"]').map((row) => row.attributes('title'))).toEqual(['F-11', 'F-12', 'F-13'])
       expect(w.get('[data-testid="audit-findings-count"]').text()).toBe('3')
@@ -1808,7 +1809,7 @@ describe('AuditReportPage', () => {
       liveRoute.query = { by: 'priority', statement: 'R11', finding: 'M77' }
       const w = mount(AuditReportPage)
       await flushPromises()
-      expect(f.getAuditFindingsByOrder).toHaveBeenCalledWith({ audit: 'month-close', statement: 'R11', period: '2026-10' }, expect.anything())
+      expect(f.getAuditFindingsByOrder).toHaveBeenCalledWith({ audit: 'month-close', statement: 'R11', period: '2026-10', date: '2026-10-08' }, expect.anything())
       expect(w.find('[data-testid="audit-finding-error"]').exists()).toBe(false)
       expect(w.get('[data-testid="audit-category-P1"]').attributes('aria-current')).toBe('true')
       expect(f.getAuditFinding).toHaveBeenLastCalledWith({ findingId: 'F-77' }, expect.anything())
