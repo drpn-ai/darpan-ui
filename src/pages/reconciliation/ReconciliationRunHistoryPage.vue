@@ -181,7 +181,8 @@ import { ApiCallError } from '../../lib/api/client'
 import { reconciliationFacade } from '../../lib/api/facade'
 import { cachedRead } from '../../lib/api/readCache'
 import { RUN_HISTORY_PAGE_SIZE, runHistoryPage } from '../../lib/api/queries'
-import type { PaginationMeta, GeneratedOutput } from '../../lib/api/types'
+import type { PaginationMeta, GeneratedOutput, SavedRunSummary } from '../../lib/api/types'
+import { resolveSavedRunEditorTarget, savedRunSystemLabel } from '../../lib/savedRunEditorRoute'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
 import { isActiveRunStatus, useRunResultsStore } from '../../stores/runResults'
@@ -269,17 +270,28 @@ const canRunActiveTenantReconciliation = computed(() => permissionsStore.canRunA
 const savedRunId = computed(() =>
   typeof route.params.savedRunId === 'string' ? route.params.savedRunId.trim() : '',
 )
-const routeRunName = computed(() => (typeof route.query.runName === 'string' && route.query.runName.trim() ? route.query.runName.trim() : 'Selected Run'))
+const routeQuery = (key: string) => (typeof route.query[key] === 'string' ? route.query[key].trim() : '')
+// DRP-178: Back from a result or a pasted link carries no name or systems; the saved run (Home's list, usually warm)
+// names them, as on the result page.
+const savedRunRow = ref<SavedRunSummary | null>(null)
+watch(savedRunId, async (id) => {
+  savedRunRow.value = null
+  if (!id || (routeQuery('runName') && routeQuery('file1SystemLabel'))) return
+  const row = await resolveSavedRunEditorTarget(id).catch(() => null)
+  if (savedRunId.value === id) savedRunRow.value = row
+}, { immediate: true })
+const PLACEHOLDER_RUN_NAME = 'Selected Run'
+const routeRunName = computed(() =>
+  routeQuery('runName') || normalizeDisplayText(savedRunRow.value?.runName) || PLACEHOLDER_RUN_NAME)
 const runName = computed(() => editableRunName.value || routeRunName.value)
-const file1SystemLabel = computed(() =>
-  typeof route.query.file1SystemLabel === 'string' && route.query.file1SystemLabel.trim() ? route.query.file1SystemLabel.trim() : 'System 1',
-)
-const file2SystemLabel = computed(() =>
-  typeof route.query.file2SystemLabel === 'string' && route.query.file2SystemLabel.trim() ? route.query.file2SystemLabel.trim() : 'System 2',
-)
+const file1SystemLabel = computed(() => routeQuery('file1SystemLabel') ||
+  (savedRunRow.value ? savedRunSystemLabel(savedRunRow.value, savedRunRow.value.defaultFile1SystemEnumId) : '') || 'System 1')
+const file2SystemLabel = computed(() => routeQuery('file2SystemLabel') ||
+  (savedRunRow.value ? savedRunSystemLabel(savedRunRow.value, savedRunRow.value.defaultFile2SystemEnumId) : '') || 'System 2')
+// The placeholder is never handed on as the run's name: the next page then asks the saved run itself.
 const reconciliationRunRouteContext = computed<ReconciliationRunRouteContext>(() => ({
   savedRunId: savedRunId.value,
-  runName: runName.value,
+  runName: runName.value === PLACEHOLDER_RUN_NAME ? '' : runName.value,
   file1SystemLabel: file1SystemLabel.value,
   file2SystemLabel: file2SystemLabel.value,
 }))
@@ -628,6 +640,14 @@ function primeFromCache(targetSavedRunId: string): boolean {
   cachePrimedWithoutFetch.value = true
   return true
 }
+
+// The saved run can answer after the title was first set: it replaces the placeholder, never a name being typed.
+watch(savedRunRow, () => {
+  if (persistedRunName.value === PLACEHOLDER_RUN_NAME && editableRunName.value === persistedRunName.value) {
+    editableRunName.value = routeRunName.value
+    persistedRunName.value = routeRunName.value
+  }
+})
 
 watch(savedRunId, (nextSavedRunId) => {
   resetHistoryState()

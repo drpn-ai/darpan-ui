@@ -402,6 +402,50 @@ describe('ReconciliationRunHistoryPage', () => {
     })
   })
 
+  // DRP-178: Back from a result, or a pasted link, lands here with no name in the address. The saved run names it.
+  it('names a run reached without a name in its address from the saved run', async () => {
+    route.query = {} as typeof route.query
+    route.fullPath = '/reconciliation/run-history/RS_ORDER_CSV'
+    listSavedRuns.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      pagination: { pageIndex: 0, pageSize: 100, totalCount: 1, pageCount: 1 },
+      savedRuns: [{ ...buildSavedRunSummary(), runName: 'Gorjana Daily Orders' }],
+    })
+    listGeneratedOutputs.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      pagination: { pageIndex: 0, pageSize: 6, totalCount: 1, pageCount: 1 },
+      generatedOutputs: [{ ...buildGeneratedOutput(31), reconciliationRunResultId: 'RR_31' }],
+    })
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="run-history-title"]').text()).toBe('Gorjana Daily Orders')
+    expect(JSON.parse(wrapper.get('[data-testid="run-history-featured-tile"]').attributes('data-to') ?? '{}').state)
+      .toMatchObject({ runName: 'Gorjana Daily Orders', file1SystemLabel: 'OMS', file2SystemLabel: 'SHOPIFY' })
+  })
+
+  // DRP-178: a run the saved-run list cannot find keeps the placeholder title, but never hands it on as the run's name.
+  it('never hands the placeholder title on to a result as the run name', async () => {
+    route.query = {} as typeof route.query
+    route.fullPath = '/reconciliation/run-history/RS_ORDER_CSV'
+    listSavedRuns.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      pagination: { pageIndex: 0, pageSize: 100, totalCount: 0, pageCount: 1 },
+      savedRuns: [],
+    })
+    listGeneratedOutputs.mockResolvedValue({
+      ok: true, messages: [], errors: [],
+      pagination: { pageIndex: 0, pageSize: 6, totalCount: 1, pageCount: 1 },
+      generatedOutputs: [{ ...buildGeneratedOutput(31), reconciliationRunResultId: 'RR_31' }],
+    })
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="run-history-title"]').text()).toBe('Selected Run')
+    expect(JSON.parse(wrapper.get('[data-testid="run-history-featured-tile"]').attributes('data-to') ?? '{}').state.runName)
+      .toBe('')
+  })
+
   it('loads saved-run scoped results and features the most recent output above the previous results list', async () => {
     const wrapper = mount(ReconciliationRunHistoryPage)
     await flushPromises()
