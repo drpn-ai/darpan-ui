@@ -25,7 +25,7 @@
           {{ STATE_WORD[keyState(key)] }}
         </span>
         <span class="api-key-row__dates">
-          <span data-testid="api-key-expires">{{ key.expireDate ? `Expires ${formatShortDate(key.expireDate)}` : 'No expiry' }}</span>
+          <span data-testid="api-key-expires">{{ key.expireDate ? `Expires ${expiryText(key.expireDate)}` : 'No expiry' }}</span>
           ·
           <span data-testid="api-key-last-used">{{ key.lastUsedDate ? `Used ${formatShortDate(key.lastUsedDate)}` : 'Never used' }}</span>
         </span>
@@ -184,6 +184,13 @@ type KeyState = 'active' | 'expired' | 'disabled'
 const STATE_WORD: Readonly<Record<KeyState, string>> = { active: 'Active', expired: 'Expired', disabled: 'Disabled' }
 
 type Popup = { kind: 'create' } | { kind: 'rotate' | 'disable'; key: GraphqlApiKey }
+
+// A key that stops within two days (a rotated key's grace hour, or one about to run out) shows the time too.
+const SOON_MS = 2 * 24 * 60 * 60 * 1000
+function expiryText(expireDate: unknown): string {
+  const at = typeof expireDate === 'number' ? expireDate : Date.parse(String(expireDate))
+  return Number.isFinite(at) && at - Date.now() < SOON_MS ? formatDateTime(expireDate) : formatShortDate(expireDate)
+}
 
 const permissionsStore = usePermissionsStore()
 const canManageApiKeys = computed(() => permissionsStore.canManageApiKeys)

@@ -63,6 +63,19 @@ describe('GraphqlApiKeysSection', () => {
     expect(w.get('[data-testid="api-keys-docs"]').attributes('href')).toBe('https://developers.drpn.ai/graphql/authentication')
   })
 
+  it('shows the time on a key that stops within two days, the date alone otherwise', async () => {
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    listGraphqlApiKeys.mockResolvedValue({ ok: true, maxExpireDays: 90, apiKeys: [
+      { apiKeyId: 'K5', clientName: 'Graced', enabled: true, active: true, expireDate: soon },
+      { apiKeyId: 'K1', clientName: 'Warehouse sync', enabled: true, active: true, expireDate: '2099-02-01T00:00:00Z' },
+    ] })
+    const w = await mountSection()
+    const graced = rows(w)[0]!.get('[data-testid="api-key-expires"]').text()
+    const later = rows(w)[1]!.get('[data-testid="api-key-expires"]').text()
+    expect(graced).toMatch(/\d{1,2}:\d{2}/)
+    expect(later).not.toMatch(/\d{1,2}:\d{2}/)
+  })
+
   it('says there are none only once the list has answered', async () => {
     listGraphqlApiKeys.mockResolvedValue({ ok: true, apiKeys: [], maxExpireDays: 90 })
     const w = await mountSection()
