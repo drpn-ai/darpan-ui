@@ -496,7 +496,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   graphqlApiKeyExpireDays: {
     title: 'Expires in',
-    body: 'days until the key stops answering. Blank gives the longest allowed; rotate before then and the integration never notices.',
+    body: 'days until the key stops answering. Blank gives the longest allowed. Rotating keeps the same end date, so add a new key before then.',
     byDirectiveOnly: true,
   },
   syncPulse: {

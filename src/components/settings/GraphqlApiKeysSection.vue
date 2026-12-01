@@ -31,6 +31,7 @@
         </span>
         <span v-if="key.enabled" class="api-key-row__actions">
           <button
+            v-if="key.active"
             type="button"
             class="user-settings-control"
             aria-label="Rotate API key"

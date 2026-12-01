@@ -57,6 +57,9 @@ describe('GraphqlApiKeysSection', () => {
     const rotate = rows(w)[0]!.get('[data-testid="api-key-rotate"]')
     expect(rotate.attributes('aria-label')).toBe('Rotate API key')
     expect(w.get(`#${rotate.attributes('aria-describedby')}`).text()).toBe('Warehouse sync')
+    // An expired key can still be switched off, but not rotated (the server refuses it).
+    expect(rows(w)[1]!.find('[data-testid="api-key-rotate"]').exists()).toBe(false)
+    expect(rows(w)[1]!.find('[data-testid="api-key-disable"]').exists()).toBe(true)
     expect(rows(w)[2]!.find('[data-testid="api-key-rotate"]').exists()).toBe(false)
     expect(rows(w)[2]!.find('[data-testid="api-key-disable"]').exists()).toBe(false)
     expect(w.get('[data-testid="api-key-add"]').attributes('aria-label')).toBe('Add API key')
