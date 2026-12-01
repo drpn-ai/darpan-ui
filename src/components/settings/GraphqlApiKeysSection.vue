@@ -25,13 +25,13 @@
           {{ STATE_WORD[keyState(key)] }}
         </span>
         <span class="api-key-row__dates">
-          <span data-testid="api-key-expires">{{ key.expireDate ? `Expires ${expiryText(key.expireDate)}` : 'No expiry' }}</span>
+          <span data-testid="api-key-expires">{{ expiryLabel(key.expireDate) }}</span>
           ·
           <span data-testid="api-key-last-used">{{ key.lastUsedDate ? `Used ${formatShortDate(key.lastUsedDate)}` : 'Never used' }}</span>
         </span>
-        <span v-if="key.enabled" class="api-key-row__actions">
+        <span class="api-key-row__actions">
           <button
-            v-if="key.active"
+            v-if="key.enabled && key.active"
             type="button"
             class="user-settings-control"
             aria-label="Rotate API key"
@@ -42,6 +42,7 @@
             Rotate
           </button>
           <button
+            v-if="key.enabled"
             type="button"
             class="user-settings-control"
             aria-label="Disable API key"
@@ -176,7 +177,7 @@ import WorkflowStepForm from '../workflow/WorkflowStepForm.vue'
 import { useCopy } from '../../composables/useCopy'
 import { useGraphqlApiKeys, type ApiKeyOutcome, type NewApiKey } from '../../composables/useGraphqlApiKeys'
 import type { GraphqlApiKey } from '../../lib/api/facadeTypes'
-import { formatDateTime, formatShortDate } from '../../lib/utils/date'
+import { formatClockTime, formatDateTime, formatShortDate } from '../../lib/utils/date'
 import { usePermissionsStore } from '../../stores/permissions'
 
 const DOCS_URL = 'https://developers.drpn.ai/graphql/authentication'
@@ -186,11 +187,17 @@ const STATE_WORD: Readonly<Record<KeyState, string>> = { active: 'Active', expir
 
 type Popup = { kind: 'create' } | { kind: 'rotate' | 'disable'; key: GraphqlApiKey }
 
-// A key that stops within two days (a rotated key's grace hour, or one about to run out) shows the time too.
+// One short shape for every row: a key that has stopped says when it ended; one that stops within two days (a
+// rotated key's grace hour, or one about to run out) adds the time; the rest show the day.
 const SOON_MS = 2 * 24 * 60 * 60 * 1000
-function expiryText(expireDate: unknown): string {
+function expiryLabel(expireDate: unknown): string {
+  if (expireDate === null || expireDate === undefined || expireDate === '') return 'No expiry'
   const at = typeof expireDate === 'number' ? expireDate : Date.parse(String(expireDate))
-  return Number.isFinite(at) && at - Date.now() < SOON_MS ? formatDateTime(expireDate) : formatShortDate(expireDate)
+  const day = formatShortDate(expireDate)
+  if (!Number.isFinite(at)) return `Expires ${day}`
+  const left = at - Date.now()
+  if (left <= 0) return `Ended ${day}`
+  return left < SOON_MS ? `Expires ${day}, ${formatClockTime(expireDate)}` : `Expires ${day}`
 }
 
 const permissionsStore = usePermissionsStore()
@@ -303,7 +310,8 @@ onMounted(() => {
 /* One row per key: name | state | dates | actions; the actions drop under the dates on a phone. */
 .api-key-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  /* Fixed state and actions tracks, and an actions cell on every row, so the columns line up across rows. */
+  grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1.25fr) 11rem;
   align-items: center;
   gap: var(--space-3);
   min-height: 3.5rem;
@@ -324,6 +332,7 @@ onMounted(() => {
 
 .api-key-row__actions {
   display: inline-flex;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 

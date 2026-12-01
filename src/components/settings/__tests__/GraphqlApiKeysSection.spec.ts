@@ -66,17 +66,22 @@ describe('GraphqlApiKeysSection', () => {
     expect(w.get('[data-testid="api-keys-docs"]').attributes('href')).toBe('https://developers.drpn.ai/graphql/authentication')
   })
 
-  it('shows the time on a key that stops within two days, the date alone otherwise', async () => {
+  it('says when a key ended, adds the time when it stops within two days, the day alone otherwise', async () => {
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     listGraphqlApiKeys.mockResolvedValue({ ok: true, maxExpireDays: 90, apiKeys: [
       { apiKeyId: 'K5', clientName: 'Graced', enabled: true, active: true, expireDate: soon },
-      { apiKeyId: 'K1', clientName: 'Warehouse sync', enabled: true, active: true, expireDate: '2099-02-01T00:00:00Z' },
+      { apiKeyId: 'K1', clientName: 'Warehouse sync', enabled: true, active: true, expireDate: '2099-02-01T12:00:00Z' },
+      { apiKeyId: 'K2', clientName: 'Old BI', enabled: true, active: false, expireDate: '2026-10-01T12:00:00Z' },
+      { apiKeyId: 'K6', clientName: 'Forever', enabled: true, active: true },
     ] })
     const w = await mountSection()
-    const graced = rows(w)[0]!.get('[data-testid="api-key-expires"]').text()
-    const later = rows(w)[1]!.get('[data-testid="api-key-expires"]').text()
-    expect(graced).toMatch(/\d{1,2}:\d{2}/)
-    expect(later).not.toMatch(/\d{1,2}:\d{2}/)
+    const expires = rows(w).map((row) => row.get('[data-testid="api-key-expires"]').text())
+    expect(expires[0]).toMatch(/^Expires \d{1,2} \w{3}, \d{1,2}:\d{2}/)
+    expect(expires[1]).toBe('Expires 1 Feb')
+    expect(expires[2]).toBe('Ended 1 Oct')
+    expect(expires[3]).toBe('No expiry')
+    // Every row has an actions cell, so the columns line up whether or not it holds buttons.
+    expect(rows(w).every((row) => row.find('.api-key-row__actions').exists())).toBe(true)
   })
 
   it('says there are none only once the list has answered', async () => {

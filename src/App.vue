@@ -297,7 +297,7 @@ const staticCommandActions: CommandAction[] = [
   {
     id: 'navigate-create-run-flowchart',
     label: 'Create Run',
-    description: 'Pick Sync or Lifecycle, then build the run.',
+    description: 'Pick Sync, Lifecycle or Audit, then build it.',
     group: 'Navigate',
     to: '/reconciliation/new',
     aliases: ['new run', 'new flowchart', 'new chart'],
