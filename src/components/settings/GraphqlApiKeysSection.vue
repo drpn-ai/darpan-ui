@@ -29,7 +29,7 @@
           ·
           <span data-testid="api-key-last-used">{{ key.lastUsedDate ? `Used ${formatShortDate(key.lastUsedDate)}` : 'Never used' }}</span>
         </span>
-        <span class="api-key-row__actions">
+        <span class="api-key-row__actions" :class="{ 'api-key-row__actions--empty': !key.enabled }">
           <button
             v-if="key.enabled && key.active"
             type="button"
@@ -307,13 +307,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* One row per key: name | state | dates | actions; the actions drop under the dates on a phone. */
+/* One row per key: name | state | dates | actions; the actions drop under the dates on a phone. The list owns the
+   columns and each row is a subgrid of them, so state, dates and actions line up across rows and the actions track
+   is as wide as the widest row's buttons (as .audit-lines--grid does). */
+.api-key-rows {
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.25fr) max-content;
+  column-gap: var(--space-3);
+}
+
 .api-key-row {
   display: grid;
-  /* Fixed state and actions tracks, and an actions cell on every row, so the columns line up across rows. */
-  grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1.25fr) 11rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-3);
   min-height: 3.5rem;
   padding: var(--space-1) var(--space-3);
 }
@@ -322,6 +328,11 @@ onMounted(() => {
 .api-key-row__dates {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* "Expires 2 Dec, 06:04" and "Used 30 Nov" wrap between each other, never inside. */
+.api-key-row__dates > span {
+  white-space: nowrap;
 }
 
 .api-key-row__dates,
@@ -348,9 +359,16 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .api-key-row {
+  .api-key-rows {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .api-key-row {
     padding: var(--space-2) var(--space-3);
+  }
+
+  .api-key-row__actions--empty {
+    display: none;
   }
 
   .api-key-row__dates,
