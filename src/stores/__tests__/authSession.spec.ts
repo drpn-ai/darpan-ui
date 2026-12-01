@@ -471,6 +471,7 @@ describe('auth state', () => {
       canManageGlobalSettings: false,
       canManageConfigSharing: false,
       canScheduleQueries: false,
+      canManageApiKeys: false,
     })
 
     expect(buildUiPermissionPolicy({
@@ -488,6 +489,7 @@ describe('auth state', () => {
       canManageGlobalSettings: false,
       canManageConfigSharing: false,
       canScheduleQueries: false,
+      canManageApiKeys: false,
     })
 
     expect(buildUiPermissionPolicy({
@@ -530,6 +532,14 @@ describe('auth state', () => {
       canEditTenantSettings: false,
       canManageGlobalSettings: true,
     })
+  })
+
+  // DAR-DOCS-010: an editor can edit tenant settings but not mint a key that reads the whole tenant.
+  it('grants canManageApiKeys to a tenant admin or super admin only', () => {
+    const policy = (session: Partial<SessionInfo>) => buildUiPermissionPolicy({ userId: 'u', ...session } as SessionInfo)
+    expect(policy({ activeTenantPermissionGroupIds: ['DARPAN_TENANT_ADMIN'] }).canManageApiKeys).toBe(true)
+    expect(policy({ isSuperAdmin: true }).canManageApiKeys).toBe(true)
+    expect(policy({ activeTenantPermissionGroupIds: ['DARPAN_COMPANY_EDITOR'], canEditActiveTenantData: true }).canManageApiKeys).toBe(false)
   })
 
   it('grants canManageConfigSharing to a tenant admin', () => {

@@ -440,6 +440,18 @@ export type DeletePasskeyPayload = Schemas['DeletePasskeyParams']
 
 export type RevokeCliSessionPayload = Schemas['RevokeCliSessionParams']
 
+// ─── GraphQL API keys (DAR-DOCS-010) ─────────────────────────────────────────
+// A create or rotate reply carries the RAW key once: the caller shows it and drops it, never caches or stores it.
+
+export type ListGraphqlApiKeysResponse = Schemas['ListGraphqlApiKeysResult']
+export type GraphqlApiKey = NonNullable<ListGraphqlApiKeysResponse['apiKeys']>[number]
+export type CreateGraphqlApiKeyPayload = Schemas['CreateGraphqlApiKeyParams']
+export type CreateGraphqlApiKeyResponse = Schemas['CreateGraphqlApiKeyResult']
+export type RotateGraphqlApiKeyPayload = Schemas['RotateGraphqlApiKeyParams']
+export type RotateGraphqlApiKeyResponse = Schemas['RotateGraphqlApiKeyResult']
+export type DisableGraphqlApiKeyPayload = Schemas['DisableGraphqlApiKeyParams']
+export type DisableGraphqlApiKeyResponse = Schemas['DisableGraphqlApiKeyResult']
+
 // ─── Mascot content (DAR-BE-313) ─────────────────────────────────────────────
 
 /** The mascot entries an admin edited, hid or created; `version` is null when none are served. */

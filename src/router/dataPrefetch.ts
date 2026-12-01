@@ -3,6 +3,7 @@ import * as q from '../lib/api/queries'
 import { prefetchQuery, readQueryOnce } from '../lib/api/readCache'
 import { warmLifecycleRuleOptions } from '../lib/useLifecycleRuleOptions'
 import { whenIdle } from './prefetchRoutes'
+import { usePermissionsStore } from '../stores/permissions'
 
 /**
  * DAR-UI-051. Warms the read cache before a page opens, so a first visit draws as fast as a revisit.
@@ -80,6 +81,13 @@ export const ROUTE_DATA: Record<string, RoutePrefetch> = {
   pulse: (route) => {
     const id = param(route, 'syncPairId')
     if (id) void prefetchQuery(q.syncPair(id))
+  },
+  // Tenant Settings' own reads. API keys only for a tenant admin: anyone else is refused, so it is not asked.
+  'settings-tenant': () => {
+    void prefetchQuery(q.chatSpaceNames)
+    void prefetchQuery(q.peakPeriods)
+    void prefetchQuery(q.pulsesView)
+    if (usePermissionsStore().canManageApiKeys) void prefetchQuery(q.graphqlApiKeys)
   },
   'settings-tenant-sync-pairs': () => { void prefetchQuery(q.pulsesView) },
   'settings-tenant-peak-periods': () => { void prefetchQuery(q.peakPeriods) },

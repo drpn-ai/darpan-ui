@@ -275,6 +275,13 @@ import type {
   CancelReconciliationRunPayload,
   GetAppContentResponse,
   VerifyOwnPasswordPayload,
+  ListGraphqlApiKeysResponse,
+  CreateGraphqlApiKeyPayload,
+  CreateGraphqlApiKeyResponse,
+  RotateGraphqlApiKeyPayload,
+  RotateGraphqlApiKeyResponse,
+  DisableGraphqlApiKeyPayload,
+  DisableGraphqlApiKeyResponse,
 } from './facadeTypes'
 import type {
   GetFlowchartExecutionResponse,
@@ -403,6 +410,11 @@ const SETTINGS = {
   revokeConfigTenantAccess: 'facade.ConfigSharingFacadeServices.revoke#ConfigTenantAccess',
   listSourceConfigEndpoints: 'facade.SourceEndpointFacadeServices.list#SourceConfigEndpoints',
   storeSourceConfigEndpointAccess: 'facade.SourceEndpointFacadeServices.store#SourceConfigEndpointAccess',
+  // DAR-DOCS-010: the tenant's public GraphQL API keys (tenant admin).
+  listGraphqlApiKeys: 'facade.SettingsFacadeServices.list#GraphqlApiKeys',
+  createGraphqlApiKey: 'facade.SettingsFacadeServices.create#GraphqlApiKey',
+  rotateGraphqlApiKey: 'facade.SettingsFacadeServices.rotate#GraphqlApiKey',
+  disableGraphqlApiKey: 'facade.SettingsFacadeServices.disable#GraphqlApiKey',
 }
 
 const JSON_SCHEMA = {
@@ -636,6 +648,21 @@ export const settingsFacade = {
   },
   sendChatSpaceTest(payload: SendChatSpaceTestPayload, signal?: AbortSignal): Promise<SendChatSpaceTestResponse> {
     return callService<SendChatSpaceTestResponse>(SETTINGS.sendChatSpaceTest, payload, signal)
+  },
+  /** DAR-DOCS-010. The active tenant's GraphQL API keys: names, state and dates, never a key. */
+  listGraphqlApiKeys(signal?: AbortSignal): Promise<ListGraphqlApiKeysResponse> {
+    return callService<ListGraphqlApiKeysResponse>(SETTINGS.listGraphqlApiKeys, {}, signal)
+  },
+  /** The reply's apiKey is the raw key, shown once: never cache, store or log it. */
+  createGraphqlApiKey(payload: CreateGraphqlApiKeyPayload, signal?: AbortSignal): Promise<CreateGraphqlApiKeyResponse> {
+    return callService<CreateGraphqlApiKeyResponse>(SETTINGS.createGraphqlApiKey, payload, signal)
+  },
+  /** The reply's apiKey is the new raw key, shown once; the old key works until oldKeyExpireDate. */
+  rotateGraphqlApiKey(payload: RotateGraphqlApiKeyPayload, signal?: AbortSignal): Promise<RotateGraphqlApiKeyResponse> {
+    return callService<RotateGraphqlApiKeyResponse>(SETTINGS.rotateGraphqlApiKey, payload, signal)
+  },
+  disableGraphqlApiKey(payload: DisableGraphqlApiKeyPayload, signal?: AbortSignal): Promise<DisableGraphqlApiKeyResponse> {
+    return callService<DisableGraphqlApiKeyResponse>(SETTINGS.disableGraphqlApiKey, payload, signal)
   },
   listSftpServers(payload: ListSftpServersPayload, signal?: AbortSignal): Promise<ListSftpServersResponse> {
     return callService<ListSftpServersResponse>(SETTINGS.listSftpServers, payload, signal)

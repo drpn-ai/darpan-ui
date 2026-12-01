@@ -482,6 +482,23 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     body: 'this tenant’s busy days and how closely its orders are watched on them. Peak periods move runs out of the way; the sync pulse counts orders still waiting.',
     byDirectiveOnly: true,
   },
+  // DAR-DOCS-010: Tenant Settings' API keys section and its popup. Directive-only: "Name" and "Expires in" mean other
+  // things on other forms.
+  graphqlApiKeys: {
+    title: 'API keys',
+    body: 'let a script or integration read this tenant’s data through the GraphQL API, with nobody signed in. Each lasts 90 days at most and is shown once.',
+    byDirectiveOnly: true,
+  },
+  graphqlApiKeyName: {
+    title: 'Name',
+    body: 'who holds the key, so a year from now you know which one to rotate or turn off. The integration never sees it.',
+    byDirectiveOnly: true,
+  },
+  graphqlApiKeyExpireDays: {
+    title: 'Expires in',
+    body: 'days until the key stops answering. Blank gives the longest allowed; rotate before then and the integration never notices.',
+    byDirectiveOnly: true,
+  },
   syncPulse: {
     title: 'Sync pulse',
     body: 'watches orders that reached one system but not the next one yet, and tells you which ones waited longer than the allowance. Open a pair to see today.',

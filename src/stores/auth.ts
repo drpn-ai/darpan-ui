@@ -95,6 +95,8 @@ export interface UiPermissionPolicy {
   canManageConfigSharing: boolean
   /** DAR-BE-334: schedule a query (it sends the tenant's data out): tenant admin, as on the backend. */
   canScheduleQueries: boolean
+  /** DAR-DOCS-010: create, rotate and disable the tenant's GraphQL API keys: tenant admin, as on the backend. */
+  canManageApiKeys: boolean
 }
 
 const authBypass = !import.meta.env.PROD
@@ -192,6 +194,7 @@ export function buildUiPermissionPolicy(sessionInfo: SessionInfo | null | undefi
     canManageGlobalSettings: canManageDarpanCore,
     canManageConfigSharing: isAuthenticated && (isTenantAdmin || isSuperAdmin),
     canScheduleQueries: isAuthenticated && (isTenantAdmin || isSuperAdmin),
+    canManageApiKeys: isAuthenticated && (isTenantAdmin || isSuperAdmin),
   }
 }
 

@@ -50,6 +50,9 @@
         </li>
       </ul>
     </StaticPageSection>
+
+    <!-- DAR-DOCS-010. Tenant admins only; the section hides itself for anyone else. -->
+    <GraphqlApiKeysSection />
   </StaticPageFrame>
 
   <TimezonePopup
@@ -77,6 +80,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AppSelectOption } from '../../components/ui/AppSelect.vue'
+import GraphqlApiKeysSection from '../../components/settings/GraphqlApiKeysSection.vue'
 import TimezonePopup from '../../components/settings/TimezonePopup.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'

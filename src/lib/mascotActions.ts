@@ -1449,9 +1449,28 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   copy: {
     names: ['copy'],
-    controls: ['two-factor-codes-copy', 'two-factor-key-copy'],
+    controls: ['two-factor-codes-copy', 'two-factor-key-copy', 'api-key-copy'],
     title: 'Copy',
     body: 'puts it on your clipboard. Darpan never shows it again, so paste it somewhere safe now.',
+  },
+  // DAR-DOCS-010: Tenant Settings' API keys.
+  'add-api-key': {
+    names: ['add api key'],
+    controls: ['api-key-add'],
+    title: 'Add API key',
+    body: 'mints a key for one integration and shows it once. It reads this tenant only, and stops on its expiry date unless rotated.',
+  },
+  'rotate-api-key': {
+    names: ['rotate api key'],
+    controls: ['api-key-rotate'],
+    title: 'Rotate API key',
+    body: 'gives the integration a new key, shown once. The old one keeps working for an hour, long enough to swap it in.',
+  },
+  'disable-api-key': {
+    names: ['disable api key'],
+    controls: ['api-key-disable'],
+    title: 'Disable API key',
+    body: 'turns the key off now: its next request is refused. Not undone; add a new key to let the integration back in.',
   },
   download: {
     names: ['download'],

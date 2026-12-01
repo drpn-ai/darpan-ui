@@ -180,6 +180,22 @@ export const chatSpaceNames = {
   },
 }
 
+/** A read the server refused (ok: false). Thrown, never kept: the next visit must not draw the refusal first. */
+export class ReadRefused extends Error {}
+
+/**
+ * DAR-DOCS-010. The tenant's GraphQL API keys: names, state and dates only. The API never answers a key here (it is
+ * shown once, in the create or rotate reply, which is never read through the cache).
+ */
+export const graphqlApiKeys = {
+  key: 'settings.listGraphqlApiKeys',
+  fetch: async (signal?: AbortSignal) => {
+    const response = await settingsFacade.listGraphqlApiKeys(signal)
+    if (!response.ok) throw new ReadRefused(response.errors?.[0] ?? 'Could not load API keys.')
+    return response
+  },
+}
+
 export function auditSettings(audit: string) {
   return {
     key: `audit.settings:${audit}`,

@@ -14,6 +14,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
   const canManageGlobalSettings = computed(() => policy.value.canManageGlobalSettings)
   const canManageConfigSharing = computed(() => policy.value.canManageConfigSharing)
   const canScheduleQueries = computed(() => policy.value.canScheduleQueries)
+  const canManageApiKeys = computed(() => policy.value.canManageApiKeys)
 
   return {
     canViewTenantSettings,
@@ -23,5 +24,6 @@ export const usePermissionsStore = defineStore('permissions', () => {
     canManageGlobalSettings,
     canManageConfigSharing,
     canScheduleQueries,
+    canManageApiKeys,
   }
 })
