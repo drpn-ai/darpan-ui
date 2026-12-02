@@ -204,6 +204,35 @@ describe('TenantSyncPairPage', () => {
     expect(text(wrapper, 'sync-pair-fact-oldest')).toMatch(/Oldest\s*None/)
   })
 
+  it('shows an order waiting 0 minutes as 0m with its name, not None (DRP-175)', async () => {
+    getSyncPair.mockResolvedValue(got({
+      samplesToday: [{ sampleStamp: '2026-11-21T11:00:00Z', waitingCount: 1, oldestWaitingMinutes: 0, pastAllowanceCount: 0, statusEnumId: 'SPS_OK' }],
+      pastOrders: [{ recordKey: 'O1', orderName: 'M1301877', otherSystemId: null, sourceCreatedStamp: null,
+        waitingMinutes: 0, reportedInRunId: null, reportedInSavedRunId: null }],
+      syncPair: pair({ waitingCount: 1, pastAllowanceCount: 1 }),
+    }))
+    expect(text(await mountPage(), 'sync-pair-fact-oldest')).toMatch(/Oldest\s*0m\s*M1301877/)
+  })
+
+  it('shows the pulse age with its time when no past orders are listed', async () => {
+    getSyncPair.mockResolvedValue(got({
+      samplesToday: [{ sampleStamp: '2026-11-21T11:00:00Z', waitingCount: 1, oldestWaitingMinutes: 0, pastAllowanceCount: 0, statusEnumId: 'SPS_OK' }],
+      pastOrders: [], syncPair: pair({ waitingCount: 1, pastAllowanceCount: 0 }),
+    }))
+    expect(text(await mountPage(), 'sync-pair-fact-oldest')).toMatch(/Oldest\s*0m\s*as of 11:00/)
+  })
+
+  it('shows the same age in the Oldest fact as in the first past order row', async () => {
+    getSyncPair.mockResolvedValue(got({
+      samplesToday: [{ sampleStamp: '2026-11-21T11:00:00Z', waitingCount: 2, oldestWaitingMinutes: 62, pastAllowanceCount: 1, statusEnumId: 'SPS_OK' }],
+      pastOrders: [{ recordKey: 'O1', orderName: 'M1301877', otherSystemId: null, sourceCreatedStamp: null,
+        waitingMinutes: 71, reportedInRunId: null, reportedInSavedRunId: null }],
+    }))
+    const wrapper = await mountPage()
+    expect(text(wrapper, 'sync-pair-fact-oldest')).toMatch(/Oldest\s*1h 11m/)
+    expect(wrapper.find('[data-testid="sync-pair-past-order"]').text()).toMatch(/1h 11m/)
+  })
+
   it('changes Every and Allowance in popups and saves the pair with exactly what it has', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="sync-pair-fact-every"]').trigger('click')

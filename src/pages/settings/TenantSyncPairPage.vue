@@ -431,7 +431,14 @@ const chatLabel = computed(() => chatSpaces.value.find((space) => space.chatSpac
 
 const latestSample = computed(() => latestReadSample(samples.value))
 
-const oldestMinutes = computed(() => latestSample.value?.oldestWaitingMinutes ?? pastOrders.value[0]?.waitingMinutes ?? null)
+// With past orders listed, the first row of that table is the oldest; else the pulse's own reading (0 is a reading).
+const oldestFact = computed(() => {
+  const first = pastOrders.value[0]
+  if (first) return { value: durationWords(first.waitingMinutes), sub: first.orderName ?? '' }
+  const sample = latestSample.value
+  if (sample?.oldestWaitingMinutes == null) return { value: 'None', sub: '' }
+  return { value: durationWords(sample.oldestWaitingMinutes), sub: `as of ${formatClockTime(sample.sampleStamp)}` }
+})
 
 const facts = computed<StaticFact[]>(() => {
   const current = draft.value
@@ -473,8 +480,8 @@ const facts = computed<StaticFact[]>(() => {
     allowance,
     { key: 'waiting', label: 'Waiting', value: (saved.value?.waitingCount ?? 0).toLocaleString('en-US'), sub: 'orders',
       explain: 'syncPairWaiting', testId: 'sync-pair-fact-waiting' },
-    { key: 'oldest', label: 'Oldest', value: oldestMinutes.value ? durationWords(oldestMinutes.value) : 'None',
-      sub: oldestMinutes.value ? pastOrders.value[0]?.orderName ?? '' : '', explain: 'syncPairOldest',
+    { key: 'oldest', label: 'Oldest', value: oldestFact.value.value,
+      sub: oldestFact.value.sub, explain: 'syncPairOldest',
       testId: 'sync-pair-fact-oldest' },
     { key: 'past', label: 'Past allowance', value: (saved.value?.pastAllowanceCount ?? 0).toLocaleString('en-US'),
       sub: 'findings', explain: 'syncPairPastAllowance', testId: 'sync-pair-fact-past' },
