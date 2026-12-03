@@ -16,6 +16,7 @@ const sendAgentQueryTurn = vi.hoisted(() => vi.fn())
 const listTenantChatSpaces = vi.hoisted(() => vi.fn())
 const getAgentStatus = vi.hoisted(() => vi.fn())
 const getTenantQueryCatalog = vi.hoisted(() => vi.fn())
+const listAutomations = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
 const replace = vi.hoisted(() => vi.fn())
 const route = vi.hoisted(() => ({ name: 'settings-tenant-script', params: { tenantScriptId: '100' } as Record<string, string> }))
@@ -29,6 +30,7 @@ vi.mock('../../../lib/api/facade', () => ({
   },
   settingsFacade: { listTenantChatSpaces },
   agentFacade: { getAgentStatus },
+  reconciliationFacade: { listAutomations },
 }))
 vi.mock('../../../stores/permissions', () => ({
   usePermissionsStore: () => permissions,
@@ -57,7 +59,10 @@ import { useMascotStore } from '../../../stores/mascot'
 const READ = '{"inputs":[{"name":"orders","source":"dataset","datasetId":"DS_ORDERS","fields":["id","status"]}]}'
 
 const CATALOG = {
-  audits: [{ auditId: '100510', auditCode: 'MC', auditName: 'Month-close audit', fields: ['statement', 'recordKey', 'headline'] }],
+  audits: [
+    { auditId: '100510', auditCode: 'MC', auditName: 'Month-close audit', fields: ['statement', 'recordKey', 'headline'] },
+    { auditId: '100520', auditCode: 'DR', auditName: 'Daily returns', fields: ['statement'] },
+  ],
   savedRuns: [],
   datasets: [{ datasetId: 'DS_ORDERS', system: 'HotWax', idField: 'id', windowField: 'orderDate', recordCount: 3,
     fields: ['id', 'status', 'qty'], wholeRecords: false }],
@@ -117,6 +122,11 @@ describe('TenantScriptPage (query)', () => {
     runTenantQuery.mockResolvedValue({ result: run() })
     getAgentStatus.mockResolvedValue({ state: 'ON', grantState: 'LIVE', canApprove: true })
     getTenantQueryCatalog.mockResolvedValue(CATALOG)
+    listAutomations.mockResolvedValue({ automations: [
+      { automationId: 'A1', automationName: 'Nightly OMS vs Shopify' },
+      // An audit's own automation runs under the audit: "After an audit" names it, so it is not offered twice.
+      { automationId: 'A2', automationName: 'Month-close checks', audit: { code: 'MC', name: 'Month-close audit' } },
+    ], pageIndex: 0, pageSize: 200, totalCount: 2 })
     saveTenantQuery.mockImplementation(async (payload: Partial<TenantQuery>) => ({ query: query({ ...payload, tenantQueryId: payload.tenantQueryId ?? '900' }) }))
     saveTenantQuerySchedule.mockImplementation(async (payload: Record<string, unknown>) => ({ schedule: schedule({ ...payload } as Partial<TenantQuerySchedule>) }))
   })
@@ -354,6 +364,93 @@ describe('TenantScriptPage (query)', () => {
     await wrapper.find('[data-testid="script-schedule-email-to"]').setValue('ops')
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
     expect(text(wrapper, 'script-schedule-error')).toBe('ops is not an email address.')
+  })
+
+  // DAR-BE-452. A schedule runs at a time, after an audit or after a run automation; the popup sends exactly one.
+  function sentTrigger(): Record<string, unknown> {
+    const payload = saveTenantQuerySchedule.mock.calls.at(-1)![0] as Record<string, unknown>
+    return Object.fromEntries(['dailyAt', 'cronExpression', 'afterAuditId', 'afterAutomationId']
+      .filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+  }
+
+  it('a schedule after an audit opens on that audit, needs no time, and a Save that changes the email sends only the audit (DAR-BE-452)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
+      afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-when')).toBe('After an audit')
+    expect(text(wrapper, 'script-schedule-audit')).toBe('Daily returns')
+    expect(wrapper.find('[data-testid="script-schedule-time"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="script-schedule-save"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.find('[data-testid="script-schedule-email-to"]').setValue('ops@krewe.example')
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    expect(wrapper.find('[data-testid="script-schedule-error"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: 'S100', emailTo: 'ops@krewe.example' }))
+    expect(sentTrigger()).toEqual({ afterAuditId: '100520' })
+  })
+
+  it('After a run automation offers the run automations, and Save sends only the automation (DAR-BE-452)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-when')).toBe('Daily at')
+    await choose(wrapper, 'script-schedule-when', 'automation')
+    expect(wrapper.find('[data-testid="script-schedule-time"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="script-schedule-automation"]').trigger('click')
+    const offered = wrapper.findAll('[data-testid="app-select-option"]').map((option) => option.attributes('data-option-value'))
+    expect(offered).toEqual(['A1'])
+    await wrapper.find('[data-testid="app-select-option"][data-option-value="A1"]').trigger('click')
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    expect(text(wrapper, 'script-fact-schedule')).toContain('After Nightly OMS vs Shopify')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(sentTrigger()).toEqual({ afterAutomationId: 'A1' })
+  })
+
+  it('After a run automation needs an automation picked', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    await choose(wrapper, 'script-schedule-when', 'automation')
+    expect(wrapper.find('[data-testid="script-schedule-save"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('switching an after-audit schedule back to Daily at sends only the time (DAR-BE-452)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
+      afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    await choose(wrapper, 'script-schedule-when', 'time')
+    expect(wrapper.find('[data-testid="script-schedule-audit"]').exists()).toBe(false)
+    expect(wrapper.find('.script-popup-pair').text()).toContain('Daily at · UTC')
+    await wrapper.find('[data-testid="script-schedule-time-hour"]').trigger('click')
+    await wrapper.find('[data-testid="workflow-select-option"][data-option-value="10"]').trigger('click')
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Daily at 10:00 AM')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(sentTrigger()).toEqual({ dailyAt: '10:00' })
+  })
+
+  it('the Schedule fact reads After <audit>, by its stored name when the audit is not in the list (DAR-BE-452)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100000',
+      afterAuditName: 'Month close' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    expect(text(wrapper, 'script-fact-schedule')).toContain('After Month close')
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-audit')).toBe('Month close')
+    expect(wrapper.find('.script-popup-pair').text()).not.toContain('Daily at ·')
+  })
+
+  it('a schedule after an automation reads After <automation> and opens on it (DAR-BE-452)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAutomationId: 'A9',
+      afterAutomationName: 'Weekly NetSuite sync' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    expect(text(wrapper, 'script-fact-schedule')).toContain('After Weekly NetSuite sync')
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-when')).toBe('After a run automation')
+    expect(text(wrapper, 'script-schedule-automation')).toBe('Weekly NetSuite sync')
   })
 
   it('without tenant admin the toggle is off-limits and says why', async () => {

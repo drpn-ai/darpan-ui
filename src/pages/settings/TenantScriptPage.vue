@@ -342,7 +342,7 @@
           primary-label="Save"
           primary-action-variant="save"
           primary-test-id="script-schedule-save"
-          :submit-disabled="!scheduleForm.time && !schedule"
+          :submit-disabled="!formReady"
           :show-enter-hint="false"
           show-cancel-action
           cancel-test-id="script-schedule-cancel"
@@ -352,19 +352,43 @@
           <InlineValidation v-if="popupError" tone="error" :message="popupError" data-testid="script-schedule-error" />
           <div class="script-popup-pair">
             <label class="wizard-input-shell">
-              <span v-explain="'scriptSchedule'" class="workflow-context-label">Daily at · {{ timeZone || 'tenant zone' }}</span>
-              <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Daily at" />
+              <span v-explain="'scriptSchedule'" class="workflow-context-label">When</span>
+              <AppSelect v-model="scheduleForm.when" :options="WHEN_OPTIONS" test-id="script-schedule-when" />
             </label>
-            <label class="wizard-input-shell">
-              <span v-explain="'scriptPostTo'" class="workflow-context-label">Chat space</span>
+            <label v-if="scheduleForm.when === 'audit'" class="wizard-input-shell">
+              <span class="workflow-context-label">Audit</span>
               <AppSelect
-                v-model="scheduleForm.chatSpaceId"
-                :options="chatSpaceOptions"
-                placeholder="No chat"
-                test-id="script-schedule-space"
+                v-model="scheduleForm.afterAuditId"
+                :options="auditOptions"
+                placeholder="Pick an audit"
+                searchable
+                test-id="script-schedule-audit"
               />
             </label>
+            <label v-else-if="scheduleForm.when === 'automation'" class="wizard-input-shell">
+              <span class="workflow-context-label">Automation</span>
+              <AppSelect
+                v-model="scheduleForm.afterAutomationId"
+                :options="automationOptions"
+                placeholder="Pick an automation"
+                searchable
+                test-id="script-schedule-automation"
+              />
+            </label>
+            <label v-else class="wizard-input-shell">
+              <span class="workflow-context-label">Daily at · {{ timeZone || 'tenant zone' }}</span>
+              <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Daily at" />
+            </label>
           </div>
+          <label class="wizard-input-shell">
+            <span v-explain="'scriptPostTo'" class="workflow-context-label">Chat space</span>
+            <AppSelect
+              v-model="scheduleForm.chatSpaceId"
+              :options="chatSpaceOptions"
+              placeholder="No chat"
+              test-id="script-schedule-space"
+            />
+          </label>
           <label class="wizard-input-shell">
             <span v-explain="'scriptEmailTo'" class="workflow-context-label">Email to</span>
             <input
@@ -486,10 +510,10 @@ import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
 import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../composables/useQueryRuns'
-import { querySchedules, useQuerySchedule } from '../../composables/useQuerySchedule'
+import { WHEN_OPTIONS, querySchedules, useQuerySchedule, type ScheduleTarget } from '../../composables/useQuerySchedule'
 import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
-import { chatSpaceNames, tenantQueries } from '../../lib/api/queries'
+import { automations as automationList, chatSpaceNames, tenantQueries } from '../../lib/api/queries'
 import { cachedRead, readQueryOnce } from '../../lib/api/readCache'
 import type { QueryScheduleOutcome, TenantQuery } from '../../lib/api/scriptTypes'
 import type { TenantChatSpace } from '../../lib/api/types'
@@ -580,6 +604,11 @@ const showReadJson = ref(false)
 /** What a query may read, by name (audits, saved runs, datasets); without it the read shows ids. */
 const catalog = ref<QueryCatalog | null>(null)
 const catalogError = ref('')
+/** DAR-BE-452. What a schedule can run after: the catalog's audits, and the run automations (an audit's own automation
+ *  runs under its audit, which is offered as itself). */
+const scheduleAudits = computed<ScheduleTarget[]>(() => (catalog.value?.audits ?? [])
+  .map((audit) => ({ id: audit.auditId, name: audit.auditName || audit.auditCode || audit.auditId })))
+const scheduleAutomations = ref<ScheduleTarget[]>([])
 const dataEdit = ref<DataEdit | null>(null)
 
 const saving = ref(false)
@@ -596,10 +625,11 @@ const previewFiles = computed(() => (preview.value?.result?.files ?? []).map(out
 
 const { runs, errorLine, addRun, nextRunLabel } = useQueryRuns()
 const {
-  savedSchedule, schedule, scheduleForm, isOwner, chatSpaceOptions, scheduleText, sendsToText, addressesText,
-  lastRunFailed, lastRunText, adopt: adoptSchedule, fillForm, stageForm, setActive, persist: persistSchedule, reread,
-  runSaved,
-} = useQuerySchedule({ timeZone, chatSpaces, userId: () => authStore.userId })
+  savedSchedule, schedule, scheduleForm, formReady, isOwner, chatSpaceOptions, auditOptions, automationOptions, scheduleText,
+  sendsToText, addressesText, lastRunFailed, lastRunText, adopt: adoptSchedule, fillForm, stageForm, setActive,
+  persist: persistSchedule, reread, runSaved,
+} = useQuerySchedule({ timeZone, chatSpaces, audits: scheduleAudits, automations: scheduleAutomations,
+  userId: () => authStore.userId })
 const { askText, askReply, askOptions, asking, previousDraft, ask, answer, putBackDraft } = useQueryAsk({
   draft,
   isBusy: () => busy.value,
@@ -707,7 +737,7 @@ async function load(tenantQueryId: string): Promise<void> {
 // Names and choices only: the page still reads without them, as ids. Through the cache (the last copy, then the fresh
 // one): none of them is typed into. Chat spaces come without their webhook URLs (chatSpaceNames).
 async function loadChoices(): Promise<void> {
-  const [spaces, agent, reads] = await Promise.allSettled([
+  const [spaces, agent, reads, runAutomations] = await Promise.allSettled([
     cachedRead(chatSpaceNames.key, () => chatSpaceNames.fetch(), (out) => { chatSpaces.value = out.chatSpaces ?? [] }),
     cachedRead(agentStatus.key, () => agentStatus.fetch(), (out) => {
       agentReady.value = out.state === 'ON' && out.grantState === 'LIVE'
@@ -717,8 +747,13 @@ async function loadChoices(): Promise<void> {
       catalogError.value = ''
       fillStarterAudit()
     }),
+    cachedRead(automationList.key, () => automationList.fetch(), (out) => {
+      scheduleAutomations.value = (out.automations ?? []).filter((automation) => !automation.audit)
+        .map((automation) => ({ id: automation.automationId, name: automation.automationName }))
+    }),
   ])
   if (spaces.status === 'rejected') chatSpaces.value = []
+  if (runAutomations.status === 'rejected') scheduleAutomations.value = []
   if (agent.status === 'rejected') agentReady.value = false
   if (reads.status === 'rejected') {
     catalog.value = null

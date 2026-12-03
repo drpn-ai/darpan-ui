@@ -134,7 +134,13 @@ export interface QueryDeliveryOutcome {
 export interface TenantQuerySchedule {
   scheduleId: string
   tenantQueryId: string
-  cronExpression: string
+  /** null when it runs after an audit or an automation. */
+  cronExpression: string | null
+  /** DAR-BE-449, DAR-BE-452: it runs once each time this audit's run, or this automation's run, is done. */
+  afterAuditId?: string | null
+  afterAuditName?: string | null
+  afterAutomationId?: string | null
+  afterAutomationName?: string | null
   timeZone: string | null
   isActive: boolean | 'Y' | 'N'
   ownerUserId: string | null
@@ -159,8 +165,12 @@ export interface ListTenantQuerySchedulesResponse {
 export interface SaveTenantQuerySchedulePayload {
   scheduleId?: string
   tenantQueryId: string
+  /** The trigger: exactly one of a time (dailyAt or cronExpression), afterAuditId or afterAutomationId; none keeps the
+   *  stored one. */
   dailyAt?: string
   cronExpression?: string
+  afterAuditId?: string
+  afterAutomationId?: string
   isActive: boolean
   emailTo?: string
   emailCc?: string

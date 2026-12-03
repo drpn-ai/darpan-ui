@@ -15365,6 +15365,8 @@ export interface components {
             cronExpression?: string;
             /** @description DAR-BE-449. One of the tenant's audits: the schedule runs once each time its run is done, instead of dailyAt or cronExpression. */
             afterAuditId?: string;
+            /** @description DAR-BE-452. One of the tenant's automations: the schedule runs once each time its run is done, instead of dailyAt, cronExpression or afterAuditId. */
+            afterAutomationId?: string;
             isActive?: boolean;
             emailTo?: string;
             emailCc?: string;
