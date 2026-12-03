@@ -1508,6 +1508,17 @@ describe('ReconciliationAutomationDashboardPage', () => {
       expect(wrapper.find('.popup-workflow-modal').exists()).toBe(false)
     })
 
+    // Aditi 2026-12-03: an audit's automation is emailed by its audit, once per audit run, never per check run.
+    it("leaves an audit's automation to its audit: no button, a link to the audit's settings", async () => {
+      getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: {
+        ...mockAutomation(), audit: { code: 'daily-close', name: 'Daily close' }, runEmail: { to: [], canEdit: true } } })
+      const wrapper = await mountAttached()
+      expect(wrapper.find('[data-testid="automation-run-email"]').exists()).toBe(false)
+      const link = wrapper.get('[data-testid="automation-audit-run-email"]')
+      expect(link.text()).toBe('Set by audit Daily close')
+      expect(link.attributes('data-to')).toBe('/audits/daily-close/settings')
+    })
+
     it('shows the recipients to anyone else, disabled, naming the tenant-admin access it needs (DAR-UI-173)', async () => {
       withRunEmail(['ops@malbon.example'], false)
       const wrapper = await mountAttached()

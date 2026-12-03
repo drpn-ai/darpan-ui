@@ -12636,7 +12636,8 @@ export interface components {
          * @description DAR-BE-451 (Aditi 2026-12-03). Who each finished run of an automation is emailed to, beside its chat card: the
          *                 addresses in `to`, lowercased, each once; an empty list sends none. Only a tenant admin may change it (as an audit's
          *                 run email); edit access alone cannot. An address that is not one refuses the whole change. Another tenant's
-         *                 automation reads as not found. Every change is kept in EntityAuditLog.
+         *                 automation reads as not found. An automation an audit's checks run through is refused: its audit sends the run
+         *                 email. Every change is kept in EntityAuditLog.
          */
         SetAutomationRunEmailParams: {
             automationId: string;

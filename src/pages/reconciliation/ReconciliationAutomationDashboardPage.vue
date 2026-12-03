@@ -111,11 +111,21 @@
               </dd>
             </div>
             <!-- DAR-BE-451. Who each finished run is emailed to. The cell is the button (a fact that opens its own popup);
-                 only a tenant admin may change it, anyone else sees it disabled (DAR-UI-173). -->
+                 only a tenant admin may change it, anyone else sees it disabled (DAR-UI-173). An audit's automation is
+                 emailed by its audit, once per audit run (Aditi 2026-12-03), so it links there, as its schedule does. -->
             <div v-if="automation.runEmail" class="automation-dashboard-detail-item">
               <dt class="micro-label" v-explain="'automationRunEmail'">Run email</dt>
               <dd>
+                <RouterLink
+                  v-if="automation.audit"
+                  :to="`/audits/${automation.audit.code}/settings`"
+                  class="automation-dashboard-audit-link"
+                  data-testid="automation-audit-run-email"
+                >
+                  Set by audit {{ automation.audit.name }}
+                </RouterLink>
                 <button
+                  v-else
                   type="button"
                   class="automation-dashboard-run-email"
                   data-testid="automation-run-email"
@@ -124,7 +134,7 @@
                   :disabled="!canEditRunEmail || actionInFlight"
                   @click="openRunEmail"
                 >
-                  {{ runEmailLabel }}
+                  {{ runEmailFirst }}<span v-if="runEmailMore" class="automation-dashboard-run-email-more">{{ runEmailMore }}</span>
                 </button>
               </dd>
             </div>
@@ -382,11 +392,13 @@ const canToggleActive = computed(() => {
 })
 // DAR-BE-451. The run email: who gets each finished run, set by a tenant admin only (the backend says, as canEdit).
 const canEditRunEmail = computed(() => automation.value?.runEmail?.canEdit === true)
-const runEmailLabel = computed(() => {
-  const to = automation.value?.runEmail?.to ?? []
-  if (!to.length) return 'Off'
-  return to.length === 1 ? to[0]! : `${to[0]} + ${to.length - 1} more`
+const runEmailFirst = computed(() => automation.value?.runEmail?.to[0] ?? 'Off')
+// Kept whole when the cell wraps: "+ 2 more" never breaks across lines.
+const runEmailMore = computed(() => {
+  const count = automation.value?.runEmail?.to.length ?? 0
+  return count > 1 ? ` + ${count - 1} more` : ''
 })
+const runEmailLabel = computed(() => `${runEmailFirst.value}${runEmailMore.value}`)
 const runEmailOpen = ref(false)
 const runEmailDraft = ref<string[]>([])
 const runEmailSaving = ref(false)
@@ -1103,11 +1115,14 @@ onMounted(() => {
 .automation-dashboard-run-email {
   all: unset;
   box-sizing: border-box;
-  display: block;
+  display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--text);
   cursor: pointer;
+  /* Room for the hover tint around the words, without moving them off the column's edge. */
+  padding: 0 var(--space-1);
+  margin-inline: calc(-1 * var(--space-1));
   border-radius: var(--radius-sm);
   transition: background-color var(--motion-fast) var(--ease-out);
 }
@@ -1119,6 +1134,10 @@ onMounted(() => {
 .automation-dashboard-run-email:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 68%, transparent);
   outline-offset: 2px;
+}
+
+.automation-dashboard-run-email-more {
+  white-space: nowrap;
 }
 
 /* DAR-UI-173: a role-disabled control keeps the pointer, so hover still reaches the mascot. */
