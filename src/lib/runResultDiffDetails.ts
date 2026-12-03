@@ -67,6 +67,10 @@ export interface NormalizedDiffDetailRow {
   recordLabel?: string
   /** DAR-BE-450: a person acknowledged this record on the saved run; its note, by and when. */
   acknowledgement?: RunRecordAcknowledgement | null
+  /** A duplicate row's own side (DUPLICATE_IN_FILE_n), and whether it is the partner of a key repeating on the other side
+   *  (DUPLICATE_IN_FILE_n_PAIRED, OC14): its record is always its own side's read. */
+  duplicateSide?: 'FILE_1' | 'FILE_2'
+  duplicatePaired?: boolean
 }
 
 export interface RuleSelectorOption {
@@ -215,6 +219,11 @@ function skuLabelFromData(record: DiffDetailsRecord, parsedData: unknown): { rec
   return {}
 }
 
+function duplicateSideOf(record: DiffDetailsRecord): Pick<NormalizedDiffDetailRow, 'duplicateSide' | 'duplicatePaired'> {
+  const match = /^DUPLICATE_IN_(FILE_[12])(_PAIRED)?$/.exec(String(record.type ?? record.diffType ?? ''))
+  return match ? { duplicateSide: match[1] as 'FILE_1' | 'FILE_2', ...(match[2] ? { duplicatePaired: true } : {}) } : {}
+}
+
 export function buildPageRow(serverRow: GeneratedOutputDifferenceRow, labels: DiffSideLabels = {}): NormalizedDiffDetailRow {
   const record = (serverRow.record ?? {}) as DiffDetailsRecord
   const parsedData = parseDiffData((record as Record<string, unknown>).data)
@@ -230,6 +239,7 @@ export function buildPageRow(serverRow: GeneratedOutputDifferenceRow, labels: Di
     ...conclusionFromRecord(record as Record<string, unknown>),
     ...orderNameFromData(parsedData),
     ...skuLabelFromData(record, parsedData),
+    ...duplicateSideOf(record),
     ...(serverRow.acknowledged && serverRow.acknowledgement ? { acknowledgement: serverRow.acknowledgement } : {}),
   }
 }

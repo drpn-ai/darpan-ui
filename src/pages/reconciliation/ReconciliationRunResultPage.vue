@@ -186,7 +186,7 @@
             type="button"
             class="run-row"
             :class="{ 'run-row--picked': group.key === activeGroup, 'run-row--health': group.key === HEALTH_GROUP }"
-            :aria-label="rail ? `${group.label}, ${group.sub}` : undefined"
+            :aria-label="`${group.label}, ${group.sub}`"
             :aria-current="group.key === activeGroup ? 'true' : undefined"
             :data-testid="group.testId"
             @click="pickGroup(group.key)"
@@ -344,7 +344,7 @@
           <RunRecordCard
             v-else-if="activeRecord"
             :card="activeRecord.card"
-            :raw-value="activeRecord.row.detailValue"
+            :raw-value="activeRecord.raw"
             :conclusion="activeRecord.row.conclusion"
             :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
             :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
@@ -355,6 +355,41 @@
             @acknowledge="(note: string, remind: boolean) => void acknowledgeRecord(activeRecord!.row.recordId, note, remind)"
             @reopen="void reopenRecord(activeRecord!.row.recordId)"
           />
+
+          <!-- Aditi 2026-12-03 ("there is no rule detail page first before see individual finding"): a group opens on its
+               own detail, as an audit statement opens on its check (AuditColumns), and a record only once one is picked. -->
+          <article v-else class="run-group" data-testid="run-group-detail">
+            <p class="run-group-title" data-testid="run-group-title">{{ activeGroupLabel }}</p>
+            <p v-if="activeGroupMeaning" class="section-note" data-testid="run-group-meaning">{{ activeGroupMeaning }}</p>
+            <div class="run-group-check">
+              <h3 class="micro-label">Check</h3>
+              <p class="run-group-check-name">{{ runName }}</p>
+              <div v-if="groupBars.length" class="run-group-bars">
+                <div v-for="bar in groupBars" :key="bar.side" class="run-group-bar" data-testid="run-group-bar">
+                  <span class="run-row-sub">{{ bar.system }}</span>
+                  <span class="run-group-bar-track"><span class="run-group-bar-fill" :style="{ width: bar.share }" /></span>
+                  <span>{{ bar.count }}</span>
+                  <button
+                    v-if="bar.file"
+                    type="button"
+                    class="app-icon-action"
+                    :data-testid="`run-group-download-${bar.side}`"
+                    :aria-label="`Download ${bar.file.fileName}`"
+                    :title="`Download ${bar.file.fileName}`"
+                    :disabled="downloadingSourceFilePath === bar.file.filePath"
+                    @click="downloadRunSourceFile(bar.file)"
+                  >
+                    <AppIcon name="download" />
+                  </button>
+                </div>
+              </div>
+              <dl v-if="runSourceDateRangeLabel" class="run-step-facts">
+                <div><dt v-explain="'apiDateRange'">Read</dt><dd>{{ runSourceDateRangeLabel }}</dd></div>
+              </dl>
+            </div>
+            <p class="run-row-sub" data-testid="run-group-count">{{ activeGroupSub }}</p>
+            <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
+          </article>
         </section>
       </div>
     </template>
@@ -460,7 +495,7 @@ import {
   type DiffBucketKey,
   type DiffDetailsSummary,
 } from '../../lib/runResultDiffDetails'
-import { runRecordCard, type RunRecordCard as RunRecordCardModel } from '../../lib/runRecordCard'
+import { runDuplicateCard, runRecordCard, type RunRecordCard as RunRecordCardModel } from '../../lib/runRecordCard'
 import {
   buildReconciliationDiffRoute,
   buildReconciliationRunHistoryRoute,
@@ -1001,6 +1036,18 @@ const pickedGroup = ref<string | null>(null)
 const activeGroup = computed(() =>
   pickedGroup.value && resultGroups.value.some((group) => group.key === pickedGroup.value) ? pickedGroup.value : defaultGroup.value)
 const activeGroupLabel = computed(() => resultGroups.value.find((group) => group.key === activeGroup.value)?.label ?? '')
+const activeGroupSub = computed(() => resultGroups.value.find((group) => group.key === activeGroup.value)?.sub ?? '')
+// The group's detail: what its records are, in a line (a rule group's own words are its sub).
+const activeGroupMeaning = computed(() => {
+  const { file1, file2 } = diffDetailsSystemNames.value
+  switch (activeGroup.value) {
+    case 'bucket:file-1': return `In ${file2}, not in ${file1}.`
+    case 'bucket:file-2': return `In ${file1}, not in ${file2}.`
+    case 'bucket:rule': return 'In both, with a field that differs.'
+    case 'bucket:duplicate': return 'More than one record in one system shares its key.'
+    default: return ''
+  }
+})
 /** A finished run's result with nothing in any group. */
 const noFindings = computed(() => Boolean(savedOutput.value) && resultBy.value === 'result' && resultGroups.value.length === 1)
 
@@ -1038,17 +1085,39 @@ interface RecordListRow {
   row: (typeof diffDetailRows.value)[number]
   card: RunRecordCardModel
   orderName: string
+  /** The read the card's Raw record fold shows: the row's, or every record of a duplicated key. */
+  raw: unknown
 }
-const recordRows = computed<RecordListRow[]>(() => diffDetailRows.value.map((row) => {
-  const card = runRecordCard(row, recordSystems.value, conclusionsEnabled.value ? row.conclusion?.label ?? '' : activeGroupLabel.value)
-  return { row, card, orderName: row.orderName && !card.subject.endsWith(row.orderName) ? row.orderName : '' }
-}))
-// The detail shows the first record with its list; a pick holds while it is still listed. Only a pick folds column 1 to
-// its rail, as opening a finding does on the audit, so the Result | Rule switch stays in reach until then.
+// Aditi 2026-12-03 ("this finding is confusing"): the rows of one duplicated key are one record, listed once.
+const recordRows = computed<RecordListRow[]>(() => {
+  const listed: Array<Array<(typeof diffDetailRows.value)[number]>> = []
+  const byKey = new Map<string, Array<(typeof diffDetailRows.value)[number]>>()
+  diffDetailRows.value.forEach((row) => {
+    if (!row.duplicateSide) { listed.push([row]); return }
+    const same = byKey.get(row.recordId)
+    if (same) { same.push(row); return }
+    const rows = [row]
+    byKey.set(row.recordId, rows)
+    listed.push(rows)
+  })
+  return listed.map((rows) => {
+    const row = rows[0]!
+    const label = conclusionsEnabled.value ? row.conclusion?.label ?? '' : activeGroupLabel.value
+    const card = row.duplicateSide ? runDuplicateCard(rows, recordSystems.value, label) : runRecordCard(row, recordSystems.value, label)
+    return {
+      row,
+      card,
+      orderName: row.orderName && !card.subject.endsWith(row.orderName) ? row.orderName : '',
+      raw: rows.length > 1 ? rows.map((copy) => copy.detailValue) : row.detailValue,
+    }
+  })
+})
+// A record draws only once it is picked, and a pick holds while it is still listed; until then the detail is the group's.
+// A pick folds column 1 to its rail, as opening a finding does on the audit; picking the group again unfolds it.
 const pickedRecordKey = ref<string | null>(null)
 const pickedRecord = computed(() => recordRows.value.find((record) => record.row.rowKey === pickedRecordKey.value) ?? null)
 const activeRecord = computed<RecordListRow | null>(() =>
-  activeGroup.value === HEALTH_GROUP ? null : pickedRecord.value ?? recordRows.value[0] ?? null)
+  activeGroup.value === HEALTH_GROUP ? null : pickedRecord.value)
 // DAR-BE-450. Acknowledge a record on the saved run, or reopen it. The row and the pills move when the save lands; the
 // list keeps the row until the next read, so the record on screen does not vanish from under the person.
 const ackError = ref('')
@@ -1112,6 +1181,23 @@ function readCount(stageCode: string): string {
   if (step.statusEnumId === 'AUT_STAT_RUNNING') return 'Reading…'
   return step.recordCount != null ? `${step.recordCount.toLocaleString('en-US')} ${step.recordCount === 1 ? 'record' : 'records'}` : '—'
 }
+// The group detail's bars, as the audit's check draws them: each system's read, longest full, with its file to download.
+const groupBars = computed(() => {
+  const sides = (isSingleSidedResult.value ? ['file1'] : ['file1', 'file2']) as Array<'file1' | 'file2'>
+  const counts = sides.map((side) => ({
+    side,
+    count: displayedRunSteps.value.find((step) => step.stageCode === (side === 'file1' ? 'EXTRACT_FILE1' : 'EXTRACT_FILE2'))?.recordCount ?? null,
+  }))
+  if (counts.every((entry) => entry.count == null)) return []
+  const max = Math.max(1, ...counts.map((entry) => entry.count ?? 0))
+  return counts.map((entry) => ({
+    side: entry.side,
+    system: diffDetailsSystemNames.value[entry.side],
+    count: entry.count != null ? entry.count.toLocaleString('en-US') : '—',
+    share: `${Math.round(((entry.count ?? 0) / max) * 100)}%`,
+    file: runSourceFiles.value.find((file) => file.side === entry.side && file.canDownload) ?? null,
+  }))
+})
 const runFacts = computed<StaticFact[]>(() => {
   const ranAt = savedOutput.value?.createdDate ?? runStatus.value?.startedDate
   if (!ranAt && !runStatus.value) return []
@@ -1510,6 +1596,60 @@ button.run-row--picked:hover {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-1);
+}
+
+/* A group's detail, as the audit's statement and check panel. */
+.run-group {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.run-group-title {
+  margin: 0;
+  font-size: var(--type-body-size);
+}
+
+.run-group-check {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-soft);
+}
+
+.run-group-check h3,
+.run-group-check-name {
+  margin: 0;
+}
+
+.run-group-bars {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.run-group-bar {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) 4rem auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-meta-size);
+}
+
+.run-group-bar > span:nth-child(3) {
+  text-align: right;
+}
+
+.run-group-bar-track {
+  height: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.run-group-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--text-muted);
 }
 
 /* A run that found nothing says so once under Run health: a line, not a group to open. */

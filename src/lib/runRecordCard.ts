@@ -43,7 +43,14 @@ function words(code: string): string {
 function statusWords(code: string): string {
   return code ? words(code.replace(/^(ORDER|RETURN|ITEM)_/, '')) : ''
 }
+/** NetSuite's status names its record type first ("Sales Order : Pending Billing"); the card's cell already says it. */
+function withoutRecordType(status: string): string {
+  return status.replace(/^[^:]+\s:\s+/, '').trim()
+}
+/** A Shopify order an app created carries the app's id as its sourceName: an id, not a channel anyone would name. */
+const OPAQUE_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{5,})$/i
 function channelWords(code: string): string {
+  if (OPAQUE_ID.test(code)) return ''
   const bare = code.replace(/_?(SALES_)?(CHANNEL|CHNL|CNL)$/i, '').trim()
   if (!bare) return ''
   return bare.toLowerCase() === 'pos' ? 'POS' : words(bare)
@@ -72,6 +79,29 @@ function dayOf(value: string): string {
   return us ? `${us[3]}-${pad(Number(us[1]))}-${pad(Number(us[2]))}` : ''
 }
 
+/** HotWax's billToCustomer {firstName, lastName}, as the backend's AuditRecordFacts.personName reads it. */
+function personName(value: unknown): string {
+  if (!value || typeof value !== 'object') return ''
+  const person = value as RawData
+  return [text(person, 'firstName'), text(person, 'lastName')].filter(Boolean).join(' ')
+}
+
+/**
+ * The ids a record's read carries for each system, under the fields Darpan's reads give them: NetSuite's document number
+ * (tranId) or internal id, HotWax's order id, Shopify's order id. Each names where to look the record up.
+ */
+const SYSTEM_ID_FIELDS: Array<[string, string[]]> = [
+  ['NetSuite', ['tranId', 'tranid', 'internalId']],
+  ['HotWax', ['hcOrderId', 'omsOrderId']],
+  ['Shopify', ['shopifyOrderId', 'legacyResourceId']],
+]
+function systemIds(data: RawData, recordId: string): RecordFact[] {
+  return SYSTEM_ID_FIELDS.flatMap(([system, fields]) => {
+    const value = fields.map((field) => text(data, field)).find(Boolean) ?? ''
+    return value && value !== recordId ? [{ key: `id|${system}`, label: `${system} id`, value, status: '' }] : []
+  })
+}
+
 function money(data: RawData, field: string): AuditMoney | undefined {
   const amount = text(data, field)
   if (!amount || !Number.isFinite(Number(amount))) return undefined
@@ -87,14 +117,14 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
   const first = (...fields: string[]) => fields.map((field) => text(data, field)).find(Boolean) ?? ''
   const isReturn = recordType === 'return'
   const fulfilled = text(data, 'displayFulfillmentStatus')
-  const orderTotalField = ['grandTotal', 'totalPrice', 'orderGrandTotal'].find((field) => text(data, field))
+  const orderTotalField = ['grandTotal', 'totalPrice', 'orderGrandTotal', 'total'].find((field) => text(data, field))
   return {
     id,
     internalId: null,
-    status: fulfilled ? words(fulfilled) : statusWords(text(data, 'statusId')),
+    status: fulfilled ? words(fulfilled) : statusWords(text(data, 'statusId')) || withoutRecordType(text(data, 'status')),
     paymentStatus: text(data, 'displayFinancialStatus') ? words(text(data, 'displayFinancialStatus')) : null,
     orderName: first('omsOrderName', isReturn ? 'orderName' : 'name', 'shopifyOrderName') || fallbackOrderName,
-    customer: text(data, 'customerName'),
+    customer: text(data, 'customerName') || personName(data.billToCustomer),
     salesChannel: text(data, 'salesChannel') || channelWords(first('sourceName', 'salesChannelEnumId', 'orderSalesChannelEnumId')),
     channel: first('returnChannelEnumId', 'returnFromAccount'),
     orderDate: dayOf(first('omsOrderDate', 'orderDate', ...(isReturn ? [] : ['createdAt']), 'tranDate')),
@@ -124,7 +154,9 @@ export function runRecordRecords(row: NormalizedDiffDetailRow, systems: RunRecor
   const data = rawData(row)
   const recordType = recordTypeOf(data)
   const id = String(row.recordLabel ?? row.recordId ?? '')
-  const holder = row.bucket === 'file-1' && !systems.singleSided ? systems.file2 : systems.file1
+  // A duplicate row is its own side's read (DUPLICATE_IN_FILE_n, and its _PAIRED partner).
+  const holder = row.duplicateSide ? (row.duplicateSide === 'FILE_2' ? systems.file2 : systems.file1)
+    : row.bucket === 'file-1' && !systems.singleSided ? systems.file2 : systems.file1
   const other = holder === systems.file1 ? systems.file2 : systems.file1
   const judgedOf = (system: string) => row.conclusion?.systems.find((judged) => judged.side === (system === systems.file1 ? 'FILE_1' : 'FILE_2'))
   // An UNKNOWN side is one the run could not check: it says so, never Missing.
@@ -135,14 +167,14 @@ export function runRecordRecords(row: NormalizedDiffDetailRow, systems: RunRecor
   }
   const read = runRecordFacts(data, recordType, id, row.orderName ?? '')
   const records: AuditRecords = {
-    [holder]: { [recordType]: [{ ...read, status: stateOf(holder) || read.status }] },
+    [holder]: { [recordType]: [{ ...read, status: withoutRecordType(stateOf(holder)) || read.status }] },
   }
   // Missing only when nothing says the other system has it: an EXCLUDED side exists (the run's filter dropped it) and an
   // UNKNOWN one was not checked, so both draw their own word instead.
   const otherPresence = judgedOf(other)?.presence
   const missing = (row.bucket === 'file-1' || row.bucket === 'file-2') && otherPresence !== 'UNKNOWN' && otherPresence !== 'EXCLUDED'
   if (!missing && !systems.singleSided && other && other !== holder) {
-    records[other] = { [recordType]: [{ id, internalId: null, status: stateOf(other) || null }] }
+    records[other] = { [recordType]: [{ id, internalId: null, status: withoutRecordType(stateOf(other)) || null }] }
   }
   return records
 }
@@ -176,7 +208,8 @@ export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSy
   const recordId = String(row.recordLabel ?? row.recordId ?? '')
   const orderName = orderNameOf(rows)
   const ownName = orderName && orderName !== recordId ? orderName : ''
-  const details = typeDetails(rows, kind)
+  // Aditi 2026-12-03 ("basic order details missing"): each system's id the read carries closes the record's rows.
+  const details = [...typeDetails(rows, kind), ...systemIds(data, recordId)]
   return {
     subject,
     // Aditi: "this header area is very repetitive". The audit's rule (DAR-UI-066): what the headline says, the label
@@ -188,5 +221,52 @@ export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSy
     details: ownName && !details.some((fact) => fact.label === 'Order')
       ? [{ key: 'order', label: 'Order', value: ownName, status: '' }, ...details]
       : details,
+  }
+}
+
+/**
+ * Aditi 2026-12-03 ("this finding is confusing"): the rows of one duplicated key are one finding. A key repeats on a
+ * side (DUPLICATE_IN_FILE_n); the other side's record under it comes as its partner (_PAIRED). The card says where it
+ * repeats and how often, each system's cell counts its records, and each copy is named by its own id.
+ */
+export function runDuplicateCard(rows: NormalizedDiffDetailRow[], systems: RunRecordSystems, groupLabel: string): RunRecordCard {
+  const first = runRecordCard(rows[0]!, systems, groupLabel)
+  const sideOf = (row: NormalizedDiffDetailRow) => (row.duplicateSide === 'FILE_2' ? systems.file2 : systems.file1)
+  const recordId = String(rows[0]!.recordLabel ?? rows[0]!.recordId ?? '')
+  const records: AuditRecords = {}
+  rows.forEach((row) => {
+    const data = rawData(row)
+    const recordType = recordTypeOf(data)
+    const read = runRecordFacts(data, recordType, recordId, row.orderName ?? '')
+    const bySystem = (records[sideOf(row)] ??= {})
+    ;(bySystem[recordType] ??= []).push(read)
+  })
+  const listed = recordRows(records)
+  const own = rows.find((row) => !row.duplicatePaired)
+  const paired = rows.find((row) => row.duplicatePaired)
+  const repeating = own ? sideOf(own) : paired && sideOf(paired) === systems.file1 ? systems.file2 : systems.file1
+  const times = rows.filter((row) => !row.duplicatePaired && sideOf(row) === repeating).length
+  const lead = times > 1 ? `${first.kind} in ${repeating} ${times} times` : `${first.kind} in ${repeating} more than once`
+  const compared = systems.singleSided ? [systems.file1] : [systems.file1, systems.file2]
+  const basics = basicFacts(listed, compared).map((fact) => {
+    const held = listed.filter((record) => record.system === fact.label)
+    if (held.length < 2) return fact
+    const states = [...new Set(held.map((record) => record.status).filter(Boolean))]
+    return { ...fact, value: [`${held.length} records`, ...states].join(' · ') }
+  })
+  const seen = new Set<string>()
+  const ids = rows.flatMap((row) => systemIds(rawData(row), recordId)).filter((fact) => {
+    const key = `${fact.label}|${fact.value}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const details = [...typeDetails(listed, first.kind), ...ids]
+  return {
+    ...first,
+    eyebrow: first.eyebrow,
+    lead,
+    basics,
+    details: first.details.some((fact) => fact.key === 'order') ? [first.details.find((fact) => fact.key === 'order')!, ...details] : details,
   }
 }

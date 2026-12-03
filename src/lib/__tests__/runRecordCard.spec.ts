@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runRecordCard } from '../runRecordCard'
+import { runDuplicateCard, runRecordCard } from '../runRecordCard'
 import type { NormalizedDiffDetailRow } from '../runResultDiffDetails'
 
 const SYSTEMS = { file1: 'HotWax', file2: 'NetSuite', singleSided: false }
@@ -125,5 +125,51 @@ describe('runRecordCard', () => {
     const card = runRecordCard(row({ detailValue: null }), SYSTEMS, '')
     expect(card.eyebrow).toBe('Order M294376')
     expect(card.details.map((fact) => fact.value)).toEqual(['—', '—', '—'])
+  })
+
+  // Aditi 2026-12-03 ("basic order details missing here too"): RS_100307 run 104030's NetSuite read of EXC-DK5140306-1.
+  it("reads a NetSuite order's total, its status without the record type, and every system's id it carries", () => {
+    const read = {
+      hcOrderId: '369128', internalId: '13999633', orderName: 'EXC-DK5140306-1', orderOrigin: 'HOTWAX', shopifyOrderId: '7474579112193',
+      status: 'Sales Order : Pending Billing', total: '170.13', tranDate: '2026-12-01', tranId: 'SO1629710',
+    }
+    const card = runRecordCard(row({ recordId: 'EXC-DK5140306-1', bucket: 'file-1', detailValue: read }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(card.basics.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Shopify', 'Missing'], ['NetSuite', 'Pending Billing'], ['Order total', '170.13'], ['Ordered', 'Dec 1'],
+    ])
+    expect(card.details.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Customer', '—'], ['Sales channel', '—'], ['Ship method', '—'],
+      ['NetSuite id', 'SO1629710'], ['HotWax id', '369128'], ['Shopify id', '7474579112193'],
+    ])
+  })
+
+  it("names a HotWax customer from its bill-to, and leaves a sales channel that is only an app's id unsaid", () => {
+    const hotwax = runRecordCard(row({ recordId: 'M1', bucket: 'file-2', detailValue: { orderId: 'M1', billToCustomer: { firstName: 'Ada', lastName: 'Lovelace' } } }), SYSTEMS, '')
+    expect(hotwax.details.find((fact) => fact.label === 'Customer')?.value).toBe('Ada Lovelace')
+    const app = runRecordCard(row({ recordId: '1905', bucket: 'file-2', detailValue: { name: '#771952-L', sourceName: '6d8dd531-7763-4646-8971-9b124d559e62' } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(app.details.find((fact) => fact.label === 'Sales channel')?.value).toBe('—')
+    const web = runRecordCard(row({ recordId: '1906', bucket: 'file-2', detailValue: { sourceName: 'web' } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(web.details.find((fact) => fact.label === 'Sales channel')?.value).toBe('Web')
+  })
+
+  // Aditi 2026-12-03 ("this finding is confusing"): one key, three rows that read alike. They are one finding: the order's
+  // two NetSuite records and the Shopify record they pair with, each named by its own system's id.
+  it('draws the records that share a duplicated key as one finding that says where it repeats', () => {
+    const systems = { file1: 'Shopify', file2: 'NetSuite', singleSided: false }
+    const copies = [
+      row({ rowKey: 'a', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_2', detailValue: { tranId: 'SO1', status: 'Sales Order : Billed', tranDate: '2026-12-02' } }),
+      row({ rowKey: 'b', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_2', detailValue: { tranId: 'SO2', status: 'Sales Order : Pending Billing', tranDate: '2026-12-02' } }),
+      row({ rowKey: 'c', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_1', duplicatePaired: true, detailValue: { legacyResourceId: '19054402666590', name: '#771900-L', displayFulfillmentStatus: 'FULFILLED', totalPrice: '50.00' } }),
+    ]
+    const card = runDuplicateCard(copies, systems, 'Unexplained')
+    expect(card.lead).toBe('Order in NetSuite 2 times')
+    expect(card.basics.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Shopify', 'Fulfilled'], ['NetSuite', '2 records · Billed · Pending Billing'], ['Order total', '50.00'], ['Ordered', 'Dec 2'],
+    ])
+    expect(card.details.filter((fact) => fact.label === 'NetSuite id').map((fact) => fact.value)).toEqual(['SO1', 'SO2'])
+    // One row alone (its key's other rows on another page) still names its own system, never the other one's read.
+    const alone = runDuplicateCard([copies[0]!], systems, '')
+    expect(alone.lead).toBe('Order in NetSuite more than once')
+    expect(alone.basics[1]).toMatchObject({ label: 'NetSuite', value: 'Billed' })
   })
 })

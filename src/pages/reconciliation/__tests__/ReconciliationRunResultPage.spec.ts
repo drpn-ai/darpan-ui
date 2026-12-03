@@ -585,6 +585,12 @@ function buildSavedRunSummary() {
   }
 }
 
+/** Aditi 2026-12-03: a group opens on its own detail; a record draws once it is picked. */
+async function openRecord(wrapper: { findAll: (selector: string) => Array<{ trigger: (event: string) => Promise<void> }> }, index = 0): Promise<void> {
+  await wrapper.findAll('[data-testid="diff-details-row"]')[index]!.trigger('click')
+  await flushPromises()
+}
+
 describe('ReconciliationRunResultPage', () => {
   beforeEach(() => {
     // DAR-UI-156: run settings read list#SavedRuns through the shared read cache; no test inherits another's copy.
@@ -722,6 +728,7 @@ describe('ReconciliationRunResultPage', () => {
       deleteRunRecordAcknowledgement.mockResolvedValue({ ok: true, messages: [], errors: [] })
       const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
       await flushPromises()
+      await openRecord(wrapper)
       expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Open')
 
       await wrapper.get('[data-testid="run-record-acknowledge"]').trigger('click')
@@ -747,6 +754,7 @@ describe('ReconciliationRunResultPage', () => {
       acknowledgeRunRecord.mockRejectedValue(new ApiCallError('Saved run RS_ORDER_CSV was not found'))
       const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
       await flushPromises()
+      await openRecord(wrapper)
       await wrapper.get('[data-testid="run-record-acknowledge"]').trigger('click')
       await wrapper.get('[data-testid="audit-ack-popover"] form').trigger('submit')
       await flushPromises()
@@ -792,6 +800,7 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.text()).not.toContain('Rule differences')
     expect(wrapper.get('[data-testid="diff-bucket-file-1"]').attributes('aria-current')).toBe('true')
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
+    await openRecord(wrapper)
     expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Order not in HotWax')
     expect(wrapper.text()).toContain('{ ... }')
     expect(wrapper.text()).toContain('1 key')
@@ -1332,6 +1341,7 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="diff-bucket-rule"]').attributes('aria-label')).toBe('Rule differences, 1 record')
     expect(wrapper.get('[data-testid="diff-details-row"]').text()).toContain('6678202450051')
+    await openRecord(wrapper)
     expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Rule differences · Order 6678202450051')
     const raw = wrapper.get('[data-testid="run-record-raw"]')
     expect(raw.text()).toContain('{ ... }')
@@ -1383,6 +1393,7 @@ describe('ReconciliationRunResultPage', () => {
 
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
+    await openRecord(wrapper)
 
     expect(wrapper.find('[data-testid="json-collapse-viewer"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('{ ... }')
@@ -1457,8 +1468,8 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
 
     // DAR-UI-172: column 1's head switches the run's result between its buckets and its rules, as the audit's "By".
-    // On the rail beside the first record only the Rule toggle shows, as the mockup's.
-    expect(wrapper.get('[data-testid="run-result-by"]').text()).toBe('Rule')
+    // No record is drawn until one is picked, so the column is whole: its title and the Rule toggle.
+    expect(wrapper.get('[data-testid="run-result-by"]').text()).toBe('Result Rule')
     expect(wrapper.get('[data-testid="run-result-by-rule"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(true)
@@ -1578,6 +1589,7 @@ describe('ReconciliationRunResultPage', () => {
       // Order 1001 is missing from Shopify: its row says when, and its card links to the pair.
       await wrapper.get('[data-testid="diff-bucket-file-2"]').trigger('click')
       await flushPromises()
+      await openRecord(wrapper)
       expect(wrapper.get('[data-testid="diff-details-pulse-mark"]').text()).toBe('flagged by sync pulse 08:05')
       const flags = wrapper.findAll('[data-testid="diff-details-pulse-flag"]')
       expect(flags).toHaveLength(1)
@@ -2569,6 +2581,54 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
   })
 
+  // Aditi 2026-12-03 ("this finding is confusing"): a duplicated key's records are one row, which says where it repeats.
+  it("lists a duplicated key's records as one row whose card names where it repeats", async () => {
+    getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
+      ...defaultDiffDetails,
+      summary: { totalDifferences: 3, onlyInFile1Count: 0, onlyInFile2Count: 0, ruleDifferenceCount: 0, duplicateDifferenceCount: 3 },
+      differences: [
+        { type: 'DUPLICATE_IN_FILE_2', id: '1009', presentIn: 'SHOPIFY', data: '{"order_id":"1009","statusId":"ORDER_APPROVED"}' },
+        { type: 'DUPLICATE_IN_FILE_2', id: '1009', presentIn: 'SHOPIFY', data: '{"order_id":"1009","statusId":"ORDER_COMPLETED"}' },
+        { type: 'DUPLICATE_IN_FILE_1_PAIRED', id: '1009', presentIn: 'OMS', data: '{"order_id":"1009","statusId":"ORDER_APPROVED"}' },
+      ],
+    }))
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
+    await openRecord(wrapper)
+    expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Order in Shopify 2 times')
+  })
+
+  // Aditi 2026-12-03 ("there is no rule detail page first before see individual finding"): as an audit statement opens on
+  // its check, a group opens on its own detail: what its records are, each system's read, its count. No record yet.
+  it("opens a group on its detail, each system's read beside it, and a record only once picked", async () => {
+    resultNamesRun('RR_GROUP')
+    getReconciliationRunStatus.mockResolvedValue({
+      ok: true,
+      statusEnumId: 'AUT_STAT_SUCCESS',
+      steps: [
+        { stageCode: 'EXTRACT_FILE1', stageSequence: 2, statusEnumId: 'AUT_STAT_SUCCESS', startedDate: 1784955160000, completedDate: 1784955175000, recordCount: 932 },
+        { stageCode: 'EXTRACT_FILE2', stageSequence: 3, statusEnumId: 'AUT_STAT_SUCCESS', startedDate: 1784955160000, completedDate: 1784955472000, recordCount: 986 },
+      ],
+    })
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="run-record-card"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="run-columns"]').classes()).not.toContain('run-columns--rail')
+    expect(wrapper.get('[data-testid="run-group-title"]').text()).toBe('Missing from HotWax')
+    expect(wrapper.get('[data-testid="run-group-meaning"]').text()).toBe('In Shopify, not in HotWax.')
+    expect(wrapper.findAll('[data-testid="run-group-bar"]').map((bar) => bar.text())).toEqual(['HotWax932', 'Shopify986'])
+    expect(wrapper.get('[data-testid="run-group-count"]').text()).toBe('1 record')
+
+    await openRecord(wrapper)
+    expect(wrapper.find('[data-testid="run-group-detail"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="run-columns"]').classes()).toContain('run-columns--rail')
+    // The group again, from its rail: back to its detail.
+    await wrapper.get('[data-testid="diff-bucket-file-1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="run-group-detail"]').exists()).toBe(true)
+  })
+
   it('hides notify-me once the run is terminal', async () => {
     resultNamesRun('RR_TERMINAL')
     getReconciliationRunStatus.mockResolvedValue({ ok: true, statusEnumId: 'AUT_STAT_SUCCESS', mySubscription: false, steps: [] })
@@ -2610,6 +2670,7 @@ describe('ReconciliationRunResultPage', () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
+      await openRecord(wrapper)
       expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Backordered in NetSuite')
       expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 01 · #GOR197263793')
       await wrapper.findAll('[data-testid="diff-details-row"]')[4]!.trigger('click')
@@ -2620,6 +2681,7 @@ describe('ReconciliationRunResultPage', () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
+      await openRecord(wrapper)
       expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Backordered in NetSuite')
       // Each system's state is the conclusion's, said once in the basics; the fold holds only the checks.
       expect(wrapper.get('[data-testid="run-record-basics"]').text()).toContain('Pending Fulfillment')
@@ -2629,12 +2691,13 @@ describe('ReconciliationRunResultPage', () => {
       expect(wrapper.find('[data-testid="run-record-raw"]').exists()).toBe(true)
     })
 
-    it('a pick shows its record and folds the groups to a rail, and a page change shows that page\'s first record', async () => {
+    it('a pick shows its record and folds the groups to a rail, and a page change goes back to the group', async () => {
       useConclusionDocument({ rows: 30 })
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      // As the mockup: a record drawn beside the groups folds them to a rail, before any pick.
-      expect(wrapper.get('[data-testid="run-columns"]').classes()).toContain('run-columns--rail')
+      // Aditi 2026-12-03: the group's detail first, the column whole beside it.
+      expect(wrapper.get('[data-testid="run-columns"]').classes()).not.toContain('run-columns--rail')
+      expect(wrapper.find('[data-testid="run-group-detail"]').exists()).toBe(true)
 
       await wrapper.findAll('[data-testid="diff-details-row"]')[1]!.trigger('click')
       expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 02 · #GOR197263793')
@@ -2643,6 +2706,10 @@ describe('ReconciliationRunResultPage', () => {
 
       await wrapper.get('[data-testid="diff-page-next"]').trigger('click')
       await flushPromises()
+      // The picked record is not on the next page: the group's detail again, and that page's first row a pick away.
+      expect(wrapper.find('[data-testid="run-record-card"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-group-detail"]').exists()).toBe(true)
+      await openRecord(wrapper)
       expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 26 · #GOR197263793')
     })
 
@@ -2650,6 +2717,7 @@ describe('ReconciliationRunResultPage', () => {
       useConclusionDocument({ withQuestion: true })
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
+      await openRecord(wrapper)
       expect(wrapper.find('[data-testid="run-record-card"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
     })
@@ -2687,6 +2755,7 @@ describe('ReconciliationRunResultPage', () => {
       await flushPromises()
       expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid^="conclusion-tile-"]').exists()).toBe(false)
+      await openRecord(wrapper)
       expect(wrapper.find('[data-testid="run-record-evidence"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="run-record-raw"]').exists()).toBe(true)
     })
