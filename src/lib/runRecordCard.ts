@@ -1,6 +1,6 @@
 import type { StaticFact } from '../components/ui/StaticFactStrip.vue'
-import type { AuditMoney, AuditRecord, AuditRecords } from './api/auditTypes'
-import { basicFacts, orderNameOf, recordKind, recordRows, typeDetails, type RecordFact, type RecordKind } from './auditReport'
+import type { AuditMoney, AuditRecord, AuditRecordLine, AuditRecords } from './api/auditTypes'
+import { basicFacts, orderLineRows, orderNameOf, recordKind, recordRows, typeDetails, type OrderLineRow, type RecordFact, type RecordKind } from './auditReport'
 import type { NormalizedDiffDetailRow } from './runResultDiffDetails'
 import { displayCalendarDayOf } from './utils/date'
 
@@ -20,6 +20,8 @@ export interface RunRecordCard {
   basics: StaticFact[]
   kind: RecordKind
   details: RecordFact[]
+  /** The order's lines by SKU, each with every system's word for it, as the audit card lists them. */
+  lines: OrderLineRow[]
 }
 
 export interface RunRecordSystems {
@@ -120,7 +122,10 @@ function shipMethodOf(data: RawData): string {
   if (own) return words(own)
   const groups = Array.isArray(data.shipGroups) ? data.shipGroups as RawData[] : []
   const methods = [...new Set(groups.map((group) => text(group ?? {}, 'shipmentMethodTypeId')).filter(Boolean))]
-  return methods.map(words).join(', ')
+  if (methods.length) return methods.map(words).join(', ')
+  // A Shopify order read asks its shipping line with its app (DAR-BE-453); a null line drops from the record, so an app
+  // with no line is Shopify saying the order has none (a Leap store sale): HotWax's NO_SHIPPING.
+  return data.app && typeof data.app === 'object' && !('shippingLine' in data) ? words('NO_SHIPPING') : ''
 }
 
 function money(data: RawData, field: string): AuditMoney | undefined {
@@ -166,7 +171,45 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
     returnTotal: isReturn && returnTotalField ? money(data, returnTotalField) : undefined,
     // DAR-BE-372: a line's own amount (NetSuite lineAmount) when the read is a line's.
     lineTotal: money(data, 'lineAmount'),
+    lines: orderLines(data),
   }
+}
+
+function quantityOf(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
+  return Number.isFinite(n) ? n : null
+}
+
+/** A Shopify line's state from its quantities (backend AuditRecordFacts.shopifyLineStatus). */
+function shopifyLineStatus(unfulfilled: unknown, current: unknown): string | null {
+  const u = quantityOf(unfulfilled)
+  const q = quantityOf(current)
+  if (u == null || q == null) return null
+  if (q === 0) return 'Removed'
+  if (u === 0) return 'Fulfilled'
+  return u >= q ? 'Unfulfilled' : `${u} of ${q} unfulfilled`
+}
+
+/**
+ * An order's lines as its read gave them (backend AuditRecordFacts.orderLines, DAR-BE-368): Shopify's lineItems (the read
+ * asked withLineItems), HotWax's orderItems with the Shopify line id it keeps (externalId), so one line pairs across both.
+ */
+function orderLines(data: RawData): AuditRecordLine[] {
+  const list = (field: string) => (Array.isArray(data[field]) ? (data[field] as unknown[]) : null)
+    ?.filter((item): item is RawData => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+  const shopify = list('lineItems')
+  if (shopify) {
+    return shopify.map((line) => ({
+      id: text(line, 'id') || null, sku: text(line, 'sku') || null, name: text(line, 'name') || null,
+      quantity: (line.quantity as number | string | null | undefined) ?? null,
+      status: shopifyLineStatus(line.unfulfilledQuantity, line.currentQuantity ?? line.quantity),
+    }))
+  }
+  const hotwax = list('orderItems')
+  return (hotwax ?? []).map((item) => ({
+    id: text(item, 'externalId') || text(item, 'orderItemSeqId') || null, sku: text(item, 'sku') || null, name: null,
+    quantity: (item.quantity as number | string | null | undefined) ?? null, status: statusWords(text(item, 'statusId')) || null,
+  }))
 }
 
 function rawData(row: NormalizedDiffDetailRow): RawData {
@@ -281,6 +324,7 @@ export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSy
     lead,
     basics: basicFacts(rows, compared),
     kind,
+    lines: orderLineRows(rows, compared),
     details: ownName && !details.some((fact) => fact.label === 'Order')
       ? [{ key: 'order', label: 'Order', value: ownName, status: '' }, ...details]
       : details,

@@ -246,4 +246,43 @@ describe('runRecordCard', () => {
     expect(netsuite.details.find((fact) => fact.label === 'Ship method')?.value).toBe('Free Shipping')
     expect(netsuite.basics.find((fact) => fact.key === 'amount')?.value).toBe('88.5')
   })
+
+  // Aditi 2026-12-03 on RS_100714 #772051-L ("ship method is still missing"): a Leap store sale has no shipping line in
+  // Shopify (null, so the record drops it). The read asks shippingLine and app together, so app present and no line is
+  // Shopify's answer: no shipping, the word HotWax uses for these orders. A read from before 3.6.6 asked neither.
+  it("names a Shopify order read with its app and no shipping line as No shipping, and leaves an older read's blank", () => {
+    const leap = runRecordCard(row({ recordId: '19054945960030', bucket: 'file-2', detailValue: {
+      name: '#772051-L', legacyResourceId: '19054945960030', app: { name: 'Leap Retail' }, totalPrice: '93.28',
+    } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(leap.details.find((fact) => fact.label === 'Ship method')?.value).toBe('No shipping')
+    const older = runRecordCard(row({ recordId: '19054945960030', bucket: 'file-2', detailValue: {
+      name: '#772051-L', legacyResourceId: '19054945960030', totalPrice: '93.28',
+    } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(older.details.find((fact) => fact.label === 'Ship method')?.value).toBe('—')
+  })
+
+  // Aditi 2026-12-03 ("can you show item details too? like SKU and item status"): a read's lines, as the audit card draws
+  // them (DAR-BE-368): Shopify's lineItems (the read asked withLineItems), state from their quantities; HotWax's
+  // orderItems, paired to Shopify's line by the externalId HotWax keeps.
+  it("lists an order's lines by SKU with each system's word for each", () => {
+    const shopify = runRecordCard(row({ recordId: '1905', bucket: 'file-2', detailValue: {
+      name: '#772051-L', app: { name: 'Leap Retail' }, lineItems: [
+        { id: 'gid://shopify/LineItem/1', sku: 'M1001-BLK-M', name: 'Tee', quantity: 2, currentQuantity: 2, unfulfilledQuantity: 0 },
+        { id: 'gid://shopify/LineItem/2', sku: 'M2002-WHT', name: 'Cap', quantity: 1, currentQuantity: 1, unfulfilledQuantity: 1 },
+        { id: 'gid://shopify/LineItem/3', sku: '', name: 'Gift card', quantity: 1, currentQuantity: 0, unfulfilledQuantity: 0 },
+      ],
+    } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(shopify.lines).toEqual([
+      { key: 'gid://shopify/LineItem/1', label: 'M1001-BLK-M', quantity: '2', statuses: [{ system: 'Shopify', status: 'Fulfilled' }] },
+      { key: 'gid://shopify/LineItem/2', label: 'M2002-WHT', quantity: '1', statuses: [{ system: 'Shopify', status: 'Unfulfilled' }] },
+      { key: 'gid://shopify/LineItem/3', label: 'Gift card', quantity: '1', statuses: [{ system: 'Shopify', status: 'Removed' }] },
+    ])
+    // Missing from Shopify (file 2): HotWax holds it.
+    const hotwax = runRecordCard(row({ recordId: '159583', bucket: 'file-2', detailValue: {
+      orderId: '159583', orderItems: [{ orderItemSeqId: '00101', externalId: '1', sku: 'M1001-BLK-M', quantity: 2, statusId: 'ITEM_COMPLETED' }],
+    } }), { file1: 'HotWax', file2: 'Shopify', singleSided: false }, '')
+    expect(hotwax.lines).toEqual([{ key: '1', label: 'M1001-BLK-M', quantity: '2', statuses: [{ system: 'HotWax', status: 'Completed' }] }])
+    // A read without lines lists none.
+    expect(runRecordCard(row({ recordId: '1', bucket: 'file-2', detailValue: { name: '#1' } }), SYSTEMS, '').lines).toEqual([])
+  })
 })

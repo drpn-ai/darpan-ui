@@ -11,6 +11,7 @@ const card: Card = {
   basics: [{ key: 'system0', label: 'Shopify', value: 'Exchange created' }, { key: 'system1', label: 'NetSuite', value: 'Missing' }],
   kind: 'Order',
   details: [{ key: 'customer', label: 'Customer', value: 'Minji Park', status: '' }],
+  lines: [],
 }
 
 const exchange: RunConclusion = {
@@ -48,6 +49,16 @@ describe('RunRecordCard', () => {
     expect(evidence.get('summary').text()).toBe('Evidence 1/2')
     expect(evidence.attributes('open')).toBeDefined()
     expect(evidence.findAll('[data-testid="conclusion-check"]')[1]!.text()).toBe('✗NetSuite has the exchange failed')
+  })
+
+  // Aditi 2026-12-03 ("show item details too? like SKU and item status"): the lines under the record's facts, none drawn
+  // for a read without them.
+  it("lists the order's lines by SKU, each system's status and the quantity", () => {
+    const lines = [{ key: 'l1', label: 'M1001-BLK-M', quantity: '2', statuses: [{ system: 'Shopify', status: 'Fulfilled' }, { system: 'HotWax', status: 'Completed' }] }]
+    const wrapper = mount(RunRecordCard, { props: { card: { ...card, lines }, rawValue: null } })
+    expect(wrapper.findAll('[data-testid="run-record-line"]').map((line) => line.findAll('span').map((part) => part.text())))
+      .toEqual([['M1001-BLK-M', 'Shopify Fulfilled · HotWax Completed', '× 2']])
+    expect(mount(RunRecordCard, { props: { card, rawValue: null } }).find('[data-testid="run-record-lines"]').exists()).toBe(false)
   })
 
   it('has no evidence fold without a conclusion, only the raw record', () => {

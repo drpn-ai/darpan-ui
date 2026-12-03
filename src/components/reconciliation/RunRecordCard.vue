@@ -61,6 +61,19 @@
       </div>
     </dl>
 
+    <!-- Aditi 2026-12-03 ("show item details too? like SKU and item status"): the order's lines as the audit card lists
+         them (DAR-BE-368), each by SKU with every system's word for it, then its quantity. -->
+    <template v-if="card.lines.length">
+      <h3 class="micro-label run-record-kind">Lines <span class="run-record-fold-count">{{ card.lines.length }}</span></h3>
+      <ul class="run-record-lines" data-testid="run-record-lines">
+        <li v-for="line in card.lines" :key="line.key" class="run-record-line" data-testid="run-record-line">
+          <span>{{ line.label }}</span>
+          <span class="run-record-sub">{{ line.statuses.map((said) => `${said.system} ${said.status}`).join(' · ') }}</span>
+          <span class="run-record-sub">{{ line.quantity ? `× ${line.quantity}` : '' }}</span>
+        </li>
+      </ul>
+    </template>
+
     <!-- The audit card's Evidence fold (AuditFindingDetail): each test the conclusion ran on this record, passed out of
          total, open when one failed. The systems' states are the basics above, so they are not said twice. -->
     <details v-if="conclusion?.checks.length" class="run-record-fold" :open="evidenceFailed" data-testid="run-record-evidence">
@@ -235,6 +248,29 @@ const evidenceFailed = computed(() => (props.conclusion?.checks ?? []).some((che
 
 .run-record-muted {
   color: var(--text-muted);
+}
+
+/* The audit card's line grid (AuditFindingDetail .audit-lines--grid): each line's SKU, statuses and quantity line up. */
+.run-record-lines {
+  display: grid;
+  grid-template-columns: minmax(4rem, max-content) minmax(0, 1fr) max-content;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-record-line {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  font-size: var(--type-label-size);
+  overflow-wrap: anywhere;
 }
 
 .run-record-fold {
