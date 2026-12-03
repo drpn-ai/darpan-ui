@@ -103,6 +103,7 @@ import type {
   SaveSlackBotTokenResponse,
   FlattenJsonSchemaResponse,
   GetAutomationResponse,
+  SetAutomationRunEmailResponse,
   SyncAutomationResponse,
   GetMappingResponse,
   GetGeneratedOutputResponse,
@@ -475,6 +476,8 @@ const RECONCILIATION = {
   listAutomations: 'facade.ReconciliationFacadeServices.list#Automations',
   getAutomation: 'facade.ReconciliationFacadeServices.get#Automation',
   saveAutomation: 'facade.ReconciliationFacadeServices.save#Automation',
+  // DAR-BE-451. Who an automation's runs are emailed to; tenant admin only.
+  setAutomationRunEmail: 'facade.ReconciliationFacadeServices.set#AutomationRunEmail',
   syncAutomation: 'facade.ReconciliationFacadeServices.sync#Automation',
   runAutomationNow: 'facade.ReconciliationFacadeServices.run#AutomationNow',
   pauseAutomation: 'facade.ReconciliationFacadeServices.pause#Automation',
@@ -1187,6 +1190,9 @@ export const reconciliationFacade = {
   },
   saveAutomation(payload: SaveAutomationPayload, signal?: AbortSignal): Promise<SaveAutomationResponse> {
     return callService<SaveAutomationResponse>(RECONCILIATION.saveAutomation, payload, signal)
+  },
+  setAutomationRunEmail(payload: Params<'SetAutomationRunEmail'>, signal?: AbortSignal): Promise<SetAutomationRunEmailResponse> {
+    return callService<SetAutomationRunEmailResponse>(RECONCILIATION.setAutomationRunEmail, payload, signal)
   },
   syncAutomation(payload: SyncAutomationPayload, signal?: AbortSignal): Promise<SyncAutomationResponse> {
     return callService<SyncAutomationResponse>(RECONCILIATION.syncAutomation, payload, signal)

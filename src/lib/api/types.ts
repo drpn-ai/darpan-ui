@@ -667,6 +667,12 @@ export interface SavedRunSummary {
   file2ExcludeFilters?: SourceExcludeFilter[]
 }
 
+/** DAR-BE-451. An automation's run email: the addresses, lowercased, each once; none sends no email. */
+export interface AutomationRunEmail {
+  to: string[]
+  canEdit: boolean
+}
+
 export interface AutomationPermissions {
   canViewHistory?: boolean
   canEdit?: boolean
@@ -766,6 +772,8 @@ export interface AutomationRecord {
   // DAR-BE-199: the audit whose checks run through this automation. It runs on that audit's schedule and is never
   // paused or resumed by itself (permissions.canPause/canResume are false).
   audit?: { code: string; name: string }
+  /** DAR-BE-451. Who each finished run is emailed to (get#Automation only); canEdit: the caller is a tenant admin. */
+  runEmail?: AutomationRunEmail
   permissions?: AutomationPermissions
   sources?: AutomationSourceRecord[]
   createdDate?: string
@@ -977,6 +985,10 @@ export interface AutomationSyncStatus {
 export interface GetAutomationResponse extends ApiEnvelope {
   automation?: AutomationRecord | null
   syncStatus?: AutomationSyncStatus | null
+}
+
+export interface SetAutomationRunEmailResponse extends ApiEnvelope {
+  runEmail?: AutomationRunEmail | null
 }
 
 export interface SyncAutomationResponse extends ApiEnvelope {

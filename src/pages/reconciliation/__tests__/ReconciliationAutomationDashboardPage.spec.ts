@@ -17,6 +17,7 @@ const runAutomationNow = vi.hoisted(() => vi.fn())
 const archiveAutomation = vi.hoisted(() => vi.fn())
 const pauseAutomation = vi.hoisted(() => vi.fn())
 const resumeAutomation = vi.hoisted(() => vi.fn())
+const setAutomationRunEmail = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const permissions = vi.hoisted(() => ({
   canEditTenantSettings: true,
@@ -46,6 +47,7 @@ vi.mock('../../../lib/api/facade', () => ({
     archiveAutomation,
     pauseAutomation,
     resumeAutomation,
+    setAutomationRunEmail,
   },
 }))
 
@@ -206,6 +208,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     archiveAutomation.mockReset()
     pauseAutomation.mockReset()
     resumeAutomation.mockReset()
+    setAutomationRunEmail.mockReset()
     vi.restoreAllMocks()
     getAutomation.mockResolvedValue({
       ok: true,
@@ -1409,5 +1412,111 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(runAutomationNow).not.toHaveBeenCalled()
     expect(archiveAutomation).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="back-automations"]').exists()).toBe(true)
+  })
+
+  // DAR-BE-451. Who each finished run is emailed to: on the automation, set by a tenant admin only.
+  describe('run email', () => {
+    function withRunEmail(to: string[], canEdit = true) {
+      getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: { ...mockAutomation(), runEmail: { to, canEdit } } })
+    }
+    async function mountAttached() {
+      const wrapper = mount(ReconciliationAutomationDashboardPage, { attachTo: document.body })
+      await flushPromises()
+      return wrapper
+    }
+    const cell = (wrapper: ReturnType<typeof mount>) => wrapper.get('[data-testid="automation-run-email"]')
+    const address = (wrapper: ReturnType<typeof mount>) => wrapper.get('[data-testid="workflow-chip-text-input"]')
+
+    it('says Off with nobody on it, the one address, or the first and how many more', async () => {
+      withRunEmail([])
+      let wrapper = await mountAttached()
+      expect(cell(wrapper).text()).toBe('Off')
+      wrapper.unmount()
+      withRunEmail(['ops@malbon.example'])
+      wrapper = await mountAttached()
+      expect(cell(wrapper).text()).toBe('ops@malbon.example')
+      wrapper.unmount()
+      withRunEmail(['ops@malbon.example', 'finance@malbon.example', 'cfo@malbon.example'])
+      wrapper = await mountAttached()
+      expect(cell(wrapper).text()).toBe('ops@malbon.example + 2 more')
+    })
+
+    it('draws nothing when the backend does not say who gets it', async () => {
+      const wrapper = await mountAttached()
+      expect(wrapper.find('[data-testid="automation-run-email"]').exists()).toBe(false)
+    })
+
+    it('lets a tenant admin add an address by Enter and one still typed at Save, and shows what was stored', async () => {
+      withRunEmail(['ops@malbon.example'])
+      setAutomationRunEmail.mockResolvedValue({ ok: true, messages: [], errors: [],
+        runEmail: { to: ['ops@malbon.example', 'finance@malbon.example', 'cfo@malbon.example'], canEdit: true } })
+      const wrapper = await mountAttached()
+      await cell(wrapper).trigger('click')
+      await flushPromises()
+      expect(wrapper.get('#automation-run-email-title').text()).toBe('Run email')
+      expect(wrapper.findAll('[data-testid="workflow-chip-text-chip"]').map((chip) => chip.text())).toEqual(['ops@malbon.example'])
+      await address(wrapper).setValue('finance@malbon.example')
+      await address(wrapper).trigger('keydown', { key: 'Enter' })
+      await address(wrapper).setValue('cfo@malbon.example')
+      await wrapper.get('[data-testid="automation-run-email-save"]').trigger('click')
+      await flushPromises()
+      expect(setAutomationRunEmail).toHaveBeenCalledWith({
+        automationId: 'AUT_ACTIVE_API',
+        to: ['ops@malbon.example', 'finance@malbon.example', 'cfo@malbon.example'],
+      })
+      expect(wrapper.find('.popup-workflow-modal').exists()).toBe(false)
+      expect(cell(wrapper).text()).toBe('ops@malbon.example + 2 more')
+    })
+
+    it('refuses a malformed address and Save does not write', async () => {
+      withRunEmail([])
+      const wrapper = await mountAttached()
+      await cell(wrapper).trigger('click')
+      await flushPromises()
+      await address(wrapper).setValue('finance@malbon')
+      await address(wrapper).trigger('keydown', { key: 'Enter' })
+      expect(wrapper.get('[data-testid="automation-run-email-address-error"]').text()).toBe('finance@malbon is not an email address.')
+      await wrapper.get('[data-testid="automation-run-email-save"]').trigger('click')
+      await flushPromises()
+      expect(setAutomationRunEmail).not.toHaveBeenCalled()
+      expect(wrapper.find('.popup-workflow-modal').exists()).toBe(true)
+    })
+
+    it('keeps the popup open with the refusal in words when the save is refused', async () => {
+      withRunEmail(['ops@malbon.example'])
+      setAutomationRunEmail.mockRejectedValue(new ApiCallError("Only a tenant admin can change who gets Daily API orders's run email."))
+      const wrapper = await mountAttached()
+      await cell(wrapper).trigger('click')
+      await flushPromises()
+      await wrapper.get('[data-testid="workflow-chip-text-chip-remove"]').trigger('click')
+      await wrapper.get('[data-testid="automation-run-email-save"]').trigger('click')
+      await flushPromises()
+      expect(setAutomationRunEmail).toHaveBeenCalledWith({ automationId: 'AUT_ACTIVE_API', to: [] })
+      expect(wrapper.get('[data-testid="automation-run-email-error"]').text()).toBe("Only a tenant admin can change who gets Daily API orders's run email.")
+      expect(wrapper.find('.popup-workflow-modal').exists()).toBe(true)
+      expect(cell(wrapper).text()).toBe('ops@malbon.example')
+    })
+
+    it('saves nothing when nothing changed', async () => {
+      withRunEmail(['ops@malbon.example'])
+      const wrapper = await mountAttached()
+      await cell(wrapper).trigger('click')
+      await flushPromises()
+      await wrapper.get('[data-testid="automation-run-email-save"]').trigger('click')
+      await flushPromises()
+      expect(setAutomationRunEmail).not.toHaveBeenCalled()
+      expect(wrapper.find('.popup-workflow-modal').exists()).toBe(false)
+    })
+
+    it('shows the recipients to anyone else, disabled, naming the tenant-admin access it needs (DAR-UI-173)', async () => {
+      withRunEmail(['ops@malbon.example'], false)
+      const wrapper = await mountAttached()
+      expect(cell(wrapper).text()).toBe('ops@malbon.example')
+      expect(cell(wrapper).attributes('disabled')).toBeDefined()
+      expect(cell(wrapper).attributes('data-needs')).toBe('tenant-admin')
+      await cell(wrapper).trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.popup-workflow-modal').exists()).toBe(false)
+    })
   })
 })

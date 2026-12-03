@@ -63,7 +63,7 @@
             />
           </div>
 
-          <dl class="automation-dashboard-detail-grid">
+          <dl class="automation-dashboard-detail-grid" :class="{ 'automation-dashboard-detail-grid--run-email': automation.runEmail }">
             <div class="automation-dashboard-detail-item">
               <dt class="micro-label">Automation ID</dt>
               <dd>{{ automation.automationId }}</dd>
@@ -108,6 +108,24 @@
               >
                 {{ formatTenantDateTime(nextRunTime) }}
                 <span v-if="nextRunMovedFor" class="automation-dashboard-detail-sub" data-testid="automation-next-run-sub">moved for {{ nextRunMovedFor }}</span>
+              </dd>
+            </div>
+            <!-- DAR-BE-451. Who each finished run is emailed to. The cell is the button (a fact that opens its own popup);
+                 only a tenant admin may change it, anyone else sees it disabled (DAR-UI-173). -->
+            <div v-if="automation.runEmail" class="automation-dashboard-detail-item">
+              <dt class="micro-label" v-explain="'automationRunEmail'">Run email</dt>
+              <dd>
+                <button
+                  type="button"
+                  class="automation-dashboard-run-email"
+                  data-testid="automation-run-email"
+                  data-needs="tenant-admin"
+                  :aria-label="`Run email: ${runEmailLabel}`"
+                  :disabled="!canEditRunEmail || actionInFlight"
+                  @click="openRunEmail"
+                >
+                  {{ runEmailLabel }}
+                </button>
               </dd>
             </div>
           </dl>
@@ -201,6 +219,51 @@
       </div>
     </template>
   </StaticPageFrame>
+
+  <!-- DAR-BE-451. The run email's recipients, on AppDialog (DAR-UI-166) like the audit's run email popup. -->
+  <AppDialog v-if="runEmailOpen && automation?.runEmail" labelledby="automation-run-email-title" @close="closeRunEmail">
+    <section class="popup-workflow-modal workflow-panel">
+      <header class="workflow-panel-header">
+        <h2 id="automation-run-email-title">Run email</h2>
+      </header>
+      <div class="workflow-step-wrapper">
+        <WorkflowStepForm
+          class="workflow-form--popup-compact workflow-form--edit-single-page workflow-form--dense-popup"
+          primary-action-variant="save"
+          :show-enter-hint="false"
+          show-cancel-action
+          :cancel-disabled="runEmailSaving"
+          question="Who gets each run?"
+          primary-label="Save"
+          primary-test-id="automation-run-email-save"
+          :submit-disabled="runEmailSaving"
+          cancel-test-id="automation-run-email-cancel"
+          @cancel="closeRunEmail"
+          @submit="saveRunEmail"
+        >
+          <InlineValidation v-if="runEmailError" tone="error" :message="runEmailError" data-testid="automation-run-email-error" />
+          <label class="wizard-input-shell">
+            <span v-explain="'automationRunEmailTo'" class="workflow-context-label">Send to</span>
+            <WorkflowChipTextInput
+              ref="runEmailInput"
+              v-model="runEmailDraft"
+              placeholder="name@company.com"
+              :accept="isEmailAddress"
+              :disabled="runEmailSaving"
+              @reject="runEmailAddressError = `${$event} is not an email address.`"
+              @update:pending="runEmailAddressError = null"
+            />
+          </label>
+          <InlineValidation
+            v-if="runEmailAddressError"
+            tone="error"
+            :message="runEmailAddressError"
+            data-testid="automation-run-email-address-error"
+          />
+        </WorkflowStepForm>
+      </div>
+    </section>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -220,6 +283,10 @@ import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import AppToggleSwitch from '../../components/ui/AppToggleSwitch.vue'
+import AppDialog from '../../components/ui/AppDialog.vue'
+import WorkflowChipTextInput from '../../components/workflow/WorkflowChipTextInput.vue'
+import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
+import { isEmailAddress } from '../../lib/utils/strings'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { ApiCallError } from '../../lib/api/client'
 import { reconciliationFacade } from '../../lib/api/facade'
@@ -313,6 +380,19 @@ const canToggleActive = computed(() => {
   if (!row || !canEditTenantSettings.value) return false
   return isAutomationActive.value ? row.permissions?.canPause !== false : row.permissions?.canResume !== false
 })
+// DAR-BE-451. The run email: who gets each finished run, set by a tenant admin only (the backend says, as canEdit).
+const canEditRunEmail = computed(() => automation.value?.runEmail?.canEdit === true)
+const runEmailLabel = computed(() => {
+  const to = automation.value?.runEmail?.to ?? []
+  if (!to.length) return 'Off'
+  return to.length === 1 ? to[0]! : `${to[0]} + ${to.length - 1} more`
+})
+const runEmailOpen = ref(false)
+const runEmailDraft = ref<string[]>([])
+const runEmailSaving = ref(false)
+const runEmailError = ref<string | null>(null)
+const runEmailAddressError = ref<string | null>(null)
+const runEmailInput = ref<InstanceType<typeof WorkflowChipTextInput> | null>(null)
 const savedRunLabel = computed(() => automation.value?.savedRunName || automation.value?.savedRunId || 'Selected run')
 const scheduleLabel = computed(() => scheduleDisplayLabel(automation.value))
 const windowLabel = computed(() => {
@@ -832,6 +912,47 @@ async function archiveAutomation(): Promise<void> {
   }
 }
 
+function openRunEmail(): void {
+  const runEmail = automation.value?.runEmail
+  if (!runEmail || !canEditRunEmail.value) return
+  runEmailDraft.value = [...runEmail.to]
+  runEmailError.value = null
+  runEmailAddressError.value = null
+  runEmailOpen.value = true
+}
+
+function closeRunEmail(): void {
+  if (runEmailSaving.value) return
+  runEmailOpen.value = false
+  runEmailError.value = null
+  runEmailAddressError.value = null
+}
+
+async function saveRunEmail(): Promise<void> {
+  const row = automation.value
+  if (!row?.runEmail || runEmailSaving.value) return
+  // An address still being typed joins the list, not dropped; one that is not an address stops the save.
+  if (runEmailInput.value && !runEmailInput.value.commitPendingValue()) return
+  const to = [...runEmailDraft.value]
+  if (to.join('\n') === row.runEmail.to.join('\n')) {
+    closeRunEmail()
+    return
+  }
+  runEmailSaving.value = true
+  runEmailError.value = null
+  try {
+    const response = await reconciliationFacade.setAutomationRunEmail({ automationId: row.automationId, to })
+    // The backend stores the addresses as it reads them (lowercased, each once): show what it kept.
+    if (automation.value && response.runEmail) automation.value = { ...automation.value, runEmail: response.runEmail }
+    runEmailSaving.value = false
+    closeRunEmail()
+  } catch (saveError) {
+    runEmailError.value = saveError instanceof ApiCallError ? saveError.message : 'The run email did not save. Try again.'
+  } finally {
+    runEmailSaving.value = false
+  }
+}
+
 async function setAutomationActive(next: boolean): Promise<void> {
   const row = automation.value
   if (!row || !canToggleActive.value || actionInFlight.value) return
@@ -969,6 +1090,40 @@ onMounted(() => {
   display: block;
   font-size: var(--type-note-size);
   color: var(--text-muted);
+}
+
+/* DAR-BE-451. Previous Run, Next Run and Run email share the second row in thirds. */
+@media (min-width: 961px) {
+  .automation-dashboard-detail-grid--run-email .automation-dashboard-detail-item--date {
+    grid-column: span 2;
+  }
+}
+
+/* The cell is the button, as a fact strip's button cell is (StaticFactStrip): it reads as the value, tints on hover. */
+.automation-dashboard-run-email {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+
+.automation-dashboard-run-email:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--static-tile-bg) 88%, var(--accent));
+}
+
+.automation-dashboard-run-email:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 68%, transparent);
+  outline-offset: 2px;
+}
+
+/* DAR-UI-173: a role-disabled control keeps the pointer, so hover still reaches the mascot. */
+.automation-dashboard-run-email:disabled {
+  cursor: not-allowed;
 }
 
 @media (max-width: 960px) {

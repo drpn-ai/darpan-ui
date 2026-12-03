@@ -20,3 +20,11 @@ export function normalizeStringOrEmpty(value: unknown): string {
 export function countLabel(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? one : many}`
 }
+
+/**
+ * A simple shape check for an email address (DAR-BE-207, DAR-BE-451): the backend has the last word and names any
+ * address it refuses.
+ */
+export function isEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}

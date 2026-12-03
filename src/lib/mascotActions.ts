@@ -1687,6 +1687,11 @@ export const ACTION_PATTERNS: readonly (readonly [RegExp, ActionEntry])[] = Obje
     title: 'Chat space',
     body: 'picks where late orders and the hourly summary are posted, or none.',
   }],
+  // DAR-BE-451. The automation page's run email cell, named by what it holds ("Run email: Off").
+  [/^run email: .+$/, {
+    title: 'Run email',
+    body: 'who gets each finished run by email, in the same words as its chat card. A run played by hand emails nobody.',
+  }],
   [/^hourly summary: .+$/, {
     title: 'Hourly summary',
     body: 'turns a short card each hour in the chat space on or off. Kept with Save.',

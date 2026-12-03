@@ -184,7 +184,7 @@
               ref="alsoSendToInput"
               v-model="emailForm.alsoSendTo"
               placeholder="name@company.com"
-              :accept="isEmail"
+              :accept="isEmailAddress"
               :disabled="saving"
               @reject="addressError = `${$event} is not an email address.`"
               @update:pending="addressError = null"
@@ -421,6 +421,7 @@ import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import WorkflowChipTextInput from '../../components/workflow/WorkflowChipTextInput.vue'
 import WorkflowShortcutChoiceCards, { type WorkflowShortcutChoiceOption } from '../../components/workflow/WorkflowShortcutChoiceCards.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
+import { isEmailAddress } from '../../lib/utils/strings'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { auditFacade } from '../../lib/api/facade'
 import { auditSettings, chatSpaceNames } from '../../lib/api/queries'
@@ -518,10 +519,6 @@ const levelOptions = computed<WorkflowShortcutChoiceOption[]>(() => {
   return choices.map((choice, index) => ({ ...choice, shortcutKey: String.fromCharCode(65 + index) }))
 })
 
-// DAR-BE-207. A simple shape check; the backend has the last word and names any address it refuses.
-function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-}
 // Absent on a backend that does not say: editable, as before.
 const canEditRunEmail = computed(() => settings.value?.runEmail?.canEdit !== false)
 

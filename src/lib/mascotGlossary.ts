@@ -73,6 +73,15 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     title: 'Schedule',
     body: 'when this automation wakes up on its own. Nothing to do with which records it then looks at — that is the window, just below.',
   },
+  // DAR-BE-451.
+  automationRunEmail: {
+    title: 'Run email',
+    body: 'the addresses that get each finished run of this automation, with its chat card’s words. Only a tenant admin changes the list; nobody on it, nobody is emailed.',
+  },
+  automationRunEmailTo: {
+    title: 'Send to',
+    body: 'one address per Enter; one still typed joins at Save. Each is kept once, lowercased, and a disabled account is skipped at send.',
+  },
   automationWindow: {
     title: 'Window',
     body: 'how far back each run reaches for records. A record dated just outside it reads as missing when both systems have it. The most common false alarm here.',

@@ -107,6 +107,7 @@ const REGEX_SAMPLES: Record<string, string> = {
   '^upstream side: .+$': 'upstream side: hotwax',
   '^chat space: .+$': 'chat space: none',
   '^hourly summary: .+$': 'hourly summary: off',
+  '^run email: .+$': 'run email: off',
   '^change this line: .+$': 'change this line: netsuite billing_status is one of pending billing',
   '^change name: .+$': 'change name: shipped, not billed',
   '^change what it explains: .+$': 'change what it explains: the rules hold',
