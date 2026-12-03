@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runDuplicateCard, runRecordCard } from '../runRecordCard'
+import { duplicateRowLine, runDuplicateCard, runRecordCard } from '../runRecordCard'
 import type { NormalizedDiffDetailRow } from '../runResultDiffDetails'
 
 const SYSTEMS = { file1: 'HotWax', file2: 'NetSuite', singleSided: false }
@@ -171,5 +171,18 @@ describe('runRecordCard', () => {
     const alone = runDuplicateCard([copies[0]!], systems, '')
     expect(alone.lead).toBe('Order in NetSuite more than once')
     expect(alone.basics[1]).toMatchObject({ label: 'NetSuite', value: 'Billed' })
+  })
+
+  // RS_100714 run 2026-12-03 (Malbon): the key's three records, as the server sends them. Each row says which record it is,
+  // so the three a group counts are three rows; NetSuite's status is its words (statusWords), not its letter (status G).
+  it("names each record of a duplicated key by its system and own id, and reads NetSuite's status words", () => {
+    const systems = { file1: 'Shopify', file2: 'NetSuite', singleSided: false }
+    const shopify = row({ rowKey: 'a', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_1', duplicatePaired: true, detailValue: { legacyResourceId: '19054402666590', name: '#971079', returnStatus: 'RETURNED' } })
+    const ns1 = row({ rowKey: 'b', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_2', detailValue: { tranId: 'SO1545178', internalId: '11456068', orderId: '159383', status: 'G', statusWords: 'Sales Order : Billed', shopifyOrderId: '19054402666590' } })
+    const ns2 = row({ rowKey: 'c', recordId: '19054402666590', bucket: 'duplicate', duplicateSide: 'FILE_2', detailValue: { tranId: 'SO1545229', internalId: '11456340', orderId: '159384', status: 'G', statusWords: 'Sales Order : Billed', shopifyOrderId: '19054402666590' } })
+    expect([shopify, ns1, ns2].map((one) => duplicateRowLine(one, systems))).toEqual(['Shopify #971079', 'NetSuite SO1545178', 'NetSuite SO1545229'])
+    const card = runDuplicateCard([shopify, ns1, ns2], systems, '')
+    expect(card.basics[1]).toMatchObject({ label: 'NetSuite', value: '2 records · Billed' })
+    expect(card.details.filter((fact) => fact.label === 'HotWax id').map((fact) => fact.value)).toEqual(['159383', '159384'])
   })
 })

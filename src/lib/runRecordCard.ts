@@ -92,7 +92,7 @@ function personName(value: unknown): string {
  */
 const SYSTEM_ID_FIELDS: Array<[string, string[]]> = [
   ['NetSuite', ['tranId', 'tranid', 'internalId']],
-  ['HotWax', ['hcOrderId', 'omsOrderId']],
+  ['HotWax', ['hcOrderId', 'omsOrderId', 'orderId']],
   ['Shopify', ['shopifyOrderId', 'legacyResourceId']],
 ]
 function systemIds(data: RawData, recordId: string): RecordFact[] {
@@ -121,7 +121,9 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
   return {
     id,
     internalId: null,
-    status: fulfilled ? words(fulfilled) : statusWords(text(data, 'statusId')) || withoutRecordType(text(data, 'status')),
+    // NetSuite's read gives its status as a letter (status G) and as words (statusWords); the words are what it shows.
+    status: fulfilled ? words(fulfilled) : statusWords(text(data, 'statusId'))
+      || withoutRecordType(text(data, 'statusWords') || text(data, 'status')),
     paymentStatus: text(data, 'displayFinancialStatus') ? words(text(data, 'displayFinancialStatus')) : null,
     orderName: first('omsOrderName', isReturn ? 'orderName' : 'name', 'shopifyOrderName') || fallbackOrderName,
     customer: text(data, 'customerName') || personName(data.billToCustomer),
@@ -269,4 +271,12 @@ export function runDuplicateCard(rows: NormalizedDiffDetailRow[], systems: RunRe
     basics,
     details: first.details.some((fact) => fact.key === 'order') ? [first.details.find((fact) => fact.key === 'order')!, ...details] : details,
   }
+}
+
+/** A duplicated key's records are listed one a row; each row names its system and its own id ("NetSuite SO1545178"). */
+export function duplicateRowLine(row: NormalizedDiffDetailRow, systems: RunRecordSystems): string {
+  const data = rawData(row)
+  const system = row.duplicateSide === 'FILE_2' ? systems.file2 : systems.file1
+  const own = ['tranId', 'name', 'orderName', 'internalId', 'orderId', 'legacyResourceId'].map((field) => text(data, field)).find(Boolean) ?? ''
+  return [system, own].filter(Boolean).join(' ')
 }

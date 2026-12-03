@@ -2582,7 +2582,7 @@ describe('ReconciliationRunResultPage', () => {
   })
 
   // Aditi 2026-12-03 ("this finding is confusing"): a duplicated key's records are one row, which says where it repeats.
-  it("lists a duplicated key's records as one row whose card names where it repeats", async () => {
+  it("lists each record of a duplicated key on its own row, each drawing the key's card", async () => {
     getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
       ...defaultDiffDetails,
       summary: { totalDifferences: 3, onlyInFile1Count: 0, onlyInFile2Count: 0, ruleDifferenceCount: 0, duplicateDifferenceCount: 3 },
@@ -2594,8 +2594,10 @@ describe('ReconciliationRunResultPage', () => {
     }))
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
-    await openRecord(wrapper)
+    // Aditi 16:21 ("dont see 3 records"): the group's three records are three rows, each named by its system.
+    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').attributes('aria-label')).toBe('Duplicated, 3 records')
+    expect(wrapper.findAll('[data-testid="diff-details-copy"]').map((line) => line.text())).toEqual(['Shopify', 'Shopify', 'HotWax'])
+    await openRecord(wrapper, 2)
     expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Order in Shopify 2 times')
   })
 

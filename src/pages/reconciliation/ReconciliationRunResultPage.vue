@@ -248,6 +248,7 @@
               <span class="run-record-subject">{{ record.card.subject }}</span>
               <span v-if="record.orderName" class="run-record-order" data-testid="diff-details-order-name">{{ record.orderName }}</span>
             </span>
+            <span v-if="record.copyLine" class="run-row-sub" data-testid="diff-details-copy">{{ record.copyLine }}</span>
             <span v-if="conclusionsEnabled && record.row.conclusion" class="run-row-sub" data-testid="diff-details-conclusion">{{ record.row.conclusion.label }}</span>
             <span v-else-if="record.row.contradictionBrief" class="run-row-sub" data-testid="diff-details-brief">{{ record.row.contradictionBrief }}</span>
             <span v-if="pulseFlagFor(record.row.recordId)" class="run-row-sub" data-testid="diff-details-pulse-mark">{{ pulseMark(record.row.recordId) }}</span>
@@ -344,7 +345,7 @@
           <RunRecordCard
             v-else-if="activeRecord"
             :card="activeRecord.card"
-            :raw-value="activeRecord.raw"
+            :raw-value="activeRecord.row.detailValue"
             :conclusion="activeRecord.row.conclusion"
             :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
             :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
@@ -495,7 +496,7 @@ import {
   type DiffBucketKey,
   type DiffDetailsSummary,
 } from '../../lib/runResultDiffDetails'
-import { runDuplicateCard, runRecordCard, type RunRecordCard as RunRecordCardModel } from '../../lib/runRecordCard'
+import { duplicateRowLine, runDuplicateCard, runRecordCard, type RunRecordCard as RunRecordCardModel } from '../../lib/runRecordCard'
 import {
   buildReconciliationDiffRoute,
   buildReconciliationRunHistoryRoute,
@@ -1085,30 +1086,26 @@ interface RecordListRow {
   row: (typeof diffDetailRows.value)[number]
   card: RunRecordCardModel
   orderName: string
-  /** The read the card's Raw record fold shows: the row's, or every record of a duplicated key. */
-  raw: unknown
+  /** A duplicated key's record: its system and own id ("NetSuite SO1545178"), so the key's rows read apart. */
+  copyLine: string
 }
-// Aditi 2026-12-03 ("this finding is confusing"): the rows of one duplicated key are one record, listed once.
+// Aditi 2026-12-03: a duplicated key's records are one finding, so each of its rows draws the key's card ("Order in
+// NetSuite 2 times"); each is still its own row, named by its system and id, so a group's count is the rows it lists.
 const recordRows = computed<RecordListRow[]>(() => {
-  const listed: Array<Array<(typeof diffDetailRows.value)[number]>> = []
   const byKey = new Map<string, Array<(typeof diffDetailRows.value)[number]>>()
   diffDetailRows.value.forEach((row) => {
-    if (!row.duplicateSide) { listed.push([row]); return }
-    const same = byKey.get(row.recordId)
-    if (same) { same.push(row); return }
-    const rows = [row]
-    byKey.set(row.recordId, rows)
-    listed.push(rows)
+    if (row.duplicateSide) byKey.set(row.recordId, [...(byKey.get(row.recordId) ?? []), row])
   })
-  return listed.map((rows) => {
-    const row = rows[0]!
+  return diffDetailRows.value.map((row) => {
     const label = conclusionsEnabled.value ? row.conclusion?.label ?? '' : activeGroupLabel.value
-    const card = row.duplicateSide ? runDuplicateCard(rows, recordSystems.value, label) : runRecordCard(row, recordSystems.value, label)
+    const card = row.duplicateSide
+      ? runDuplicateCard(byKey.get(row.recordId) ?? [row], recordSystems.value, label)
+      : runRecordCard(row, recordSystems.value, label)
     return {
       row,
       card,
       orderName: row.orderName && !card.subject.endsWith(row.orderName) ? row.orderName : '',
-      raw: rows.length > 1 ? rows.map((copy) => copy.detailValue) : row.detailValue,
+      copyLine: row.duplicateSide ? duplicateRowLine(row, recordSystems.value) : '',
     }
   })
 })
