@@ -1,7 +1,7 @@
 // DAR-UI-138, DAR-OPS-029 U09. A query page's runs from this visit: the newest three, each with its files' preview, and
 // the words the Result step shows for them. Nothing here is saved; leaving the page clears them.
 import { computed, ref } from 'vue'
-import type { QueryError, QueryRun } from '../lib/api/scriptTypes'
+import type { QueryError, QueryFile, QueryOutcomeFile, QueryRun } from '../lib/api/scriptTypes'
 import { statusWords } from '../lib/scriptDeployment'
 import { formatClockTime } from '../lib/utils/date'
 import { countLabel } from '../lib/utils/strings'
@@ -30,6 +30,17 @@ export function rowsWords(count: number): string {
 export function cellText(value: unknown): string {
   if (value == null) return ''
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+/** DRP-188. A schedule outcome's file as a QueryFile: a preview's as it came, a send's from its full rows. */
+export function outcomeFile(file: QueryOutcomeFile): QueryFile {
+  const rows = file.rows ?? []
+  return {
+    name: file.name,
+    columns: file.columns ?? [],
+    rowCount: file.rowCount ?? rows.length,
+    previewRows: file.previewRows ?? rows.slice(0, 20),
+  }
 }
 
 /** "120 units · 9 ms · read orders 3": what the run cost and what it read. */

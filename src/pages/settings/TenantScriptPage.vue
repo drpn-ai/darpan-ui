@@ -226,7 +226,7 @@
               </button>
               <button
                 type="button"
-                class="app-icon-action app-icon-action--large"
+                class="app-icon-action"
                 aria-label="Run"
                 title="Run (⌘↵)"
                 data-testid="script-run"
@@ -260,21 +260,13 @@
               <p v-if="cell.run.summary" class="script-run__summary" data-testid="script-run-summary">{{ cell.run.summary }}</p>
               <p v-if="cell.run.nothing" class="script-run__summary">Nothing to send.</p>
               <p v-if="cell.run.invalid" class="script-run__summary">{{ cell.run.invalid }}</p>
-              <div v-for="file in cell.run.files" :key="file.name" class="script-run__file" data-testid="script-run-file">
-                <span class="script-run__file-name">{{ file.name }} · {{ rowsWords(file.rowCount) }}</span>
-                <div class="script-run__table-wrap">
-                  <table class="script-run__table">
-                    <thead>
-                      <tr><th v-for="column in file.columns" :key="column" scope="col">{{ column }}</th></tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="(row, rowIndex) in file.previewRows" :key="rowIndex" data-testid="script-run-preview-row">
-                        <td v-for="(value, valueIndex) in row" :key="valueIndex">{{ cellText(value) }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <QueryFilePreview
+                v-for="file in cell.run.files"
+                :key="file.name"
+                :file="file"
+                file-test-id="script-run-file"
+                row-test-id="script-run-preview-row"
+              />
             </template>
             <ul v-if="cell.run.logs?.length" class="script-run__logs" data-testid="script-run-logs">
               <li v-for="(line, lineIndex) in cell.run.logs" :key="lineIndex">{{ line }}</li>
@@ -415,6 +407,14 @@
               {{ preview.message || statusWords(preview.status) }}
             </p>
             <pre v-if="preview.result?.summary" class="script-preview-text" data-testid="script-preview-text">{{ preview.result.summary }}</pre>
+            <QueryFilePreview
+              v-for="file in previewFiles"
+              :key="file.name"
+              :file="file"
+              :limit="PREVIEW_ROWS"
+              file-test-id="script-preview-file"
+              row-test-id="script-preview-row"
+            />
           </template>
           <p v-if="!isOwner" class="section-note" data-testid="script-preview-owner-note">
             Only {{ savedSchedule?.ownerName || 'its owner' }} can send it now.
@@ -465,9 +465,11 @@
 // The read JSON stays the one source of truth: the popup's changes are written into it. One Save keeps the query and
 // its schedule together; the popups and the toggle only change this page until then. DAR-OPS-029 U09: the ask box
 // (useQueryAsk), this visit's runs (useQueryRuns) and the schedule (useQuerySchedule) live in their own composables.
+// DRP-188: the schedule's send preview shows each file the way Result does (QueryFilePreview), capped at 5 rows.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import QueryDataPopup from '../../components/settings/QueryDataPopup.vue'
+import QueryFilePreview from '../../components/settings/QueryFilePreview.vue'
 import AppCancelAction from '../../components/ui/AppCancelAction.vue'
 import AppDialog from '../../components/ui/AppDialog.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
@@ -483,7 +485,7 @@ import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
-import { cellText, queryErrorText as errorText, rowsWords, useQueryRuns } from '../../composables/useQueryRuns'
+import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../composables/useQueryRuns'
 import { querySchedules, useQuerySchedule } from '../../composables/useQuerySchedule'
 import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
@@ -536,6 +538,8 @@ const queryCatalog = {
 }
 
 const FUNCTIONS_DOCS_URL = 'https://developers.drpn.ai/tenant-queries/functions'
+/** DRP-188. The send preview shows each file's header and this many rows: enough to check the columns before Send now. */
+const PREVIEW_ROWS = 5
 /** A new query's name starts blank and shows this, muted, as its placeholder: it still has to be given. */
 const NEW_NAME = 'New query'
 /** A new query reads the tenant's first audit, so the example runs as it opens; blank only when the tenant has none. */
@@ -588,6 +592,7 @@ const activePopup = ref<Popup | null>(null)
 const popupBusy = ref(false)
 const popupError = ref('')
 const preview = ref<QueryScheduleOutcome | null>(null)
+const previewFiles = computed(() => (preview.value?.result?.files ?? []).map(outcomeFile))
 
 const { runs, errorLine, addRun, nextRunLabel } = useQueryRuns()
 const {
@@ -1185,50 +1190,6 @@ onMounted(() => {
 .script-run__summary {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.script-run__file {
-  display: grid;
-  gap: var(--space-0);
-  min-width: 0;
-}
-
-.script-run__file-name {
-  color: var(--text-soft);
-  font-size: var(--type-note-size);
-}
-
-/* A file's first 20 rows: the app table's header and rules, small and scrolling sideways. */
-.script-run__table-wrap {
-  max-height: 16rem;
-  overflow: auto;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-}
-
-.script-run__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--type-mono-copy-size);
-}
-
-.script-run__table th,
-.script-run__table td {
-  padding: var(--space-00) var(--space-1);
-  border-bottom: 1px solid var(--border-soft);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.script-run__table th {
-  position: sticky;
-  top: 0;
-  color: var(--text-muted);
-  font-size: var(--type-table-head-size);
-  font-weight: inherit;
-  letter-spacing: var(--type-table-head-tracking);
-  text-transform: uppercase;
-  background: var(--surface-2);
 }
 
 .script-run__logs {

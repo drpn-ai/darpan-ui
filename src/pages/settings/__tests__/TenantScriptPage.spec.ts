@@ -415,6 +415,55 @@ describe('TenantScriptPage (query)', () => {
     expect(text(other, 'script-preview-owner-note')).toBe('Only Aditi Patel can send it now.')
   })
 
+  it('the send preview shows each file\'s header and its first 5 rows, then how many more (DRP-188)', async () => {
+    const rows = Array.from({ length: 20 }, (_, index) => [`SKU-${index + 1}`, `LOC-${index + 1}`, index + 1])
+    runTenantQuerySchedule.mockResolvedValue({ outcome: { status: 'PREVIEW', message: 'Preview only: nothing was sent.',
+      result: { summary: '25 backordered SKUs at 18 locations', files: [
+        { name: 'backorders.csv', columns: ['sku', 'location', 'qty'], rowCount: 25, previewRows: rows },
+        { name: 'locations.csv', columns: ['location'], rowCount: 2, previewRows: [['LOC-1'], ['LOC-2']] },
+      ] } } })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-preview"]').trigger('click')
+    await flushPromises()
+
+    expect(text(wrapper, 'script-preview-text')).toBe('25 backordered SKUs at 18 locations')
+    const files = wrapper.findAll('[data-testid="script-preview-file"]')
+    expect(files).toHaveLength(2)
+    expect(files[0]!.text()).toContain('backorders.csv · 25 rows')
+    expect(files[0]!.findAll('th').map((th) => th.text())).toEqual(['sku', 'location', 'qty'])
+    const shown = files[0]!.findAll('[data-testid="script-preview-row"]')
+    expect(shown).toHaveLength(5)
+    expect(shown[0]!.findAll('td').map((td) => td.text())).toEqual(['SKU-1', 'LOC-1', '1'])
+    expect(shown[4]!.findAll('td').map((td) => td.text())).toEqual(['SKU-5', 'LOC-5', '5'])
+    expect(files[0]!.find('[data-testid="query-file-more"]').text()).toBe('… 20 more rows')
+    expect(files[1]!.findAll('[data-testid="script-preview-row"]')).toHaveLength(2)
+    expect(files[1]!.find('[data-testid="query-file-more"]').exists()).toBe(false)
+  })
+
+  it('after Send now the popup still previews the files the send returned, rows and all (DRP-188)', async () => {
+    runTenantQuerySchedule
+      .mockResolvedValueOnce({ outcome: { status: 'PREVIEW', message: 'Preview only.', result: { summary: '7 rows', files: [] } } })
+      .mockResolvedValueOnce({ outcome: { status: 'OK', message: 'Sent.', result: { summary: '7 rows',
+        files: [{ name: 'out.csv', columns: ['n'], rows: [[1], [2], [3], [4], [5], [6], [7]] }] } } })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-preview"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="script-send-now"]').trigger('click')
+    await flushPromises()
+    const file = wrapper.find('[data-testid="script-preview-file"]')
+    expect(file.text()).toContain('out.csv · 7 rows')
+    expect(file.findAll('[data-testid="script-preview-row"]')).toHaveLength(5)
+    expect(file.find('[data-testid="query-file-more"]').text()).toBe('… 2 more rows')
+  })
+
+  it('the preview and run icons are the same shared icon action, one size (DRP-188)', async () => {
+    const wrapper = await mountPage()
+    const previewIcon = wrapper.get('[data-testid="script-preview"]')
+    const runIcon = wrapper.get('[data-testid="script-run"]')
+    expect(previewIcon.classes()).toEqual(['app-icon-action'])
+    expect(runIcon.classes()).toEqual(previewIcon.classes())
+  })
+
   it('a new query with a schedule saves both before it moves to its own page', async () => {
     route.params = {}
     listTenantQuerySchedules.mockResolvedValue({ schedules: [], timeZone: 'UTC' })

@@ -171,10 +171,19 @@ export interface SaveTenantQueryScheduleResponse {
   schedule: TenantQuerySchedule
 }
 
+/** A preview's file is a QueryFile (rowCount, the first 20 rows); a send's is the script's own file, every row in rows. */
+export interface QueryOutcomeFile {
+  name: string
+  columns?: string[] | null
+  rowCount?: number | null
+  previewRows?: unknown[][] | null
+  rows?: unknown[][] | null
+}
+
 export interface QueryScheduleOutcome {
   status: QueryRunStatus | string
   message: string | null
-  result?: { summary?: string | null; files?: { name: string; rows?: unknown[][] }[] } | null
+  result?: { summary?: string | null; files?: QueryOutcomeFile[] } | null
   readCounts?: Record<string, number> | null
 }
 
