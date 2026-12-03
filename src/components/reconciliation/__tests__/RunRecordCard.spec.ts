@@ -55,17 +55,27 @@ describe('RunRecordCard', () => {
     expect(wrapper.findAll('details').map((fold) => fold.attributes('data-testid'))).toEqual(['run-record-raw'])
   })
 
-  it('asks the open question where the mockup says Do this; stop flagging emits the filter, keep flagging only hides it', async () => {
+  it('asks the open question where the mockup says Do this; leave these out emits the filter, keep reporting only hides it', async () => {
     const suggestedFilter = { fileSide: 'FILE_1' as const, fieldExpression: 'facilityId', operator: 'EXCLUDE_IN' as const, values: ['_NA_'] }
     const wrapper = mount(RunRecordCard, {
-      props: { card, rawValue: null, conclusion: { ...exchange, question: { text: 'Should gift-card-only orders reach NetSuite?', count: 37, suggestedFilter } } },
+      props: { card, rawValue: null, canLeaveOut: true, conclusion: { ...exchange, question: { text: 'Should gift-card-only orders reach NetSuite?', count: 37, suggestedFilter } } },
     })
     const decide = wrapper.get('[data-testid="conclusion-decision"]')
     expect(decide.text()).toContain('Decide')
+    expect(wrapper.get('[data-testid="conclusion-stop-flagging"]').text()).toBe('Leave these out ›')
+    expect(wrapper.get('[data-testid="conclusion-keep-flagging"]').text()).toBe('Keep reporting them')
     expect(decide.text()).toContain('Should gift-card-only orders reach NetSuite? 37 in this run.')
     await wrapper.get('[data-testid="conclusion-stop-flagging"]').trigger('click')
     expect(wrapper.emitted('stopFlagging')?.[0]?.[0]).toMatchObject({ suggestedFilter })
     await wrapper.get('[data-testid="conclusion-keep-flagging"]').trigger('click')
+    expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
+  })
+
+  // Aditi 2026-12-03 ("dont really understand this"): a question nobody here can act on is not asked.
+  it('asks nothing when the reader cannot leave these out', () => {
+    const wrapper = mount(RunRecordCard, {
+      props: { card, rawValue: null, canLeaveOut: false, conclusion: { ...exchange, question: { text: 'Did the exchange reach NetSuite?' } } },
+    })
     expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
   })
 

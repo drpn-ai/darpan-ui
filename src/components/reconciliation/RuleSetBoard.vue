@@ -1504,7 +1504,7 @@ watch([orderedRules, file1Fields, file2Fields], () => {
 watch(rules, syncRulesToDraft, { deep: true })
 
 /**
- * DAR-UI-044: a run result's "Stop flagging in rules board" arrives here as a pending exclusion. It
+ * DAR-UI-044: a run result's "Leave these out" arrives here as a pending exclusion. It
  * opens the editor pre-filled once the fields have loaded; nothing is written until the operator
  * applies it, so the filter is seen and confirmed where every other filter lives.
  */

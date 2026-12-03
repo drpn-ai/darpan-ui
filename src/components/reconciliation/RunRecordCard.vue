@@ -61,18 +61,20 @@
       </div>
     </dl>
 
-    <!-- The run's open question, where the mockup puts "Do this": what to decide about records like this one. -->
-    <div v-if="conclusion?.question && !decisionDismissed" class="run-record-decide" data-testid="conclusion-decision">
+    <!-- The run's open question, where the mockup puts "Do this": whether records like this one belong in the run at all.
+         Aditi 2026-12-03 ("dont really understand this"): the answers say what they do, and the box shows only to someone who
+         can act on it (the question carries a filter and the reader may edit the run). -->
+    <div v-if="conclusion?.question && canLeaveOut && !decisionDismissed" class="run-record-decide" data-testid="conclusion-decision">
       <span v-explain="'runDecide'" class="micro-label">Decide</span>
       <div class="run-record-decide-body">
         <p class="run-record-decide-text">{{ questionText }}</p>
         <div class="run-record-decide-actions">
           <button type="button" class="run-record-text-action" data-testid="conclusion-stop-flagging" @click="emit('stopFlagging', conclusion.question)">
-            Stop flagging in rules board ›
+            Leave these out ›
           </button>
-          <!-- "Keep flagging" saves nothing: the question comes back on the next run. -->
+          <!-- "Keep reporting them" saves nothing: the question comes back on the next run. -->
           <button type="button" class="run-record-text-action" data-testid="conclusion-keep-flagging" @click="decisionDismissed = true">
-            Keep flagging
+            Keep reporting them
           </button>
         </div>
       </div>
@@ -120,6 +122,8 @@ const props = defineProps<{
   /** Clock time the sync pulse had flagged this order at, before the run started (DAR-BE-328). */
   pulseFlag?: string
   pulseRoute?: RouteLocationRaw
+  /** The question's filter can be applied by this reader: it carries one and the reader may edit the run's settings. */
+  canLeaveOut?: boolean
   /** DAR-BE-450. Whether the backend keeps acknowledgements (an older one does not: no badge, no icon). */
   canAcknowledge?: boolean
   acknowledgement?: RunRecordAcknowledgement | null

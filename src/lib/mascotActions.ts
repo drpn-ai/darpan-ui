@@ -118,15 +118,15 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'folds it away. Only one row opens at a time, so opening another would have closed this one anyway.',
   },
   'stop-flagging-in-rules-board': {
-    names: ['stop flagging in rules board ›'],
+    names: ['leave these out ›'],
     controls: ['conclusion-stop-flagging'],
-    title: 'Stop flagging in rules board',
-    body: 'opens the rules board with the exclusion already filled in. Nothing changes until you apply it there, and only future runs skip these.',
+    title: 'Leave these out',
+    body: "opens the run's filters with this one filled in. Nothing changes until you save it there, and only future runs skip records like this.",
   },
   'keep-flagging': {
-    names: ['keep flagging'],
+    names: ['keep reporting them'],
     controls: ['conclusion-keep-flagging'],
-    title: 'Keep flagging',
+    title: 'Keep reporting them',
     body: 'hides the question for now and records nothing. The same findings, and the same question, come back on the next run.',
   },
   'raw-record': {

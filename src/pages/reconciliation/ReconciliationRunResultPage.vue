@@ -344,6 +344,7 @@
             :conclusion="activeRecord.row.conclusion"
             :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
             :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
+            :can-leave-out="canOpenRunSettings && Boolean(activeRecord.row.conclusion?.question?.suggestedFilter)"
             :can-acknowledge="recordStateCounts !== null && Boolean(savedRunId)"
             :acknowledgement="activeRecord.row.acknowledgement ?? null"
             :remind-days="remindDays"
@@ -1139,7 +1140,7 @@ function openRunSettings(): Promise<void> {
 }
 
 /**
- * DAR-UI-044: "Stop flagging in rules board" opens the same rule-set draft run settings does, hands
+ * DAR-UI-044: "Leave these out" (once "Stop flagging in rules board") opens the same rule-set draft run settings does, hands
  * the board the suggested exclusion, and lands on the board itself. Nothing is saved here; the
  * operator confirms the filter where every other filter lives.
  */

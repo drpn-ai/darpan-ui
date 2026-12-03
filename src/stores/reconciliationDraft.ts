@@ -52,7 +52,7 @@ export const useReconciliationDraftStore = defineStore('reconciliationDraft', ()
   const _automationDraftState = ref<ReconciliationAutomationDraftState | null>(persisted?.automationDraftState ?? null)
   const _ruleSetDraftState = ref<ReconciliationRuleSetDraftState | null>(persisted?.ruleSetDraftState ?? null)
   const _workflowOrigin = ref<WorkflowOrigin | null>(null)
-  // DAR-UI-044: the exclusion a run result's "Stop flagging in rules board" hands to the board. One-shot
+  // DAR-UI-044: the exclusion a run result's "Leave these out" hands to the board. One-shot
   // and deliberately NOT persisted: a reload must not reopen an editor the operator already left.
   const _pendingExclusion = ref<RunConclusionSuggestedFilter | null>(null)
 

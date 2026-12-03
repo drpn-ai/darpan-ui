@@ -278,7 +278,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   // DAR-UI-172: the record card's open question, where an audit finding says what to do.
   runDecide: {
     title: 'Decide',
-    body: 'a question this run cannot settle for you: whether records like this one should be flagged at all. Your answer only changes future runs.',
+    body: 'a question this run cannot settle for you: whether records like this one belong in the run at all. Leave them out and only future runs skip them.',
   },
   // DAR-UI-172: the picked step on Run health.
   stepTook: {
@@ -370,7 +370,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   conclusionDecision: {
     title: 'Needs a decision',
-    body: 'a cause Darpan thinks may be expected, not a fault. Stop flagging it in the rules board, or keep flagging and it shows up again next run.',
+    body: 'a cause Darpan thinks may be expected, not a fault. Leave records like it out of the run, or keep reporting them and it shows up again next run.',
   },
   lifecycleNotFinding: {
     title: 'Not a finding',
@@ -1153,6 +1153,22 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   changeBacktest: {
     title: 'Backtest',
     body: 'how today’s findings would move under this change: which would close and which would stay. Nothing is applied to get it.',
+  },
+  // DAR-UI-173. A disabled action answers with the access it asks for (data-needs), never by a heading's words.
+  needsRunAccess: {
+    title: 'Needs run access',
+    body: 'your role here reads results but starts nothing. A tenant admin can make you a tenant user or editor; the server checks the same line.',
+    byDirectiveOnly: true,
+  },
+  needsEditAccess: {
+    title: 'Needs edit access',
+    body: 'this changes the tenant’s setup, which takes an editor or a tenant admin. If it should be yours, a tenant admin can change your role.',
+    byDirectiveOnly: true,
+  },
+  needsTenantAdmin: {
+    title: 'Tenant admins only',
+    body: 'this acts for the whole tenant, so only a tenant admin can. Ask one to do it, or to make you one.',
+    byDirectiveOnly: true,
   },
 })
 
