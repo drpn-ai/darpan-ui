@@ -5,6 +5,23 @@ import { countLabel } from './utils/strings'
 
 const DEFAULT_RESULT_LIMIT = 6
 
+/** Every "Edit SFTP: …" entry's id starts with this, so the shell can gate them as one. */
+export const SFTP_SERVER_ACTION_ID_PREFIX = 'data-sftp-server'
+
+/** The tenant access an action asks for (DAR-UI-173), as the `data-needs` value the mascot reads. */
+export type CommandNeeds = 'run' | 'edit' | 'tenant-admin'
+
+/**
+ * A palette entry the role may not be able to take (DAR-UI-173). It stays listed: `disabled` draws it greyed and makes
+ * it unpickable, `needs` names the access it asks for.
+ */
+export type GatedCommandAction = CommandAction & { disabled?: boolean; needs?: CommandNeeds }
+
+/** Marks `action` as needing `needs`; disabled when the role lacks it, still listed either way. */
+export function gateCommandAction(action: CommandAction, needs: CommandNeeds, allowed: boolean): GatedCommandAction {
+  return { ...action, needs, disabled: !allowed }
+}
+
 function toIdSegment(value: string): string {
   return value
     .toLowerCase()
@@ -74,7 +91,7 @@ export function buildSftpServerCommandActions(
     })
 
     return {
-      id: buildActionId('data-sftp-server', [server.sftpServerId]),
+      id: buildActionId(SFTP_SERVER_ACTION_ID_PREFIX, [server.sftpServerId]),
       label: `Edit SFTP: ${label}`,
       description: describeSftpServer(server),
       group: 'Data',

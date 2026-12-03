@@ -1585,19 +1585,21 @@ label > span {
   height: 1.35rem;
 }
 
-.app-icon-action:hover,
-.app-table__icon-action:hover {
+.app-icon-action:hover:not(:disabled, [aria-disabled='true']),
+.app-table__icon-action:hover:not(:disabled, [aria-disabled='true']) {
   border-color: color-mix(in oklab, var(--accent) 42%, var(--border));
   background: color-mix(in oklab, var(--surface) 84%, var(--accent));
   color: var(--text);
 }
 
+/* DAR-UI-173: an action the role can't take stays on the page, disabled. It keeps the pointer (no pointer-events: none)
+   so hovering it still reaches the mascot, which says what access it needs; the hover rules above skip it instead. */
 .app-icon-action:disabled,
 .app-table__icon-action:disabled,
-.app-icon-action[aria-disabled='true'] {
+.app-icon-action[aria-disabled='true'],
+.static-page-action-tile[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
-  pointer-events: none;
 }
 
 .app-icon-action--danger,
@@ -1605,8 +1607,8 @@ label > span {
   color: color-mix(in oklab, var(--danger) 82%, var(--text));
 }
 
-.app-icon-action--danger:hover,
-.app-table__icon-action--danger:hover {
+.app-icon-action--danger:hover:not(:disabled, [aria-disabled='true']),
+.app-table__icon-action--danger:hover:not(:disabled, [aria-disabled='true']) {
   border-color: color-mix(in oklab, var(--danger) 42%, var(--border));
   background: color-mix(in oklab, var(--surface) 84%, var(--danger));
   color: var(--danger);

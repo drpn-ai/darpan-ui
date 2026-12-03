@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 
 const route = vi.hoisted(() => ({
   params: { omsRestSourceConfigId: 'krewe-oms' } as Record<string, string>,
@@ -120,6 +121,15 @@ function dashboardListResponse() {
 }
 
 describe('OmsRestSourceDashboardPage', () => {
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.params = { omsRestSourceConfigId: 'krewe-oms' }
     route.fullPath = '/settings/hotwax/auth/krewe-oms'
@@ -383,7 +393,7 @@ describe('OmsRestSourceDashboardPage', () => {
     expect(wrapper.text()).not.toContain('No available endpoints')
   })
 
-  it('keeps the dashboard readable but hides the edit icon for view-only users', async () => {
+  it('keeps the dashboard readable with the edit and delete icons disabled for view-only users', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -411,8 +421,13 @@ describe('OmsRestSourceDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Krewe HotWax')
-    expect(wrapper.find('[data-testid="oms-auth-edit-action"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="delete-oms-rest-source"]').exists()).toBe(false)
+    const editAction = wrapper.get('[data-testid="oms-auth-edit-action"]')
+    expect(editAction.attributes('aria-disabled')).toBe('true')
+    expect(editAction.attributes('href')).toBeUndefined()
+    expect(editAction.attributes('data-needs')).toBe('run')
+    const deleteAction = wrapper.get('[data-testid="delete-oms-rest-source"]')
+    expect(deleteAction.attributes('disabled')).toBeDefined()
+    expect(deleteAction.attributes('data-needs')).toBe('run')
     expect(wrapper.find('[data-testid="back-oms-rest-source"]').exists()).toBe(true)
     // No separate list action: back already returns to /settings/hotwax, and the Shopify
     // dashboard has no such button — the two detail pages carry the same footer.
@@ -482,7 +497,7 @@ describe('OmsRestSourceDashboardPage', () => {
     expect(wrapper.get('[data-check-key="reachable"]').attributes('data-check-status')).toBe('SKIP')
   })
 
-  it('hides the diagnostics action from a read-only tenant', async () => {
+  it('disables the diagnostics action for a read-only tenant', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -494,7 +509,9 @@ describe('OmsRestSourceDashboardPage', () => {
     const wrapper = mount(OmsRestSourceDashboardPage)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="diagnose-oms-rest-source"]').exists()).toBe(false)
+    const diagnose = wrapper.get('[data-testid="diagnose-oms-rest-source"]')
+    expect(diagnose.attributes('disabled')).toBeDefined()
+    expect(diagnose.attributes('data-needs')).toBe('run')
   })
   it('blurs the page behind the popup, matching every other popup in the app', async () => {
     // The app never dims behind a popup: it blurs and fades the page itself. The popup is an AppDialog, which puts a

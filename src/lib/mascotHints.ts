@@ -128,8 +128,9 @@ export const MASCOT_HINTS: Readonly<Record<string, readonly Hint[]>> = Object.fr
      Written from the components, not from the testid names. Three structural facts
      shape every line here. A create/edit pair is TWO routes over ONE component, so the
      route key already separates them and `when` is spent only on controls that are
-     conditional WITHIN a route. Every create action is gated on canEditTenantSettings,
-     so a hint naming one is silent for a reader who could not act on it anyway. And a
+     conditional WITHIN a route. A create action a role can't take is on the page but
+     disabled (DAR-UI-173), and hintsFor treats it as absent, so a hint naming one is
+     silent for a reader who could not act on it anyway. And a
      create wizard asks one question per card, saving only on the last — `wizard-next`
      is on screen for exactly the steps before that. */
 
@@ -277,5 +278,15 @@ export function hintsFor(routeName: string | null | undefined, root: ParentNode)
   })
   // Data hints join by sequence (a bundled hint's is its position times ten); a tie keeps the bundled one first.
   const merged = [...bundled, ...dataHints(routeName)].sort((a, b) => a.sequence - b.sequence)
-  return merged.filter((hint) => !hint.when || root.querySelector(hint.when) !== null).map((hint) => hint.text)
+  return merged.filter((hint) => !hint.when || offerable(root.querySelector(hint.when))).map((hint) => hint.text)
+}
+
+/**
+ * DAR-UI-173: an action the role can't take stays on the page, disabled and marked with data-needs. A hint about it
+ * would invite a reader to something they can't do, so such a control counts as absent; hovering it still says why.
+ */
+function offerable(el: Element | null): boolean {
+  if (!el) return false
+  if (!el.hasAttribute('data-needs')) return true
+  return !((el as HTMLButtonElement).disabled === true || el.getAttribute('aria-disabled') === 'true')
 }

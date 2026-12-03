@@ -21,6 +21,28 @@ describe('EmptyState', () => {
     expect(wrapper.classes()).toContain('empty-state--cta')
   })
 
+  // DAR-UI-173. An action the role can't take stays on the page, disabled, naming the access it asks for.
+  it('keeps a disabled CTA on the page with no link to follow and the access it needs', async () => {
+    const onClick = vi.fn()
+    const link = mount(EmptyState, {
+      props: { title: 'No runs available', action: { label: 'Create a run', to: { name: 'reconciliation-create' }, disabled: true, needs: 'edit' } },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(link.findComponent(RouterLinkStub).exists()).toBe(false)
+    const anchor = link.get('a.empty-state__action')
+    expect(anchor.attributes('aria-disabled')).toBe('true')
+    expect(anchor.attributes('href')).toBeUndefined()
+    expect(anchor.attributes('data-needs')).toBe('edit')
+
+    const button = mount(EmptyState, {
+      props: { title: 'No runs available', action: { label: 'Retry', onClick, disabled: true, needs: 'run' } },
+    }).get('button.empty-state__action')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('data-needs')).toBe('run')
+    await button.trigger('click')
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
   it('renders a RouterLink CTA when action.to is given', () => {
     const wrapper = mount(EmptyState, {
       props: {

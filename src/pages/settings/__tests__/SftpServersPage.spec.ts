@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   fullPath: '/settings/sftp',
@@ -18,11 +18,13 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
+}))
+
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -79,6 +81,15 @@ import { declarationsFor, rootTokens } from '../../../test/cssRules'
 const STYLE = 'src/style.css'
 
 describe('SftpServersPage', () => {
+  // AppActionLink (DAR-UI-173) renders RouterLink as a global component, so the stub is registered globally too.
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.fullPath = '/settings/sftp'
     listSftpServers.mockReset()
@@ -119,13 +130,17 @@ describe('SftpServersPage', () => {
     expect(wrapper.findAll('[data-testid="sftp-server-tile"]')).toHaveLength(1)
 
     const calls = listSftpServers.mock.calls.length
-    await binned.get('[data-testid="settings-restore-action"]').trigger('click')
+    const restore = binned.get('[data-testid="settings-restore-action"]')
+    expect(restore.attributes('disabled')).toBeUndefined()
+    expect(restore.attributes('data-needs')).toBe('run')
+    await restore.trigger('click')
     await flushPromises()
     expect(restoreSftpServer).toHaveBeenCalledWith({ sftpServerId: 'binned-one' })
     expect(listSftpServers.mock.calls.length).toBeGreaterThan(calls)
   })
 
-  it('offers no Restore to a member who cannot manage connections', async () => {
+  // DAR-UI-173: Restore stays on the binned tile for a member who cannot manage connections, disabled.
+  it('shows Restore disabled to a member who cannot manage connections', async () => {
     authState.sessionInfo = { ...authState.sessionInfo, canEditActiveTenantData: false }
     listSftpServers.mockResolvedValue({
       ok: true, messages: [], errors: [],
@@ -137,7 +152,12 @@ describe('SftpServersPage', () => {
     await flushPromises()
     await wrapper.get('[data-testid="settings-show-archived"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="settings-archived-tile"]').find('[data-testid="settings-restore-action"]').exists()).toBe(false)
+    const restore = wrapper.get('[data-testid="settings-archived-tile"]').get('[data-testid="settings-restore-action"]')
+    expect(restore.attributes('disabled')).toBeDefined()
+    expect(restore.attributes('data-needs')).toBe('run')
+    await restore.trigger('click')
+    await flushPromises()
+    expect(restoreSftpServer).not.toHaveBeenCalled()
   })
 
   it('renders saved SFTP records as dashboard tiles and links the primary action to the workflow', async () => {
@@ -254,7 +274,7 @@ describe('SftpServersPage', () => {
     })
   })
 
-  it('renders saved records without create affordances for a view-only active tenant', async () => {
+  it('renders saved records with the create action disabled for a view-only active tenant', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -285,7 +305,10 @@ describe('SftpServersPage', () => {
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="sftp-server-tile"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="sftp-create-action"]').exists()).toBe(false)
+    const create = wrapper.get('[data-testid="sftp-create-action"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('run')
     expect(wrapper.find('[data-testid="sftp-empty-create-action"]').exists()).toBe(false)
   })
 

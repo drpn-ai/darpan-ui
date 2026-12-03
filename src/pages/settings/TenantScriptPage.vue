@@ -26,7 +26,7 @@
     <template v-if="draft">
       <StaticFactStrip :facts="facts" test-id="script-facts" @open="openSchedule" />
 
-      <form v-if="canEdit && agentReady" class="script-ask" @submit.prevent="ask">
+      <form v-if="agentReady" class="script-ask" @submit.prevent="ask">
         <label class="script-ask__field">
           <span v-explain="'scriptAsk'" class="workflow-context-label">Ask</span>
           <input
@@ -36,15 +36,17 @@
             placeholder="Which orders have been backordered for more than 3 days?"
             aria-label="Ask for a query"
             data-testid="script-ask"
-            :disabled="busy"
+            data-needs="edit"
+            :disabled="!canEdit || busy"
           >
         </label>
         <button
           type="submit"
           class="user-settings-control"
           data-testid="script-ask-send"
+          data-needs="edit"
           :aria-busy="asking ? 'true' : undefined"
-          :disabled="busy || !askText.trim()"
+          :disabled="!canEdit || busy || !askText.trim()"
         >
           Ask
         </button>
@@ -87,13 +89,13 @@
                 <AppIcon name="code" />
               </button>
               <button
-                v-if="canEdit"
                 type="button"
                 class="app-icon-action"
                 aria-label="Add data"
                 title="Add data"
                 data-testid="script-read-add"
-                :disabled="busy || !readParse.ok || readInputs.length >= MAX_INPUTS"
+                data-needs="edit"
+                :disabled="!canEdit || busy || !readParse.ok || readInputs.length >= MAX_INPUTS"
                 @click="openData(null)"
               >
                 <AppIcon name="plus" />
@@ -126,13 +128,13 @@
               </span>
             </p>
             <button
-              v-if="canEdit"
               type="button"
               class="app-icon-action query-read__remove"
               :aria-label="`Remove input ${row.name}`"
               :title="`Remove input ${row.name}`"
               data-testid="script-read-remove"
-              :disabled="busy"
+              data-needs="edit"
+              :disabled="!canEdit || busy"
               @click="removeInput(index)"
             >
               <AppIcon name="trash" />
@@ -148,6 +150,7 @@
           spellcheck="false"
           aria-label="Read (JSON)"
           data-testid="script-read"
+          data-needs="edit"
           :disabled="!canEdit || saving"
           @keydown.enter.meta.prevent="runDraft"
           @keydown.enter.ctrl.prevent="runDraft"
@@ -192,6 +195,7 @@
             autocomplete="off"
             aria-label="Script"
             data-testid="script-body"
+            data-needs="edit"
             :disabled="!canEdit || saving"
             @keydown.enter.meta.prevent="runDraft"
             @keydown.enter.ctrl.prevent="runDraft"
@@ -208,13 +212,14 @@
             </h2>
             <span class="query-step__actions">
               <button
-                v-if="savedSchedule && canSchedule"
+                v-if="savedSchedule"
                 type="button"
                 class="app-icon-action"
                 aria-label="Preview send"
                 title="Preview send"
                 data-testid="script-preview"
-                :disabled="busy"
+                data-needs="tenant-admin"
+                :disabled="!canSchedule || busy"
                 @click="openPreview"
               >
                 <AppIcon name="eye" />
@@ -225,6 +230,7 @@
                 aria-label="Run"
                 title="Run (⌘↵)"
                 data-testid="script-run"
+                data-needs="edit"
                 :aria-busy="running ? 'true' : undefined"
                 :disabled="!canEdit || busy || !draft.scriptBody.trim()"
                 @click="runDraft"
@@ -304,16 +310,24 @@
           <AppIcon name="back" />
         </RouterLink>
         <!-- Pressable without a name, so pressing it can say what is missing (the mascot reads this anchor). -->
-        <span v-if="canEdit && draft" class="script-save" :data-testid="nameMissing ? 'script-save-blocked' : undefined">
-          <AppSaveAction label="Save query" test-id="script-save" :dirty="dirty" :disabled="busy" @click="save" />
+        <span v-if="draft" class="script-save" :data-testid="nameMissing ? 'script-save-blocked' : undefined">
+          <AppSaveAction
+            label="Save query"
+            test-id="script-save"
+            data-needs="edit"
+            :dirty="dirty"
+            :disabled="!canEdit || busy"
+            @click="save"
+          />
         </span>
         <button
-          v-if="canEdit && draft?.tenantQueryId"
+          v-if="draft?.tenantQueryId"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger"
           aria-label="Delete query"
           data-testid="script-delete"
-          :disabled="busy"
+          data-needs="edit"
+          :disabled="!canEdit || busy"
           @click="openPopup('delete')"
         >
           <AppIcon name="trash" />

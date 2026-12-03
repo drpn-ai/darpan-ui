@@ -1,10 +1,11 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { route, replace, push } = vi.hoisted(() => ({
+const { route, replace, push, routerLinkStub } = vi.hoisted(() => ({
   route: { params: { audit: 'month-close' }, query: {} as Record<string, string | undefined> },
   replace: vi.fn(),
   push: vi.fn(),
+  routerLinkStub: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
 }))
 vi.mock('vue-router', async () => {
   const { reactive: r } = await import('vue')
@@ -12,7 +13,7 @@ vi.mock('vue-router', async () => {
   return {
     useRoute: () => reactiveRoute,
     useRouter: () => ({ replace, push }),
-    RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+    RouterLink: routerLinkStub,
   }
 })
 vi.mock('../../../lib/api/facade', () => ({
@@ -115,6 +116,15 @@ const findingDocument = {
   },
   access: { mode: 'read-only', note: '' },
 }
+
+// DAR-UI-173: AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+const previousComponents = config.global.components
+beforeAll(() => {
+  config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+})
+afterAll(() => {
+  config.global.components = previousComponents
+})
 
 beforeEach(() => {
   // DAR-UI-170: the report's first draw is cached per tab; each test starts from an empty cache.
@@ -1170,6 +1180,8 @@ describe('AuditReportPage', () => {
     expect(w.get('.audit-hero-title').find('[data-testid="audit-run-button"]').exists()).toBe(true)
     const play = w.get('[data-testid="audit-run-button"]')
     expect(play.attributes('aria-label')).toBe('Run audit')
+    expect(play.attributes('aria-disabled')).toBeUndefined()
+    expect(play.attributes('data-needs')).toBe('run')
     expect(JSON.parse(play.attributes('data-to') ?? '{}')).toEqual({ name: 'audit-run-start', params: { audit: 'month-close' }, query: {} })
     const gear = w.get('[data-testid="audit-settings-button"]')
     expect(gear.attributes('aria-label')).toBe('Audit settings')
@@ -1327,16 +1339,49 @@ describe('AuditReportPage', () => {
     expect(w.find('[data-testid="audit-tab-agent"]').exists()).toBe(false)
   })
 
-  // DAR-BE-292: a view-only member sees the report and the finding, with no play, Resolve or Retry.
-  it('offers no play, Resolve or Retry without run access', async () => {
+  // DAR-BE-292: a view-only member sees the report and the finding; DAR-UI-173: play, Retry and Resolve stay, disabled.
+  it('keeps play, Retry and Resolve on the page, disabled, without run access', async () => {
     permissions.canRunActiveTenantReconciliation = false
     liveRoute.query = { category: 'orders', statement: 'R2', finding: 'F-1' }
     const w = mount(AuditReportPage)
     await flushPromises()
     expect(w.find('[data-testid="audit-finding-headline"]').exists()).toBe(true)
-    expect(w.find('[data-testid="audit-run-button"]').exists()).toBe(false)
-    expect(w.find('[data-testid="audit-verify-finding"]').exists()).toBe(false)
-    expect(w.getComponent(AuditColumns).props('retryable')).toBe(false)
+    const play = w.get('[data-testid="audit-run-button"]')
+    expect(play.attributes('aria-disabled')).toBe('true')
+    expect(play.attributes('href')).toBeUndefined()
+    expect(play.attributes('data-to')).toBeUndefined()
+    expect(play.attributes('data-needs')).toBe('run')
+    expect(play.attributes('aria-label')).toBe('Run audit')
+    const resolve = w.get('[data-testid="audit-verify-finding"]')
+    expect(resolve.attributes('disabled')).toBeDefined()
+    expect(resolve.attributes('data-needs')).toBe('run')
+    expect(w.getComponent(AuditColumns).props('canResolve')).toBe(false)
+  })
+
+  // DAR-UI-173: on today's morning, Retry shows whatever the role; without run access it is disabled and submits nothing.
+  it('keeps Retry on today\'s check that did not run, disabled, without run access', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-08T18:00:00Z'))
+    try {
+      permissions.canRunActiveTenantReconciliation = false
+      const doc = report()
+      const r2 = doc.categories.orders!.statements.R2!
+      r2.status = 'notRun'
+      r2.checks = [{ ...r2.checks[0]!, status: 'notRun', reason: 'The compare failed: UNRESOLVED_COLUMN' }]
+      f.getAuditReport.mockResolvedValue({ ok: true, report: doc } as never)
+      const w = mount(AuditReportPage)
+      await flushPromises()
+      expect(w.getComponent(AuditColumns).props('retryable')).toBe(true)
+      const retry = w.get('[data-testid="audit-retry-check-invoices-without-etail-id"]')
+      expect(retry.attributes('disabled')).toBeDefined()
+      expect(retry.attributes('data-needs')).toBe('run')
+      await retry.trigger('click')
+      await flushPromises()
+      expect(f.retryAuditCheck).not.toHaveBeenCalled()
+      w.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('puts the agent in a tab beside the finding, kept in the URL, with this audit, the open finding and the right to approve', async () => {
@@ -1998,13 +2043,20 @@ describe('AuditReportPage', () => {
       expect(w.get('[data-testid="audit-recheck-error"]').text()).toContain('Statement R2 is not part of audit month-close.')
     })
 
-    it('is not offered without run access', async () => {
+    it('stays on the page, disabled, without run access (DAR-UI-173)', async () => {
       permissions.canRunActiveTenantReconciliation = false
       liveRoute.query = { category: 'orders', statement: 'R2' }
       const w = mount(AuditReportPage)
       await flushPromises()
-      expect(w.find('[data-testid="audit-recheck-statement"]').exists()).toBe(false)
-      expect(w.find('[data-testid="audit-recheck-report"]').exists()).toBe(false)
+      const recheck = w.get('[data-testid="audit-recheck-statement"]')
+      expect(recheck.attributes('disabled')).toBeDefined()
+      expect(recheck.attributes('data-needs')).toBe('run')
+      await recheck.trigger('click')
+      const all = w.get('[data-testid="audit-recheck-report"]')
+      expect(all.attributes('disabled')).toBeDefined()
+      expect(all.attributes('data-needs')).toBe('run')
+      await all.trigger('click')
+      expect(f.verifyAuditFindings).not.toHaveBeenCalled()
     })
   })
 })

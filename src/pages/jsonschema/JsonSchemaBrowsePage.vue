@@ -45,30 +45,35 @@
         Showing {{ schemaCards.length }} of {{ totalSchemaCount }} schemas.
       </p>
 
-      <RouterLink
-        v-if="canEditTenantSettings && schemaCards.length === 0 && !loading && !error"
+      <AppActionLink
+        v-if="schemaCards.length === 0 && !loading && !error"
         :to="createSchemaRoute"
+        :disabled="!canEditTenantSettings"
+        needs="edit"
         class="static-page-action-tile static-page-action-tile--inline"
         data-testid="schema-library-empty-create"
       >
         Create New Schema
-      </RouterLink>
+      </AppActionLink>
     </StaticPageSection>
 
-    <RouterLink
-      v-if="canEditTenantSettings && schemaCards.length > 0"
+    <AppActionLink
+      v-if="schemaCards.length > 0"
       :to="createSchemaRoute"
+      :disabled="!canEditTenantSettings"
+      needs="edit"
       class="static-page-action-tile"
       data-testid="schema-library-create"
     >
       Create New Schema
-    </RouterLink>
+    </AppActionLink>
   </StaticPageFrame>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'

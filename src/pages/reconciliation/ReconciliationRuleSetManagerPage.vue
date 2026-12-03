@@ -26,11 +26,12 @@
         <div class="ruleset-manager-section-header section-header-row">
           <h2 class="static-page-section-heading">Filters</h2>
           <button
-            v-if="canEditTenantSettings"
             type="button"
             class="app-icon-action ruleset-manager-section-edit"
             data-testid="ruleset-manager-edit-filters"
+            data-needs="edit"
             aria-label="Edit filters"
+            :disabled="!canEditTenantSettings"
             @click="openRuleEditWorkflow"
           >
             <AppIcon name="edit" />
@@ -81,6 +82,7 @@
             :model-value="row.on"
             :label="`${row.label}, ${row.system}`"
             :disabled="!canEditTenantSettings"
+            data-needs="edit"
             :test-id="`ruleset-manager-read-option-${row.side}-${row.name}`"
             @update:model-value="(on: boolean) => setReadOption(row, on)"
           />
@@ -93,11 +95,13 @@
         <div class="ruleset-manager-section-header section-header-row">
           <h2 class="static-page-section-heading">Rules</h2>
           <button
-            v-if="draft && canEditTenantSettings"
+            v-if="draft"
             type="button"
             class="app-icon-action ruleset-manager-section-edit"
             data-testid="ruleset-manager-edit-rules"
+            data-needs="edit"
             aria-label="Edit rules"
+            :disabled="!canEditTenantSettings"
             @click="openRuleEditWorkflow"
           >
             <AppIcon name="edit" />
@@ -150,13 +154,14 @@
           title="No run basics defined yet"
         />
 
-        <RouterLink
-          v-if="canEditTenantSettings"
+        <AppActionLink
           class="static-page-action-tile static-page-action-tile--inline"
           :to="{ name: 'reconciliation-create' }"
+          :disabled="!canEditTenantSettings"
+          needs="edit"
         >
           Go to Run Setup
-        </RouterLink>
+        </AppActionLink>
       </template>
     </StaticPageSection>
 
@@ -170,10 +175,11 @@
             <p class="ruleset-manager-section-note" data-testid="ruleset-manager-conclusions-note">First match wins.</p>
           </div>
           <button
-            v-if="canEditTenantSettings"
             type="button"
             class="app-icon-action ruleset-manager-section-edit"
             data-testid="ruleset-manager-edit-conclusions"
+            data-needs="edit"
+            :disabled="!canEditTenantSettings"
             :aria-label="conclusions.list.value.length ? 'Edit conclusions' : 'Set up conclusions'"
             @click="openConclusionEditWorkflow"
           >
@@ -196,11 +202,13 @@
           <AppIcon name="back" />
         </RouterLink>
         <button
-          v-if="draft && canRunActiveTenantReconciliation"
+          v-if="draft"
           type="button"
           class="app-icon-action app-icon-action--large ruleset-manager-run-action"
           data-testid="ruleset-manager-run-ruleset"
+          data-needs="run"
           aria-label="Run ruleset"
+          :disabled="!canRunActiveTenantReconciliation"
           @click="openRunWorkflow"
         >
           <AppIcon name="play" />
@@ -216,12 +224,13 @@
           <AppIcon name="list" />
         </RouterLink>
         <button
-          v-if="draft && canEditTenantSettings"
+          v-if="draft"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger ruleset-manager-delete-action"
           data-testid="ruleset-manager-delete-run"
+          data-needs="edit"
           aria-label="Delete run"
-          :disabled="deletingSavedRun"
+          :disabled="!canEditTenantSettings || deletingSavedRun"
           @click="deleteSavedRun"
         >
           <AppIcon name="trash" />
@@ -290,6 +299,7 @@
 
 <script setup lang="ts">
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AppToggleSwitch from '../../components/ui/AppToggleSwitch.vue'

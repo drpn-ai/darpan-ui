@@ -24,6 +24,7 @@ vi.mock('vue-router', async () => {
   }
 })
 
+import { RouterLink } from 'vue-router'
 import PulsesPage from '../PulsesPage.vue'
 
 const envelope = { ok: true, errors: [], messages: [] }
@@ -73,7 +74,7 @@ function gorjana(): void {
 }
 
 async function mountPage() {
-  const wrapper = mount(PulsesPage, { global: { directives: { explain: {} } } })
+  const wrapper = mount(PulsesPage, { global: { directives: { explain: {} }, components: { RouterLink } } })
   await flushPromises()
   return wrapper
 }
@@ -133,15 +134,21 @@ describe('PulsesPage', () => {
     expect(asOf[1]).toBe('Last known figures')
   })
 
-  it('opens the pair page from a card, for a view-role user too, and shows the settings link to editors only', async () => {
+  it('opens the pair page from a card, for a view-role user too, and keeps the settings link disabled until edit rights', async () => {
     gorjana()
     let wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="pulses-settings"]').exists()).toBe(false)
+    const disabledGear = wrapper.get('[data-testid="pulses-settings"]')
+    expect(disabledGear.attributes('aria-disabled')).toBe('true')
+    expect(disabledGear.attributes('href')).toBeUndefined()
+    expect(disabledGear.attributes('data-to')).toBeUndefined()
+    expect(disabledGear.attributes('data-needs')).toBe('edit')
     await wrapper.findAll('[data-testid="pulse-card-open"]')[1]!.trigger('click')
     expect(push).toHaveBeenCalledWith({ name: 'pulse', params: { syncPairId: '100102' } })
     permissions.canEditTenantSettings = true
     wrapper = await mountPage()
     expect(wrapper.get('[data-testid="pulses-settings"]').attributes('data-to')).toContain('settings-tenant-sync-pairs')
+    expect(wrapper.get('[data-testid="pulses-settings"]').attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="pulses-settings"]').attributes('data-needs')).toBe('edit')
   })
 
   it('makes the whole card one target: its title button is the only control in it', async () => {
@@ -174,7 +181,7 @@ describe('PulsesPage', () => {
       await held
       return args.syncPairId === '100000' ? { ...response, syncPair: { ...response.syncPair, pastAllowanceCount: 30 } } : response
     })
-    const wrapper = mount(PulsesPage, { global: { directives: { explain: {} } } })
+    const wrapper = mount(PulsesPage, { global: { directives: { explain: {} }, components: { RouterLink } } })
     await nextTick()
     // Before any answer lands: the cached cards, no loading state.
     expect(wrapper.text()).not.toContain('Loading')

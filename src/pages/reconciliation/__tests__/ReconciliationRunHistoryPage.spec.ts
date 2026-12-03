@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { formatDateTime } from '../../../lib/utils/date'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 import { ApiCallError } from '../../../lib/api/client'
 import { installLocalStorageStub } from '../../../test/localStorage'
 
@@ -95,6 +96,11 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import ReconciliationRunHistoryPage from '../ReconciliationRunHistoryPage.vue'
 import { useRunResultsStore } from '../../../stores/runResults'
 import { declarationsFor } from '../../../test/cssRules'
+
+// AppActionLink resolves RouterLink globally (the app registers it through the router plugin); here it is the mock above.
+const globalComponentsBefore = config.global.components
+config.global.components = { ...globalComponentsBefore, RouterLink }
+afterAll(() => { config.global.components = globalComponentsBefore })
 
 // Calls the production formatter rather than re-implementing it. The previous version duplicated
 // the Intl options inline, so it asserted the tile matched a SECOND copy of the format instead of
@@ -508,6 +514,8 @@ describe('ReconciliationRunHistoryPage', () => {
     expect(openWorkflowAction.attributes('aria-label')).toBe('Open run')
     expect(openWorkflowAction.find('svg').exists()).toBe(true)
     expect(openWorkflowAction.text()).not.toContain('Open Run')
+    expect(openWorkflowAction.attributes('aria-disabled')).toBeUndefined()
+    expect(openWorkflowAction.attributes('data-needs')).toBe('run')
     expect(JSON.parse(openWorkflowAction.attributes('data-to') ?? '{}')).toEqual({
       name: 'reconciliation-diff',
       query: {
@@ -531,6 +539,8 @@ describe('ReconciliationRunHistoryPage', () => {
     expect(openSettingsAction.get('circle').attributes('r')).toBe('3')
     expect(openSettingsAction.text()).not.toContain('Run settings')
     expect(openSettingsAction.element.tagName).toBe('BUTTON')
+    expect(openSettingsAction.attributes('disabled')).toBeUndefined()
+    expect(openSettingsAction.attributes('data-needs')).toBe('edit')
 
     await openSettingsAction.trigger('click')
     await flushPromises()
@@ -553,6 +563,33 @@ describe('ReconciliationRunHistoryPage', () => {
       savedRunId: 'RS_ORDER_CSV',
       runName: 'CSV Order Compare Revised',
     })
+  })
+
+  it('keeps Open run and Run settings in the footer, disabled, for a role that can neither run nor edit', async () => {
+    authState.sessionInfo = {
+      userId: 'viewer',
+      canRunActiveTenantReconciliation: false,
+      canEditActiveTenantData: false,
+      isSuperAdmin: false,
+    }
+    const wrapper = mount(ReconciliationRunHistoryPage)
+    await flushPromises()
+
+    // DAR-UI-173. Disabled, never removed: the open link is an anchor with nothing to follow, the settings button disabled.
+    const openWorkflowAction = wrapper.get('.static-page-actions [data-testid="run-history-open-workflow"]')
+    expect(openWorkflowAction.element.tagName).toBe('A')
+    expect(openWorkflowAction.attributes('aria-disabled')).toBe('true')
+    expect(openWorkflowAction.attributes('href')).toBeUndefined()
+    expect(openWorkflowAction.attributes('data-to')).toBeUndefined()
+    expect(openWorkflowAction.attributes('data-needs')).toBe('run')
+    const openSettingsAction = wrapper.get('.static-page-actions [data-testid="run-history-open-settings"]')
+    expect(openSettingsAction.attributes('disabled')).toBeDefined()
+    expect(openSettingsAction.attributes('data-needs')).toBe('edit')
+
+    await openSettingsAction.trigger('click')
+    await flushPromises()
+    expect(listSavedRuns).not.toHaveBeenCalled()
+    expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('keeps a single previous result on the shared one-third tile grid', async () => {

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   fullPath: '/settings/hotwax',
@@ -15,11 +15,13 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
+}))
+
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -72,6 +74,15 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import OmsRestSettingsPage from '../OmsRestSettingsPage.vue'
 
 describe('OmsRestSettingsPage', () => {
+  // AppActionLink (DAR-UI-173) renders RouterLink as a global component, so the stub is registered globally too.
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     listOmsRestSourceConfigs.mockReset()
     authState.sessionInfo = {
@@ -126,7 +137,7 @@ describe('OmsRestSettingsPage', () => {
     )
   })
 
-  it('filters out HotWax configs from other tenants and hides create actions for view-only users', async () => {
+  it('filters out HotWax configs from other tenants and disables the create action for view-only users', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -164,7 +175,10 @@ describe('OmsRestSettingsPage', () => {
     expect(wrapper.findAll('[data-testid="oms-auth-tile"]')).toHaveLength(1)
     expect(wrapper.text()).toContain('Krewe HotWax')
     expect(wrapper.text()).not.toContain('Gorjana HotWax')
-    expect(wrapper.find('[data-testid="oms-auth-create-action"]').exists()).toBe(false)
+    const create = wrapper.get('[data-testid="oms-auth-create-action"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('run')
   })
 
   it('does not mark a config shared in from another tenant on the tile', async () => {

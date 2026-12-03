@@ -54,6 +54,16 @@ describe('hintsFor', () => {
     expect(withheld.some((text) => text.includes('Cancel run'))).toBe(false)
   })
 
+  // DAR-UI-173. A control the role can't take stays on the page disabled; its hint would invite the reader to it.
+  it('withholds a hint whose control is disabled for the role, and keeps it for one disabled for another reason', () => {
+    const cancelled = (html: string) => hintsFor('reconciliation-run-live', render(html)).some((text) => text.includes('Cancel run'))
+
+    expect(cancelled('<button data-testid="run-result-cancel" disabled data-needs="run">x</button>')).toBe(false)
+    expect(cancelled('<a data-testid="run-result-cancel" aria-disabled="true" data-needs="run">x</a>')).toBe(false)
+    expect(cancelled('<button data-testid="run-result-cancel" data-needs="run">x</button>')).toBe(true)
+    expect(cancelled('<button data-testid="run-result-cancel" disabled>x</button>')).toBe(true)
+  })
+
   it('always offers a hint that names no control', () => {
     const bare = render('<div></div>')
 

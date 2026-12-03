@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   fullPath: '/settings/shopify',
@@ -15,11 +15,13 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
+}))
+
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -72,6 +74,15 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import ShopifySettingsPage from '../ShopifySettingsPage.vue'
 
 describe('ShopifySettingsPage', () => {
+  // AppActionLink (DAR-UI-173) renders RouterLink as a global component, so the stub is registered globally too.
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     listShopifyAuthConfigs.mockReset()
     authState.sessionInfo = {
@@ -118,7 +129,7 @@ describe('ShopifySettingsPage', () => {
     )
   })
 
-  it('keeps records visible but hides create affordances for view-only tenants', async () => {
+  it('keeps records visible and the create action disabled for view-only tenants', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -148,7 +159,10 @@ describe('ShopifySettingsPage', () => {
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="shopify-auth-tile"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="shopify-create-action"]').exists()).toBe(false)
+    const create = wrapper.get('[data-testid="shopify-create-action"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('run')
     expect(wrapper.find('[data-testid="shopify-empty-create-action"]').exists()).toBe(false)
   })
 

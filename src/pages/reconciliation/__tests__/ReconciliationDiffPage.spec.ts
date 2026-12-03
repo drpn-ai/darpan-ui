@@ -411,7 +411,7 @@ describe('ReconciliationDiffPage', () => {
     expect(wrapper.find('.reconciliation-diff-layout').exists()).toBe(false)
   })
 
-  it('hides the create-run CTA when the user cannot edit tenant settings', async () => {
+  it('keeps the create-run CTA on the page, disabled, when the user cannot edit tenant settings (DAR-UI-173)', async () => {
     permissionState.canEditTenantSettings = false
     listSavedRuns.mockResolvedValue({ ...savedRunResponse, savedRuns: [] })
 
@@ -420,7 +420,11 @@ describe('ReconciliationDiffPage', () => {
 
     expect(wrapper.find('.empty-state').exists()).toBe(true)
     expect(wrapper.text()).toContain('No runs available')
-    expect(wrapper.find('.empty-state__action').exists()).toBe(false)
+    const action = wrapper.get('.empty-state__action')
+    expect(action.text()).toBe('Create a run')
+    expect(action.attributes('aria-disabled')).toBe('true')
+    expect(action.attributes('href')).toBeUndefined()
+    expect(action.attributes('data-needs')).toBe('edit')
   })
 
   it('loads the latest saved result card with a static-result link and a separate history link', async () => {
@@ -562,6 +566,8 @@ describe('ReconciliationDiffPage', () => {
 
     const settings = wrapper.get('[data-testid="run-workflow-open-settings"]')
     expect(settings.attributes('aria-label')).toBe('Run settings')
+    expect(settings.attributes('disabled')).toBeUndefined()
+    expect(settings.attributes('data-needs')).toBe('edit')
     expect(settings.element.closest('.reconciliation-run-actions')).not.toBeNull()
 
     await settings.trigger('click')
@@ -578,14 +584,21 @@ describe('ReconciliationDiffPage', () => {
     })
   })
 
-  it('hides run settings when the user cannot edit tenant settings', async () => {
+  it('shows run settings disabled when the user cannot edit tenant settings (DAR-UI-173)', async () => {
     permissionState.canEditTenantSettings = false
     route.query = { savedRunId: 'RS_ORDER_CSV' }
 
     const wrapper = mount(ReconciliationDiffPage)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="run-workflow-open-settings"]').exists()).toBe(false)
+    const settings = wrapper.get('[data-testid="run-workflow-open-settings"]')
+    expect(settings.attributes('disabled')).toBeDefined()
+    expect(settings.attributes('data-needs')).toBe('edit')
+    expect(settings.attributes('aria-label')).toBe('Run settings')
+
+    await settings.trigger('click')
+    await flushPromises()
+    expect(push).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'settings-runs-edit' }))
   })
 
   it('pins the run action bar to the mascot midline and centres it on the page', () => {

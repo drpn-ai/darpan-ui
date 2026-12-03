@@ -24,16 +24,17 @@
         <template #header>
           <div class="static-page-section-header-row">
             <h2 class="static-page-section-heading">Setup</h2>
-            <RouterLink
-              v-if="canEditAutomation"
+            <AppActionLink
               :to="editRoute"
+              :disabled="!canEditAutomation"
+              needs="edit"
               class="app-icon-action static-page-section-edit-action"
               data-testid="automation-edit-action"
               aria-label="Edit automation"
               @click="setAutomationOrigin"
             >
               <AppIcon name="edit" />
-            </RouterLink>
+            </AppActionLink>
           </div>
         </template>
 
@@ -169,12 +170,12 @@
         </RouterLink>
 
         <button
-          v-if="canRunAutomation"
           type="button"
           class="app-icon-action app-icon-action--large settings-dashboard-footer-action"
           data-testid="automation-run-now-action"
+          data-needs="run"
           aria-label="Run automation now"
-          :disabled="actionInFlight"
+          :disabled="!canRunAutomation || actionInFlight"
           @click="runNow"
         >
           <AppIcon name="play" />
@@ -187,12 +188,12 @@
              Not the same switch as the toggle above. That one is PAUSE — it keeps the automation
              on the list, visibly stopped, because pausing is something you undo on Monday. -->
         <button
-          v-if="canArchiveAutomation"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger settings-dashboard-footer-action"
           data-testid="automation-delete-action"
+          data-needs="edit"
           aria-label="Delete automation"
-          :disabled="actionInFlight"
+          :disabled="!canArchiveAutomation || actionInFlight"
           @click="archiveAutomation"
         >
           <AppIcon name="trash" />
@@ -205,6 +206,7 @@
 <script setup lang="ts">
 import { delay } from '../../lib/runRegistration'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AppListPager from '../../components/ui/AppListPager.vue'

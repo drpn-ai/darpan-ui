@@ -24,12 +24,12 @@
     <p v-if="provenance" class="audit-proposal-note" data-testid="proposal-provenance">{{ provenance }}</p>
     <InlineValidation v-if="error" tone="error" :message="error" data-testid="proposal-error" />
 
-    <div v-if="canApprove && (isOpen || status === 'APPLIED')" class="audit-proposal-actions">
+    <div v-if="isOpen || status === 'APPLIED'" class="audit-proposal-actions">
       <template v-if="isOpen">
-        <button type="button" class="ghost-btn" data-testid="proposal-approve" aria-label="Approve change" :disabled="busy || !plan?.planHash" @click="void approve()">Approve</button>
-        <button type="button" class="ghost-btn" data-testid="proposal-reject" aria-label="Reject change" :disabled="busy" @click="void reject()">Reject</button>
+        <button type="button" class="ghost-btn" data-testid="proposal-approve" data-needs="edit" aria-label="Approve change" :disabled="!canApprove || busy || !plan?.planHash" @click="void approve()">Approve</button>
+        <button type="button" class="ghost-btn" data-testid="proposal-reject" data-needs="edit" aria-label="Reject change" :disabled="!canApprove || busy" @click="void reject()">Reject</button>
       </template>
-      <button v-else type="button" class="ghost-btn" data-testid="proposal-revert" aria-label="Revert change" :disabled="busy" @click="void revert()">Revert</button>
+      <button v-else type="button" class="ghost-btn" data-testid="proposal-revert" data-needs="edit" aria-label="Revert change" :disabled="!canApprove || busy" @click="void revert()">Revert</button>
     </div>
   </article>
 </template>
@@ -50,7 +50,7 @@ import { statementChanges } from '../../lib/agentDrafts'
 
 // DAR-UI-105. A change the agent drafted (DAR-BE-159). It changes nothing until a person who may save the audit's checks
 // approves the plan they see; the plan's hash goes with the approval, and a plan the audit has moved past is planned
-// again. A viewer sees the card without buttons. An applied change can be reverted, which drafts its undo as a new card.
+// again. A viewer sees the buttons disabled (DAR-UI-173). An applied change can be reverted, which drafts its undo as a new card.
 
 const props = defineProps<{
   proposal: AgentProposal
@@ -175,7 +175,7 @@ async function planAgain(): Promise<void> {
 
 async function approve(): Promise<void> {
   const planHash = plan.value?.planHash
-  if (!planHash || busy.value) return
+  if (!props.canApprove || !planHash || busy.value) return
   busy.value = true
   error.value = ''
   try {
@@ -196,7 +196,7 @@ async function approve(): Promise<void> {
 }
 
 async function reject(): Promise<void> {
-  if (busy.value) return
+  if (!props.canApprove || busy.value) return
   busy.value = true
   error.value = ''
   try {
@@ -210,7 +210,7 @@ async function reject(): Promise<void> {
 }
 
 async function revert(): Promise<void> {
-  if (busy.value) return
+  if (!props.canApprove || busy.value) return
   busy.value = true
   error.value = ''
   try {

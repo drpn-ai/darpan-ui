@@ -300,14 +300,23 @@ describe('TenantConfigHistoryPage', () => {
     expect(dialog.textContent).toContain('The config changed since the preview. Preview the restore again.')
   })
 
-  it('lets a viewer read the history but not keep or restore', async () => {
+  it('lets a viewer read the history, with keep there but disabled and rows as data (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="config-keep-version"]').exists()).toBe(false)
+    const keep = wrapper.get('[data-testid="config-keep-version"]')
+    expect(keep.attributes('disabled')).toBeDefined()
+    expect(keep.attributes('data-needs')).toBe('edit')
+    await keep.trigger('click')
+    expect(snapshotTenantConfig).not.toHaveBeenCalled()
     expect(rows(wrapper)).toHaveLength(3)
     for (const row of rows(wrapper)) expect(row.element.tagName).toBe('DIV')
     await rows(wrapper)[2]!.trigger('click')
     expect(previewTenantConfigRestore).not.toHaveBeenCalled()
+  })
+
+  it('leaves keep enabled for an editor', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.get('[data-testid="config-keep-version"]').attributes('disabled')).toBeUndefined()
   })
 
   it('shows an empty history plainly', async () => {

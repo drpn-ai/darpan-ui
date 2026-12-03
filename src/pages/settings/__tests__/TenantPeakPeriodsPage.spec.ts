@@ -21,6 +21,7 @@ vi.mock('vue-router', async () => {
   }
 })
 
+import { RouterLink } from 'vue-router'
 import TenantPeakPeriodsPage from '../TenantPeakPeriodsPage.vue'
 
 function iso(offsetDays: number): string {
@@ -34,7 +35,7 @@ const period = (over: Record<string, unknown>) => ({
 })
 
 async function mountPage() {
-  const wrapper = mount(TenantPeakPeriodsPage, { global: { directives: { explain: {} } } })
+  const wrapper = mount(TenantPeakPeriodsPage, { global: { directives: { explain: {} }, components: { RouterLink } } })
   await flushPromises()
   return wrapper
 }
@@ -81,14 +82,21 @@ describe('TenantPeakPeriodsPage', () => {
     expect(push).toHaveBeenCalledWith({ name: 'settings-tenant-peak-period', params: { peakPeriodId: '77' } })
   })
 
-  it('shows add to editors only, pointing at the new route', async () => {
+  it('shows add to editors pointing at the new route, and disabled (never removed) without edit rights', async () => {
     listPeakPeriods.mockResolvedValue({ ok: true, errors: [], messages: [], peakPeriods: [] })
     let wrapper = await mountPage()
     expect(wrapper.get('[data-testid="peak-add"]').attributes('aria-label')).toBe('Add peak period')
     expect(wrapper.get('[data-testid="peak-add"]').attributes('data-to')).toContain('settings-tenant-peak-period-new')
+    expect(wrapper.get('[data-testid="peak-add"]').attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="peak-add"]').attributes('data-needs')).toBe('edit')
     permissions.canEditTenantSettings = false
     wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="peak-add"]').exists()).toBe(false)
+    const add = wrapper.get('[data-testid="peak-add"]')
+    expect(add.attributes('aria-disabled')).toBe('true')
+    expect(add.attributes('href')).toBeUndefined()
+    expect(add.attributes('data-to')).toBeUndefined()
+    expect(add.attributes('data-needs')).toBe('edit')
+    expect(add.attributes('aria-label')).toBe('Add peak period')
     expect(wrapper.find('[data-testid="peak-back"]').exists()).toBe(true)
   })
 
@@ -104,7 +112,7 @@ describe('TenantPeakPeriodsPage', () => {
     ;(await mountPage()).unmount()
     let answer!: (value: unknown) => void
     listPeakPeriods.mockReturnValue(new Promise((resolve) => { answer = resolve }))
-    const wrapper = mount(TenantPeakPeriodsPage, { global: { directives: { explain: {} } } })
+    const wrapper = mount(TenantPeakPeriodsPage, { global: { directives: { explain: {} }, components: { RouterLink } } })
     await nextTick()
     expect(wrapper.text()).not.toContain('Loading')
     expect(wrapper.findAll('[data-testid="peak-row"]').map((row) => row.text()).join(' ')).toContain('Black Friday sale')

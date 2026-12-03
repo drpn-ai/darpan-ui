@@ -542,7 +542,20 @@ describe('NotificationsPage', () => {
     await flushPromises()
 
     expect(dot(wrapper, 'STREAKS-tenant', 'CS3').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('[data-testid="notifications-add-space"]').exists()).toBe(false)
+    expect(dot(wrapper, 'STREAKS-tenant', 'CS3').attributes('data-needs')).toBe('edit')
+    // DAR-UI-173: an action the role can't take stays on the page, disabled.
+    const addSpace = wrapper.get('[data-testid="notifications-add-space"]')
+    expect(addSpace.attributes('disabled')).toBeDefined()
+    expect(addSpace.attributes('data-needs')).toBe('edit')
+  })
+
+  it('lets an editor add a space', async () => {
+    const wrapper = mount(NotificationsPage)
+    await flushPromises()
+
+    const addSpace = wrapper.get('[data-testid="notifications-add-space"]')
+    expect(addSpace.attributes('disabled')).toBeUndefined()
+    expect(addSpace.attributes('data-needs')).toBe('edit')
   })
 
   describe('Add space', () => {

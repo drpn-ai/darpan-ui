@@ -34,16 +34,17 @@
         >
           <AppIcon name="back" />
         </RouterLink>
-        <RouterLink
-          v-if="canEdit"
+        <AppActionLink
           :to="{ name: 'settings-tenant-peak-period-new' }"
+          :disabled="!canEdit"
+          needs="edit"
           class="app-icon-action app-icon-action--large"
           aria-label="Add peak period"
           title="Add peak period"
           data-testid="peak-add"
         >
           <AppIcon name="plus" />
-        </RouterLink>
+        </AppActionLink>
       </div>
     </template>
   </StaticPageFrame>
@@ -54,6 +55,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // DAR-BE-328. The active tenant's peak periods as one list: name, dates and when. Each row opens its own page.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'

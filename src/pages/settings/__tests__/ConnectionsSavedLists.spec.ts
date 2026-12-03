@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   fullPath: '/settings/netsuite',
@@ -19,11 +19,13 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
+}))
+
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -86,6 +88,15 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import NetSuiteSettingsPage from '../NetSuiteSettingsPage.vue'
 
 describe('connections saved-name lists', () => {
+  // AppActionLink (DAR-UI-173) renders RouterLink as a global component, so the stub is registered globally too.
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.fullPath = '/settings/netsuite'
 
@@ -144,7 +155,7 @@ describe('connections saved-name lists', () => {
     )
   })
 
-  it('keeps NetSuite records visible but hides create affordances for view-only tenants', async () => {
+  it('keeps NetSuite records visible and the create action disabled for view-only tenants', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -176,7 +187,10 @@ describe('connections saved-name lists', () => {
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="netsuite-auth-tile"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="netsuite-auth-create-action"]').exists()).toBe(false)
+    const create = wrapper.get('[data-testid="netsuite-auth-create-action"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('run')
   })
 
   // DAR-BE-292: connections are the run tier's, so a tenant user (run access, no edit access) adds one.
@@ -197,7 +211,10 @@ describe('connections saved-name lists', () => {
     const wrapper = mount(NetSuiteSettingsPage)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="netsuite-auth-create-action"]').exists()).toBe(true)
+    const create = wrapper.get('[data-testid="netsuite-auth-create-action"]')
+    expect(create.attributes('aria-disabled')).toBeUndefined()
+    expect(create.attributes('data-to')).toContain('settings-netsuite-auth-create')
+    expect(create.attributes('data-needs')).toBe('run')
   })
 
   it('filters out auth tiles from other tenants without rendering tenant labels', async () => {

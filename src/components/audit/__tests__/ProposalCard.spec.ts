@@ -151,16 +151,32 @@ describe('ProposalCard', () => {
     expect(applyAuditChange).toHaveBeenLastCalledWith({ proposalId: 'P1', planHash: 'H2' }, expect.any(AbortSignal))
   })
 
-  it('shows a viewer the card with no buttons', async () => {
+  // DAR-UI-173 (Aditi: actions they can't take are disabled, not removed): a viewer sees the buttons, disabled, asking for edit.
+  it('shows a viewer the card with its buttons disabled', async () => {
     const wrapper = mountCard({ canApprove: false })
     await flushPromises()
     expect(wrapper.find('[data-testid="proposal-after"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="proposal-approve"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="proposal-reject"]').exists()).toBe(false)
+    for (const id of ['proposal-approve', 'proposal-reject']) {
+      const button = wrapper.get(`[data-testid="${id}"]`)
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.attributes('data-needs')).toBe('edit')
+      await button.trigger('click')
+    }
+    expect(applyAuditChange).not.toHaveBeenCalled()
+    expect(rejectAuditChange).not.toHaveBeenCalled()
 
     const applied = mountCard({ canApprove: false, proposal: proposal({ status: 'APPLIED' }) })
     await flushPromises()
-    expect(applied.find('[data-testid="proposal-revert"]').exists()).toBe(false)
+    const revert = applied.get('[data-testid="proposal-revert"]')
+    expect(revert.attributes('disabled')).toBeDefined()
+    expect(revert.attributes('data-needs')).toBe('edit')
+    await revert.trigger('click')
+    expect(revertAuditChange).not.toHaveBeenCalled()
+
+    const approver = mountCard()
+    await flushPromises()
+    expect(approver.get('[data-testid="proposal-approve"]').attributes('disabled')).toBeUndefined()
+    expect(approver.get('[data-testid="proposal-reject"]').attributes('disabled')).toBeUndefined()
   })
 
   it('rejects an open proposal', async () => {

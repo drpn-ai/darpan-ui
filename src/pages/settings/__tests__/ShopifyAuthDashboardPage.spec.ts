@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 
 const route = vi.hoisted(() => ({
   params: { shopifyAuthConfigId: 'krewe-shopify' } as Record<string, string>,
@@ -114,6 +115,15 @@ function dashboardConfigResponse() {
 }
 
 describe('ShopifyAuthDashboardPage', () => {
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.params = { shopifyAuthConfigId: 'krewe-shopify' }
     route.fullPath = '/settings/shopify/auth/krewe-shopify'
@@ -359,7 +369,7 @@ describe('ShopifyAuthDashboardPage', () => {
     expect(wrapper.text()).not.toContain('No available endpoints')
   })
 
-  it('keeps the dashboard readable but hides the edit icon for view-only users', async () => {
+  it('keeps the dashboard readable with the edit and delete icons disabled for view-only users', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -386,8 +396,13 @@ describe('ShopifyAuthDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Krewe Shopify')
-    expect(wrapper.find('[data-testid="shopify-auth-edit-action"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="delete-shopify-auth"]').exists()).toBe(false)
+    const editAction = wrapper.get('[data-testid="shopify-auth-edit-action"]')
+    expect(editAction.attributes('aria-disabled')).toBe('true')
+    expect(editAction.attributes('href')).toBeUndefined()
+    expect(editAction.attributes('data-needs')).toBe('run')
+    const deleteAction = wrapper.get('[data-testid="delete-shopify-auth"]')
+    expect(deleteAction.attributes('disabled')).toBeDefined()
+    expect(deleteAction.attributes('data-needs')).toBe('run')
     expect(wrapper.find('[data-testid="back-shopify-auth"]').exists()).toBe(true)
   })
   it('runs connection diagnostics from the footer and renders the check rows', async () => {
@@ -467,7 +482,7 @@ describe('ShopifyAuthDashboardPage', () => {
     expect(wrapper.text()).toContain('Your active tenant is read-only for this action.')
   })
 
-  it('hides the diagnostics action from a read-only tenant', async () => {
+  it('disables the diagnostics action for a read-only tenant', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -479,7 +494,9 @@ describe('ShopifyAuthDashboardPage', () => {
     const wrapper = mount(ShopifyAuthDashboardPage)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="diagnose-shopify-auth"]').exists()).toBe(false)
+    const diagnose = wrapper.get('[data-testid="diagnose-shopify-auth"]')
+    expect(diagnose.attributes('disabled')).toBeDefined()
+    expect(diagnose.attributes('data-needs')).toBe('run')
   })
   it('blurs the page behind the popup, matching every other popup in the app', async () => {
     // The app never dims behind a popup: it blurs and fades the page itself. The popup is an AppDialog, which puts a

@@ -363,6 +363,38 @@ describe('TenantScriptPage (query)', () => {
     expect(toggle.attributes('disabled')).toBeDefined()
     expect(toggle.attributes('aria-label')).toBe('On schedule: scheduling needs tenant admin')
     expect(wrapper.find('[data-testid="script-fact-schedule"]').element.tagName).not.toBe('BUTTON')
+    const preview = wrapper.get('[data-testid="script-preview"]')
+    expect(preview.attributes('disabled')).toBeDefined()
+    expect(preview.attributes('data-needs')).toBe('tenant-admin')
+    expect(wrapper.get('[data-testid="script-save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('without edit access every action stays on the page, disabled, saying it needs edit', async () => {
+    permissions.canEditTenantSettings = false
+    permissions.canScheduleQueries = false
+    const wrapper = await mountPage()
+    const needsEdit = ['script-ask', 'script-ask-send', 'script-read-add', 'script-read-remove', 'script-body', 'script-run',
+      'script-save', 'script-delete']
+    for (const testid of needsEdit) {
+      const control = wrapper.get(`[data-testid="${testid}"]`)
+      expect(control.attributes('disabled'), testid).toBeDefined()
+      expect(control.attributes('data-needs'), testid).toBe('edit')
+    }
+    await wrapper.get('[data-testid="script-delete"]').trigger('click')
+    await wrapper.get('[data-testid="script-read-add"]').trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="query-data-popup"]').exists()).toBe(false)
+    // The read's sentence parts are an inline editor, like the fact cells: plain words without edit access.
+    expect(wrapper.find('[data-testid="script-read-part"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="script-read-sentence"]').text()).not.toBe('')
+  })
+
+  it('with edit access the same actions are live', async () => {
+    const wrapper = await mountPage()
+    for (const testid of ['script-ask', 'script-read-add', 'script-read-part', 'script-read-remove', 'script-body', 'script-run',
+      'script-save', 'script-delete', 'script-preview']) {
+      expect(wrapper.get(`[data-testid="${testid}"]`).attributes('disabled'), testid).toBeUndefined()
+    }
   })
 
   it('only the owner can send now', async () => {

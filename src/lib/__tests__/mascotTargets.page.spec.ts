@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { sync as glob } from 'fast-glob'
 import { MASCOT_GLOSSARY } from '../mascotGlossary'
 import { describe, expect, it } from 'vitest'
-import { resolveExplainTarget } from '../mascotTargets'
+import { NEEDS_TERMS, resolveExplainTarget } from '../mascotTargets'
 
 /**
  * Markup copied from ReconciliationRuleSetManagerPage — the saved-run page a real
@@ -449,6 +449,10 @@ describe('every label in the app has an answer', () => {
   it('reaches every directive-only entry from some template', () => {
     const used = new Set<string>()
     for (const file of FILES) for (const match of readFileSync(file, 'utf-8').matchAll(EXPLAIN_KEY)) used.add(match[1] as string)
+    // DAR-UI-173. The access lines are reached through data-needs on a disabled action, and only if some template carries it.
+    for (const [needs, term] of Object.entries(NEEDS_TERMS)) {
+      if (FILES.some((file) => new RegExp(`(?:data-needs|needs)="${needs}"`).test(readFileSync(file, 'utf-8')))) used.add(term)
+    }
     const orphans = Object.entries(MASCOT_GLOSSARY).filter(([key, entry]) => entry.byDirectiveOnly && !used.has(key)).map(([key]) => key)
     expect(orphans).toEqual([])
   })

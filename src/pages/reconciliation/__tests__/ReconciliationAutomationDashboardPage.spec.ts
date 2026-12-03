@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 import { ApiCallError } from '../../../lib/api/client'
 import { setDefaultDisplayTimeZone } from '../../../lib/utils/date'
 import { WORKFLOW_HINT_REQUEST_EVENT } from '../../../lib/uiEvents'
@@ -74,6 +75,11 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import ReconciliationAutomationDashboardPage from '../ReconciliationAutomationDashboardPage.vue'
+
+// AppActionLink resolves RouterLink globally (the app registers it through the router plugin); here it is the mock above.
+const globalComponentsBefore = config.global.components
+config.global.components = { ...globalComponentsBefore, RouterLink }
+afterAll(() => { config.global.components = globalComponentsBefore })
 
 /** DAR-UI-156. The submission the last Run now started, through the Starting page it opened. */
 function startedSubmission() {
@@ -865,6 +871,13 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(wrapper.get('[data-testid="automation-edit-action"]').attributes('data-to')).toContain('"name":"reconciliation-automation-edit"')
     expect(wrapper.get('[data-testid="back-automations"]').attributes('data-to')).toBe('/reconciliation/automations')
     expect(wrapper.find('[data-testid="automation-run-now-action"]').exists()).toBe(true)
+    // DAR-UI-173. Enabled for a role that can edit and run, each naming the access it asks for.
+    expect(wrapper.get('[data-testid="automation-edit-action"]').attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="automation-edit-action"]').attributes('data-needs')).toBe('edit')
+    expect(wrapper.get('[data-testid="automation-run-now-action"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="automation-run-now-action"]').attributes('data-needs')).toBe('run')
+    expect(wrapper.get('[data-testid="automation-delete-action"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="automation-delete-action"]').attributes('data-needs')).toBe('edit')
 
     // DAR-BE-061. The bin reads as a delete and behaves as one — confirm, gone from the page —
     // but it ARCHIVES (there is no hard delete: deleteAutomation is gone from the facade). The assertions that matter
@@ -1354,7 +1367,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await flushPromises()
   })
 
-  it('hides mutation actions for view-only users while keeping setup and run history readable', async () => {
+  it('disables (never hides) mutation actions for view-only users while keeping setup and run history readable', async () => {
     permissions.canEditTenantSettings = false
     permissions.canRunActiveTenantReconciliation = false
     getAutomation.mockResolvedValueOnce({
@@ -1378,9 +1391,23 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Daily API orders')
-    expect(wrapper.find('[data-testid="automation-edit-action"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="automation-run-now-action"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="automation-delete-action"]').exists()).toBe(false)
+    // DAR-UI-173. The actions stay on the page, disabled, each naming the access it asks for.
+    const edit = wrapper.get('[data-testid="automation-edit-action"]')
+    expect(edit.element.tagName).toBe('A')
+    expect(edit.attributes('aria-disabled')).toBe('true')
+    expect(edit.attributes('href')).toBeUndefined()
+    expect(edit.attributes('data-to')).toBeUndefined()
+    expect(edit.attributes('data-needs')).toBe('edit')
+    const runNow = wrapper.get('[data-testid="automation-run-now-action"]')
+    expect(runNow.attributes('disabled')).toBeDefined()
+    expect(runNow.attributes('data-needs')).toBe('run')
+    const remove = wrapper.get('[data-testid="automation-delete-action"]')
+    expect(remove.attributes('disabled')).toBeDefined()
+    expect(remove.attributes('data-needs')).toBe('edit')
+    await runNow.trigger('click')
+    await remove.trigger('click')
+    expect(runAutomationNow).not.toHaveBeenCalled()
+    expect(archiveAutomation).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="back-automations"]').exists()).toBe(true)
   })
 })

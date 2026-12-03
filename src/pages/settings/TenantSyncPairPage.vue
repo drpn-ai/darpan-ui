@@ -77,20 +77,22 @@
           <AppIcon name="back" />
         </RouterLink>
         <AppSaveAction
-          v-if="canEdit && draft && (!draft.syncPairId || dirty)"
+          v-if="draft && (!draft.syncPairId || dirty)"
           label="Save sync pair"
           test-id="sync-pair-save"
+          data-needs="edit"
           :dirty="dirty"
-          :disabled="busy || !canSave"
+          :disabled="!canEdit || busy || !canSave"
           @click="save"
         />
         <button
-          v-if="canEdit && draft?.syncPairId"
+          v-if="draft?.syncPairId"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger"
           aria-label="Delete sync pair"
           data-testid="sync-pair-delete"
-          :disabled="busy"
+          data-needs="edit"
+          :disabled="!canEdit || busy"
           @click="openPopup('delete')"
         >
           <AppIcon name="trash" />

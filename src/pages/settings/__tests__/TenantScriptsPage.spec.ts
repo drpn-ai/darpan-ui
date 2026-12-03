@@ -26,6 +26,7 @@ vi.mock('vue-router', async () => {
   }
 })
 
+import { RouterLink } from 'vue-router'
 import TenantScriptsPage from '../TenantScriptsPage.vue'
 
 const read = (source: string) => JSON.stringify({ inputs: [{ name: 'rows', source }] })
@@ -45,7 +46,8 @@ const QUERIES = [
 ]
 
 async function mountPage() {
-  const wrapper = mount(TenantScriptsPage, { attachTo: document.body })
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const wrapper = mount(TenantScriptsPage, { attachTo: document.body, global: { components: { RouterLink } } })
   await flushPromises()
   return wrapper
 }
@@ -133,15 +135,22 @@ describe('TenantScriptsPage (/queries)', () => {
     expect(wrapper.text()).not.toContain('Pins are read-only right now.')
   })
 
-  it('offers New Query to editors only; viewers still pin', async () => {
+  it('offers New Query to editors; viewers see it disabled and still pin', async () => {
     const wrapper = await mountPage()
     const create = wrapper.find('[data-testid="query-new"]')
     expect(create.text()).toBe('New Query')
     expect(JSON.parse(create.attributes('data-to')!)).toEqual({ name: 'settings-tenant-script-new' })
+    expect(create.attributes('aria-disabled')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('edit')
 
     permissions.canEditTenantSettings = false
     const viewer = await mountPage()
-    expect(viewer.find('[data-testid="query-new"]').exists()).toBe(false)
+    const disabled = viewer.get('[data-testid="query-new"]')
+    expect(disabled.text()).toBe('New Query')
+    expect(disabled.attributes('aria-disabled')).toBe('true')
+    expect(disabled.attributes('href')).toBeUndefined()
+    expect(disabled.attributes('data-to')).toBeUndefined()
+    expect(disabled.attributes('data-needs')).toBe('edit')
     await drop(viewer, 'pinned-queries', '100')
     expect(saveTenantQueryPins).toHaveBeenLastCalledWith({ pinnedQueryIds: ['600', '200', '100'] })
   })
@@ -159,7 +168,7 @@ describe('TenantScriptsPage (/queries)', () => {
 
     let answer: (value: unknown) => void = () => {}
     listTenantQueries.mockReturnValue(new Promise((resolve) => { answer = resolve }))
-    const revisit = mount(TenantScriptsPage, { attachTo: document.body })
+    const revisit = mount(TenantScriptsPage, { attachTo: document.body, global: { components: { RouterLink } } })
     await flushPromises()
     expect(revisit.find('[data-testid="page-loading"]').exists()).toBe(false)
     expect(tileNames(revisit, 'pinned-queries')).toEqual(['Late payments', 'Unmatched orders'])

@@ -308,6 +308,40 @@ describe('JsonSchemaEditorPage', () => {
     expect(push).toHaveBeenCalledWith({ name: 'schemas-library' })
   })
 
+  it('keeps row, add, save and delete controls on the page, disabled, for a role without edit (DAR-UI-173)', async () => {
+    authState.sessionInfo = { userId: 'viewer', canEditActiveTenantData: false, isSuperAdmin: false }
+    route.params = { jsonSchemaId: 'test-schema' }
+    route.fullPath = '/schemas/editor/test-schema'
+    get.mockResolvedValue({
+      schemaData: { jsonSchemaId: 'test-schema', schemaName: 'orders', systemEnumId: 'DarSysOms', schemaText: '{"type":"object"}' },
+    })
+    flatten.mockResolvedValue({ fieldList: [{ fieldPath: '$.orderId', type: 'string', required: true }] })
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    const wrapper = mount(JsonSchemaEditorPage)
+    await flushPromises()
+
+    const controls = [
+      wrapper.get('tbody button[aria-label="Remove field row"]'),
+      wrapper.get('[data-testid="schema-editor-add-row"]'),
+      wrapper.get('[data-testid="save-refined-fields"]'),
+      wrapper.get('[data-testid="delete-schema"]'),
+    ]
+    for (const control of controls) {
+      expect(control.attributes('disabled')).toBeDefined()
+      expect(control.attributes('data-needs')).toBe('edit')
+      await control.trigger('click')
+    }
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody input[type="text"]')).toHaveLength(1)
+    expect(wrapper.get('tbody input[type="text"]').attributes('data-needs')).toBe('edit')
+    expect(saveRefined).not.toHaveBeenCalled()
+    expect(deleteSchema).not.toHaveBeenCalled()
+    expect(confirmSpy).not.toHaveBeenCalled()
+  })
+
   it('deletes the current schema and returns to the library after confirmation', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
 

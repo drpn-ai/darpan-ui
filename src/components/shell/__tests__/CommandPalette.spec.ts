@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import CommandPalette from '../CommandPalette.vue'
 import type { CommandAction } from '../../../lib/types/ux'
+import type { GatedCommandAction } from '../../../lib/commandDataSearch'
 import { declarationsFor, rootTokens } from '../../../test/cssRules'
 
 const actions: CommandAction[] = [
@@ -446,6 +448,97 @@ describe('CommandPalette', () => {
       }
 
       expect(walked).toEqual(domIds)
+    })
+  })
+  // DAR-UI-173: an action the role can't take stays listed, disabled, naming the access it needs.
+  describe('disabled actions', () => {
+    const gatedActions: GatedCommandAction[] = [
+      { ...actions[0]!, disabled: false },
+      { ...actions[2]!, disabled: true, needs: 'run' },
+      {
+        id: 'navigate-schema-infer',
+        label: 'Create Schema',
+        description: 'Infer a schema from a file.',
+        group: 'Navigate',
+        to: '/schemas/infer',
+        aliases: ['schema'],
+        disabled: false,
+        needs: 'edit',
+      },
+    ]
+
+    function mountGated() {
+      return mount(CommandPalette, {
+        attachTo: document.body,
+        global: { stubs: { teleport: true } },
+        props: { actions: gatedActions },
+      })
+    }
+
+    function row(wrapper: ReturnType<typeof mountGated>, id: string) {
+      return wrapper.get(`#command-palette-option-${id}`)
+    }
+
+    it('lists a disabled action, marked aria-disabled with the access it needs', async () => {
+      const wrapper = mountGated()
+      await wrapper.vm.$nextTick()
+
+      const disabled = row(wrapper, 'navigate-run-reconciliation')
+      expect(disabled.text()).toContain('Run Reconciliation')
+      expect(disabled.attributes('aria-disabled')).toBe('true')
+      expect(disabled.attributes('data-needs')).toBe('run')
+      // Not the native attribute: the row keeps hover (the mascot) and arrow-key reach.
+      expect(disabled.attributes('disabled')).toBeUndefined()
+
+      const allowedGated = row(wrapper, 'navigate-schema-infer')
+      expect(allowedGated.attributes('aria-disabled')).toBeUndefined()
+      expect(allowedGated.attributes('data-needs')).toBe('edit')
+
+      const ungated = row(wrapper, 'navigate-dashboard')
+      expect(ungated.attributes('aria-disabled')).toBeUndefined()
+      expect(ungated.attributes('data-needs')).toBeUndefined()
+    })
+
+    it('does nothing when a disabled action is clicked', async () => {
+      const wrapper = mountGated()
+      await wrapper.vm.$nextTick()
+
+      await row(wrapper, 'navigate-run-reconciliation').trigger('click')
+
+      expect(wrapper.emitted('execute')).toBeUndefined()
+    })
+
+    it('lets the arrow keys land on a disabled action, but Enter there does nothing', async () => {
+      const wrapper = mountGated()
+      await wrapper.vm.$nextTick()
+
+      await triggerSearchKey(wrapper, 'ArrowDown')
+      expect(wrapper.get('#command-palette-search').attributes('aria-activedescendant')).toBe(
+        'command-palette-option-navigate-run-reconciliation',
+      )
+      await triggerSearchKey(wrapper, 'Enter')
+      expect(wrapper.emitted('execute')).toBeUndefined()
+
+      await triggerSearchKey(wrapper, 'ArrowDown')
+      await triggerSearchKey(wrapper, 'Enter')
+      expect(wrapper.emitted('execute')?.[0]?.[0]).toMatchObject({ id: 'navigate-schema-infer' })
+    })
+
+    it('still opens an enabled action on click', async () => {
+      const wrapper = mountGated()
+      await wrapper.vm.$nextTick()
+
+      await row(wrapper, 'navigate-dashboard').trigger('click')
+
+      expect(wrapper.emitted('execute')?.[0]?.[0]).toMatchObject({ id: 'navigate-dashboard' })
+    })
+
+    it('draws the shared disabled look and keeps the pointer for the mascot', () => {
+      const source = readFileSync('src/components/shell/CommandPalette.vue', 'utf8')
+      const rule = source.slice(source.indexOf(".command-item[aria-disabled='true']"))
+      expect(rule).toMatch(/opacity: 0\.55;/)
+      expect(rule).toMatch(/cursor: not-allowed;/)
+      expect(source).not.toContain('pointer-events: none')
     })
   })
 })

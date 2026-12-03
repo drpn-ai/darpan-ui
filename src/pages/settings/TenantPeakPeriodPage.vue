@@ -58,13 +58,13 @@
           <div class="peak-section-head">
             <h2 v-explain="'peakRunTimes'" class="static-page-section-heading">Run times</h2>
             <button
-              v-if="canEdit"
               type="button"
               class="app-icon-action app-icon-action--large"
               aria-label="Move another run"
               title="Move another run"
               data-testid="peak-run-time-add"
-              :disabled="busy || datesDirty"
+              data-needs="edit"
+              :disabled="!canEdit || busy || datesDirty"
               @click="openRunTime(null)"
             >
               <AppIcon name="plus" />
@@ -129,20 +129,22 @@
           <AppIcon name="back" />
         </RouterLink>
         <AppSaveAction
-          v-if="canEdit && draft"
+          v-if="draft"
           label="Save peak period"
           test-id="peak-save"
+          data-needs="edit"
           :dirty="dirty"
-          :disabled="busy || !canSave"
+          :disabled="!canEdit || busy || !canSave"
           @click="save"
         />
         <button
-          v-if="canEdit && draft"
+          v-if="draft"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger"
           aria-label="Delete peak period"
           data-testid="peak-delete"
-          :disabled="busy"
+          data-needs="edit"
+          :disabled="!canEdit || busy"
           @click="openPopup('delete')"
         >
           <AppIcon name="trash" />

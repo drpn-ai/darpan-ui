@@ -124,7 +124,7 @@
             <span class="audit-col-head-end">
               <span data-testid="audit-findings-count">{{ findingsTotal.toLocaleString('en-US') }}</span>
               <!-- DAR-UI-147. Re-check every open finding of this statement now; what was fixed since the morning closes. -->
-              <button v-if="canResolve && statement" type="button" class="app-icon-action" aria-label="Re-check all findings" title="Re-check all findings" data-testid="audit-recheck-statement" :disabled="rechecking" @click="emit('recheck', statement)">
+              <button v-if="statement" type="button" class="app-icon-action" aria-label="Re-check all findings" title="Re-check all findings" data-testid="audit-recheck-statement" data-needs="run" :disabled="!canResolve || rechecking" @click="emit('recheck', statement)">
                 <AppIcon name="recheck" />
               </button>
               <button v-if="rows.length" type="button" class="app-icon-action" aria-label="Export findings" title="Export findings" data-testid="audit-export-findings" :disabled="exporting" @click="emit('export', 'statement')">
@@ -251,7 +251,8 @@
                   type="button"
                   class="audit-more"
                   data-testid="audit-retry-unrun"
-                  :disabled="Boolean(retrying?.length)"
+                  data-needs="run"
+                  :disabled="!canResolve || Boolean(retrying?.length)"
                   @click="emit('retry', unrunChecks)"
                 >
                   Retry {{ unrunChecks.length }} not run
@@ -356,7 +357,8 @@
                   type="button"
                   class="audit-more"
                   :data-testid="`audit-retry-check-${check.id}`"
-                  :disabled="Boolean(retrying?.includes(check.id))"
+                  data-needs="run"
+                  :disabled="!canResolve || Boolean(retrying?.includes(check.id))"
                   @click="emit('retry', [check.id])"
                 >
                   Retry from last read

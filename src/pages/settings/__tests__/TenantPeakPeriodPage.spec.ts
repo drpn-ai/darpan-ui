@@ -537,12 +537,24 @@ describe('TenantPeakPeriodPage', () => {
     expect(text(wrapper, 'peak-page-error')).toBe('HotWax share must be a whole number from 1 to 100.')
   })
 
+  it('keeps run-time add and delete enabled for editors, each naming the edit access it needs', async () => {
+    const wrapper = await mountPage()
+    for (const testId of ['peak-run-time-add', 'peak-delete']) {
+      const control = wrapper.get(`[data-testid="${testId}"]`)
+      expect(control.attributes('disabled')).toBeUndefined()
+      expect(control.attributes('data-needs')).toBe('edit')
+    }
+    expect(wrapper.get('[data-testid="peak-save"]').attributes('data-needs')).toBe('edit')
+  })
+
   it('reads only, without edit rights', async () => {
     permissions.canEditTenantSettings = false
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="peak-run-time-add"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="peak-save"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="peak-delete"]').exists()).toBe(false)
+    for (const testId of ['peak-run-time-add', 'peak-save', 'peak-delete']) {
+      const control = wrapper.get(`[data-testid="${testId}"]`)
+      expect(control.attributes('disabled')).toBeDefined()
+      expect(control.attributes('data-needs')).toBe('edit')
+    }
     expect(wrapper.find('[data-testid="peak-fact-dates"]').element.tagName).toBe('DIV')
     expect(wrapper.find('[data-testid="peak-fact-hours"]').element.tagName).toBe('DIV')
     expect(wrapper.find('[data-testid="peak-fact-hotwax"]').element.tagName).toBe('DIV')

@@ -59,6 +59,8 @@
                 :ref="setActionRef"
                 type="button"
                 :aria-current="row.id === activeActionId ? 'true' : undefined"
+                :aria-disabled="row.disabled ? 'true' : undefined"
+                :data-needs="row.needs"
                 :class="['command-item', { 'command-item--active': row.id === activeActionId }]"
                 @focus="handleActionFocus(row.id)"
                 @mouseenter="handleActionMouseenter(row.id)"
@@ -85,13 +87,14 @@ import {
   type SlashCommandContext,
   type SlashResultRow,
 } from '../../lib/slashCommands'
-import type { CommandAction } from '../../lib/types/ux'
+import type { CommandNeeds, GatedCommandAction } from '../../lib/commandDataSearch'
 
 /** The shell mounts the palette only while it is open (App.vue's v-if), so each opening starts fresh. */
 const props = defineProps<{
   /** DAR-UI-119. What the search box holds when the palette opens, e.g. '/switch-tenant '. */
   initialQuery?: string
-  actions: CommandAction[]
+  /** DAR-UI-173: an action the role can't take comes in `disabled`, with the access it `needs`; it stays listed. */
+  actions: GatedCommandAction[]
   recentCommandIds?: string[]
   dataSearchLoading?: boolean
   slashContext?: SlashCommandContext
@@ -99,7 +102,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  execute: [action: CommandAction]
+  execute: [action: GatedCommandAction]
   runSlash: [row: SlashResultRow]
 }>()
 
@@ -110,7 +113,10 @@ interface PaletteRow {
   description: string
   group: string
   kind: 'action' | 'command' | 'option' | 'run'
-  action: CommandAction | null
+  /** Listed, reachable by the arrow keys, but Enter and click do nothing (DAR-UI-173). */
+  disabled: boolean
+  needs: CommandNeeds | undefined
+  action: GatedCommandAction | null
   slashRow: SlashResultRow | null
 }
 
@@ -142,17 +148,23 @@ const rankedRows = computed<PaletteRow[]>(() => {
       description: slashRow.description,
       group: 'Commands',
       kind: slashRow.kind,
+      disabled: false,
+      needs: undefined,
       action: null,
       slashRow,
     }))
   }
 
-  return rankCommandActions(props.actions, query.value, props.recentCommandIds ?? []).map((action) => ({
+  // Ranking returns the very objects it was given, so the gate fields ride along.
+  const ranked = rankCommandActions(props.actions, query.value, props.recentCommandIds ?? []) as GatedCommandAction[]
+  return ranked.map((action) => ({
     id: action.id,
     label: action.label,
     description: action.description,
     group: action.group,
     kind: 'action' as const,
+    disabled: action.disabled === true,
+    needs: action.needs,
     action,
     slashRow: null,
   }))
@@ -233,6 +245,7 @@ function completeInput(row: PaletteRow): void {
 }
 
 function execute(row: PaletteRow): void {
+  if (row.disabled) return
   if (row.kind === 'action' && row.action) {
     emit('execute', row.action)
     return
@@ -368,3 +381,11 @@ onMounted(() => {
   searchInput.value?.focus()
 })
 </script>
+
+<style scoped>
+/* DAR-UI-173: the shared disabled look (src/style.css). It keeps the pointer so hover still reaches the mascot. */
+.command-item[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+</style>

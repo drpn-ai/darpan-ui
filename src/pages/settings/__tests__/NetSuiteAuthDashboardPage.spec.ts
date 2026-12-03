@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 
 const route = vi.hoisted(() => ({
   params: { nsAuthConfigId: 'auth-primary' } as Record<string, string>,
@@ -95,6 +96,15 @@ function authConfigsResponse(overrides: Record<string, unknown> = {}) {
 }
 
 describe('NetSuiteAuthDashboardPage', () => {
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     invalidateReadCache()
     route.params = { nsAuthConfigId: 'auth-primary' }
@@ -268,7 +278,7 @@ describe('NetSuiteAuthDashboardPage', () => {
     expect(wrapper.text()).toContain('Basic')
   })
 
-  it('hides the edit icon for view-only users but keeps the summary and back action', async () => {
+  it('disables the edit, diagnose and delete icons for view-only users but keeps the summary and back action', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -281,9 +291,16 @@ describe('NetSuiteAuthDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toBe('Rails Prod')
-    expect(wrapper.find('[data-testid="netsuite-auth-edit-action"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diagnose-netsuite-auth"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="delete-netsuite-auth"]').exists()).toBe(false)
+    const editAction = wrapper.get('[data-testid="netsuite-auth-edit-action"]')
+    expect(editAction.attributes('aria-disabled')).toBe('true')
+    expect(editAction.attributes('href')).toBeUndefined()
+    expect(editAction.attributes('data-needs')).toBe('run')
+    const diagnose = wrapper.get('[data-testid="diagnose-netsuite-auth"]')
+    expect(diagnose.attributes('disabled')).toBeDefined()
+    expect(diagnose.attributes('data-needs')).toBe('run')
+    const deleteAction = wrapper.get('[data-testid="delete-netsuite-auth"]')
+    expect(deleteAction.attributes('disabled')).toBeDefined()
+    expect(deleteAction.attributes('data-needs')).toBe('run')
     expect(wrapper.find('[data-testid="back-netsuite-auth"]').exists()).toBe(true)
   })
 

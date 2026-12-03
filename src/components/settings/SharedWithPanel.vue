@@ -33,12 +33,13 @@
         <span v-else class="shared-with-chip" data-testid="shared-with-peer">
           {{ entry.label }}
           <button
-            v-if="canManageThisConfig"
+            v-if="serverAllowsManage"
             type="button"
             class="shared-with-chip-action"
             data-testid="shared-with-remove"
             :aria-label="`Remove ${entry.label}`"
-            :disabled="revokingTenantId === entry.tenantUserGroupId"
+            :disabled="!roleCanManage || revokingTenantId === entry.tenantUserGroupId"
+            data-needs="tenant-admin"
             @click="removePeer(entry.tenantUserGroupId, entry.label)"
           >
             <AppIcon name="close" />
@@ -46,13 +47,13 @@
         </span>
       </template>
 
-      <template v-if="canManageThisConfig && availableTenantOptions.length > 0">
+      <template v-if="serverAllowsManage && availableTenantOptions.length > 0">
         <AppSelect
           v-if="picking"
           :model-value="''"
           :options="availableTenantOptions"
           placeholder="Select a tenant"
-          :disabled="granting"
+          :disabled="!roleCanManage || granting"
           test-id="shared-with-tenant-select"
           @update:model-value="grantAccess"
         />
@@ -61,6 +62,8 @@
           type="button"
           class="shared-with-chip shared-with-chip--add"
           data-testid="shared-with-add-chip"
+          :disabled="!roleCanManage"
+          data-needs="tenant-admin"
           @click="openPicker"
         >
           + Add tenant
@@ -118,11 +121,12 @@ const undoTimers = new Map<string, { handle: ReturnType<typeof setTimeout>; rema
 
 // Double gate, deliberately: `sharing.canManage` is the backend's own two-sided tenant-admin
 // check for THIS config, but `canManageConfigSharing` is whether the signed-in user is a tenant
-// admin of the ACTIVE tenant at all. A DARPAN_COMPANY_EDITOR must never see grant/revoke controls
+// admin of the ACTIVE tenant at all. A DARPAN_COMPANY_EDITOR must never use grant/revoke controls
 // just because the backend would have allowed the active tenant to manage this particular row.
-const canManageThisConfig = computed(
-  () => permissionsStore.canManageConfigSharing && sharing.value?.canManage === true,
-)
+// DAR-UI-173: the backend's answer decides whether the controls show; the role only disables them.
+const serverAllowsManage = computed(() => sharing.value?.canManage === true)
+const roleCanManage = computed(() => permissionsStore.canManageConfigSharing)
+const canManageThisConfig = computed(() => roleCanManage.value && serverAllowsManage.value)
 
 const peers = computed<ConfigSharingMember[]>(() => sharing.value?.memberTenantLabels ?? [])
 const ownerLabel = computed(
@@ -198,6 +202,7 @@ function resumeUndoTimer(tenantUserGroupId: string): void {
 }
 
 async function openPicker(): Promise<void> {
+  if (!canManageThisConfig.value) return
   picking.value = true
   await nextTick()
   const trigger = root.value?.querySelector<HTMLElement>('[data-testid="shared-with-tenant-select"]')
@@ -242,7 +247,7 @@ async function grantTo(targetTenantUserGroupId: string, signal: AbortSignal, fal
 }
 
 async function grantAccess(targetTenantUserGroupId: string): Promise<void> {
-  if (!targetTenantUserGroupId || granting.value) return
+  if (!canManageThisConfig.value || !targetTenantUserGroupId || granting.value) return
 
   mutationController?.abort()
   const controller = new AbortController()
@@ -270,7 +275,7 @@ async function grantAccess(targetTenantUserGroupId: string): Promise<void> {
 }
 
 async function removePeer(tenantUserGroupId: string, label: string): Promise<void> {
-  if (revokingTenantId.value) return
+  if (!canManageThisConfig.value || revokingTenantId.value) return
 
   // Captured before the reload below drops this peer out of `peers`.
   const index = chipEntries.value.findIndex((entry) => entry.tenantUserGroupId === tenantUserGroupId)

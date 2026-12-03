@@ -432,3 +432,45 @@ describe('AuditColumns rows outside every rule', () => {
     expect(w.emitted('agent')?.at(-1)).toEqual([true])
   })
 })
+
+// DAR-UI-173 (Aditi: actions they can't take are disabled, not removed). Without run access the finding's Resolve, the
+// statement's Re-check and a check's Retry stay on the page, disabled, saying the access they need for the mascot.
+describe('AuditColumns actions without run access', () => {
+  function withUnrunCheck(): AuditReport {
+    const r = report(null)
+    const statement = r.categories.orders!.statements.R2! as unknown as { checks: unknown[]; status: string }
+    statement.checks = [{ id: 'inv', label: 'Invoices with an Etail id', status: 'notRun', reason: 'Not run' }]
+    return r
+  }
+
+  it('keeps Resolve and Re-check, disabled with data-needs, and enables them with run access', async () => {
+    const denied = mountColumns(null, 'open', undefined, { canResolve: false })
+    for (const id of ['audit-verify-finding', 'audit-recheck-statement']) {
+      const button = denied.get(`[data-testid="${id}"]`)
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.attributes('data-needs')).toBe('run')
+      await button.trigger('click')
+    }
+    expect(denied.emitted('verify')).toBeUndefined()
+    expect(denied.emitted('recheck')).toBeUndefined()
+
+    const allowed = mountColumns(null, 'open', undefined, { canResolve: true })
+    expect(allowed.get('[data-testid="audit-verify-finding"]').attributes('disabled')).toBeUndefined()
+    expect(allowed.get('[data-testid="audit-recheck-statement"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('keeps a retryable check\'s Retry, disabled with data-needs, and enables it with run access', async () => {
+    const props = { category: 'orders', statement: 'R2', finding: '', source: '', filter: 'all' as AuditFilter, level: 3, findingDoc: null,
+      findingLoading: false, findingError: '', more: emptyFindingsMore(), exporting: false, verifying: false, retryable: true }
+    const denied = mount(AuditColumns, { props: { ...props, report: withUnrunCheck(), canResolve: false } })
+    const retry = denied.get('[data-testid="audit-retry-check-inv"]')
+    expect(retry.attributes('disabled')).toBeDefined()
+    expect(retry.attributes('data-needs')).toBe('run')
+    await retry.trigger('click')
+    expect(denied.emitted('retry')).toBeUndefined()
+
+    const allowed = mount(AuditColumns, { props: { ...props, report: withUnrunCheck(), canResolve: true } })
+    await allowed.get('[data-testid="audit-retry-check-inv"]').trigger('click')
+    expect(allowed.emitted('retry')?.[0]).toEqual([['inv']])
+  })
+})

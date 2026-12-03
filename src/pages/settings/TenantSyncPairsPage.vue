@@ -55,16 +55,17 @@
         >
           <AppIcon name="back" />
         </RouterLink>
-        <RouterLink
-          v-if="canEdit"
+        <AppActionLink
           :to="{ name: 'settings-tenant-sync-pair-new' }"
+          :disabled="!canEdit"
+          needs="edit"
           class="app-icon-action app-icon-action--large"
           aria-label="Add sync pair"
           title="Add sync pair"
           data-testid="sync-pair-add"
         >
           <AppIcon name="plus" />
-        </RouterLink>
+        </AppActionLink>
       </div>
     </template>
   </StaticPageFrame>
@@ -76,6 +77,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // list, the ones that only carry a peak period's start allowance in a closed group below. Each row opens its own page.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'

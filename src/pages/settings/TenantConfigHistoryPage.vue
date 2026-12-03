@@ -49,13 +49,13 @@
     </StaticPageSection>
 
     <button
-      v-if="canEdit"
       type="button"
       class="static-page-action-tile static-page-create-action"
       data-testid="config-keep-version"
+      data-needs="edit"
       aria-label="Keep a version now"
       :aria-busy="keeping"
-      :disabled="keeping"
+      :disabled="!canEdit || keeping"
       @click="keepVersion"
     >
       {{ keeping ? 'Keeping…' : 'Keep a version now' }}
@@ -230,7 +230,7 @@ async function loadVersions(): Promise<void> {
 }
 
 async function keepVersion(): Promise<void> {
-  if (keeping.value) return
+  if (keeping.value || !canEdit.value) return
   keeping.value = true
   statusMessage.value = ''
   pageError.value = ''

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
   fullPath: '/reconciliation/automations',
@@ -8,12 +8,13 @@ const listAutomations = vi.hoisted(() => vi.fn())
 const permissions = vi.hoisted(() => ({
   canEditTenantSettings: true,
 }))
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
+}))
 
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)" v-bind="$attrs"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -73,6 +74,15 @@ function mockAutomationRows() {
 }
 
 describe('ReconciliationAutomationsPage', () => {
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.fullPath = '/reconciliation/automations'
     permissions.canEditTenantSettings = true
@@ -94,7 +104,11 @@ describe('ReconciliationAutomationsPage', () => {
     expect(wrapper.text()).toContain('Automations')
     expect(wrapper.text()).toContain('Automation Runs')
     expect(wrapper.findAll('[data-testid="automation-create-action"]')).toHaveLength(1)
-    expect(wrapper.get('[data-testid="automation-create-action"]').text()).toBe('Create Automation')
+    const createAction = wrapper.get('[data-testid="automation-create-action"]')
+    expect(createAction.text()).toBe('Create Automation')
+    expect(createAction.attributes('aria-disabled')).toBeUndefined()
+    expect(JSON.parse(createAction.attributes('data-to') ?? '{}')).toEqual({ name: 'reconciliation-automation-create' })
+    expect(createAction.attributes('data-needs')).toBe('edit')
     expect(wrapper.findAll('[data-testid="automation-tile"]')).toHaveLength(2)
 
     const firstTile = wrapper.get('[data-testid="automation-tile"]')
@@ -111,14 +125,40 @@ describe('ReconciliationAutomationsPage', () => {
     expect(wrapper.find('[data-testid="automation-delete-AUT_ACTIVE_API"]').exists()).toBe(false)
   })
 
-  it('allows view-only users to open automation dashboards but hides create actions', async () => {
+  it('allows view-only users to open automation dashboards and shows Create Automation disabled (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
 
     const wrapper = mount(ReconciliationAutomationsPage)
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="automation-tile"]')).toHaveLength(2)
-    expect(wrapper.find('[data-testid="automation-create-action"]').exists()).toBe(false)
+    const createActions = wrapper.findAll('[data-testid="automation-create-action"]')
+    expect(createActions).toHaveLength(1)
+    const createAction = createActions[0]!
+    expect(createAction.attributes('aria-disabled')).toBe('true')
+    expect(createAction.attributes('href')).toBeUndefined()
+    expect(createAction.attributes('data-to')).toBeUndefined()
+    expect(createAction.attributes('data-needs')).toBe('edit')
+    expect(createAction.text()).toBe('Create Automation')
+  })
+
+  it('shows the empty-state Create Automation disabled for view-only users (DAR-UI-173)', async () => {
+    permissions.canEditTenantSettings = false
+    listAutomations.mockResolvedValueOnce({
+      ok: true,
+      messages: [],
+      errors: [],
+      automations: [],
+      pagination: { pageIndex: 0, pageSize: 200, totalCount: 0, pageCount: 1 },
+    })
+
+    const wrapper = mount(ReconciliationAutomationsPage)
+    await flushPromises()
+
+    const createAction = wrapper.get('[data-testid="automation-create-action"]')
+    expect(createAction.attributes('aria-disabled')).toBe('true')
+    expect(createAction.attributes('href')).toBeUndefined()
+    expect(createAction.attributes('data-needs')).toBe('edit')
   })
 
   it('shows the last visit\'s automations at once on a revisit, before the network answers (DAR-UI-051)', async () => {

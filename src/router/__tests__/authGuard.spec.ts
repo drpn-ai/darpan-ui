@@ -174,7 +174,7 @@ describe('router auth guard', () => {
 
       await router.push('/settings/sftp/create?tenantId=TENANT_B')
 
-      // Run the switch after the requiresTenantEdit gate and this lands on settings-sftp instead.
+      // Run the switch after the permission gates and this lands on settings-sftp instead.
       expect(router.currentRoute.value.name).toBe('settings-sftp-create')
     })
 
@@ -291,6 +291,51 @@ describe('router auth guard', () => {
     await router.push('/settings/sftp/create')
 
     expect(router.currentRoute.value.name).toBe('settings-sftp-create')
+  })
+
+  // DAR-UI-173 (server: DAR-BE-292). Saving a connection needs run access, not tenant edit: a tenant user (run, no edit)
+  // opens every connection create/edit workflow, and a view-only user is sent back to that system's list.
+  const connectionWorkflows = [
+    ['/settings/shopify/create', 'settings-shopify-create', 'settings-shopify'],
+    ['/settings/shopify/edit/SH1', 'settings-shopify-edit', 'settings-shopify'],
+    ['/settings/hotwax/create', 'settings-oms-create', 'settings-oms'],
+    ['/settings/hotwax/edit/OMS1', 'settings-oms-edit', 'settings-oms'],
+    ['/settings/sftp/create', 'settings-sftp-create', 'settings-sftp'],
+    ['/settings/sftp/edit/SFTP1', 'settings-sftp-edit', 'settings-sftp'],
+    ['/settings/netsuite/auth/create', 'settings-netsuite-auth-create', 'settings-netsuite'],
+    ['/settings/netsuite/auth/edit/NS1', 'settings-netsuite-auth-edit', 'settings-netsuite'],
+  ] as const
+
+  it.each(connectionWorkflows)('lets a run-only tenant user open %s', async (path, name) => {
+    ensureAuthenticated.mockResolvedValue(true)
+    authState.status = 'authenticated'
+    authState.sessionInfo = {
+      userId: '100000',
+      username: 'tenant.user',
+      canRunActiveTenantReconciliation: true,
+      canEditActiveTenantData: false,
+      isSuperAdmin: false,
+    }
+
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(name)
+  })
+
+  it.each(connectionWorkflows)('sends a view-only tenant user from %s back to the list', async (path, _name, listName) => {
+    ensureAuthenticated.mockResolvedValue(true)
+    authState.status = 'authenticated'
+    authState.sessionInfo = {
+      userId: '100000',
+      username: 'view.customer',
+      canRunActiveTenantReconciliation: false,
+      canEditActiveTenantData: false,
+      isSuperAdmin: false,
+    }
+
+    await router.push(path)
+
+    expect(router.currentRoute.value.name).toBe(listName)
   })
 
   it('allows tenant users with run permission to open reconciliation run workflows', async () => {

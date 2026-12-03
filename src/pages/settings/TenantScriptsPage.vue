@@ -54,10 +54,16 @@
       </StaticPageSection>
     </template>
 
-    <div v-if="canEdit" class="action-row">
-      <RouterLink class="static-page-action-tile" data-testid="query-new" :to="{ name: 'settings-tenant-script-new' }">
+    <div class="action-row">
+      <AppActionLink
+        class="static-page-action-tile"
+        data-testid="query-new"
+        :to="{ name: 'settings-tenant-script-new' }"
+        :disabled="!canEdit"
+        needs="edit"
+      >
         New Query
-      </RouterLink>
+      </AppActionLink>
     </div>
   </StaticPageFrame>
 </template>
@@ -66,7 +72,8 @@
 // DAR-UI-138. /queries laid out like the Dashboard (HomePage): the user's Pinned Queries as a drop zone, then the rest as
 // name-only tiles grouped by what they read. Pins are per user and per tenant; dragging saves them, reverting on failure.
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'

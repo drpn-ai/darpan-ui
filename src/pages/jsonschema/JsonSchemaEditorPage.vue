@@ -51,6 +51,7 @@
               class="schema-editor-summary-select"
               :options="systemOptions"
               :disabled="!canEditTarget || loading || systemOptions.length === 0"
+              data-needs="edit"
               placeholder="Select system"
               test-id="schema-editor-system"
             />
@@ -80,7 +81,7 @@
           </template>
 
           <template #cell-fieldPath="{ row }">
-            <input v-model="row.fieldPath" type="text" placeholder="$.order.id" :disabled="!canEditTarget" />
+            <input v-model="row.fieldPath" type="text" placeholder="$.order.id" :disabled="!canEditTarget" data-needs="edit" />
           </template>
 
           <template #cell-type="{ row }">
@@ -88,6 +89,7 @@
               :model-value="String(row.type ?? '')"
               :options="fieldTypeOptions"
               :disabled="!canEditTarget"
+              data-needs="edit"
               @update:model-value="row.type = $event as JsonSchemaField['type']"
             />
           </template>
@@ -95,7 +97,7 @@
           <template #cell-required="{ row }">
             <div class="app-table__control-wrap app-table__control-wrap--start">
               <label class="checkbox-inline checkbox-inline--control-only">
-                <input v-model="row.required" class="app-table__checkbox" type="checkbox" aria-label="Required field" :disabled="!canEditTarget" />
+                <input v-model="row.required" class="app-table__checkbox" type="checkbox" aria-label="Required field" :disabled="!canEditTarget" data-needs="edit" />
               </label>
             </div>
           </template>
@@ -103,10 +105,12 @@
           <template #cell-actions="{ index }">
             <div class="app-table__control-wrap app-table__control-wrap--end">
               <button
-                v-if="canEditTarget"
+                v-if="editorReady"
                 type="button"
                 :class="rowDeleteActionClass"
                 aria-label="Remove field row"
+                :disabled="!canEditRole"
+                data-needs="edit"
                 @click="removeFieldRow(index)"
               >
                 <AppIcon name="trash" />
@@ -115,7 +119,7 @@
           </template>
 
           <template #append-row="{ columnCount }">
-            <tr v-if="canEditTarget">
+            <tr v-if="editorReady">
               <td :colspan="columnCount" class="app-table__append-cell">
                 <div class="app-table__append-action">
                   <button
@@ -123,6 +127,8 @@
                     class="app-table__icon-action"
                     data-testid="schema-editor-add-row"
                     aria-label="Add field row"
+                    :disabled="!canEditRole"
+                    data-needs="edit"
                     @click="addFieldRow"
                   >
                     <AppIcon name="plus" />
@@ -137,7 +143,7 @@
 
     <InlineValidation v-if="error && !showInitialLoadFailureState" tone="error" :message="error" />
 
-    <template v-if="canEditTarget" #actions>
+    <template v-if="editorReady" #actions>
       <div class="action-row schema-editor-footer-row">
         <AppSaveAction
           type="submit"
@@ -146,6 +152,7 @@
           test-id="save-refined-fields"
           label="Save refined fields"
           :disabled="footerActionsDisabled"
+          data-needs="edit"
         />
         <button
           type="button"
@@ -153,6 +160,7 @@
           data-testid="delete-schema"
           aria-label="Delete schema"
           :disabled="footerActionsDisabled"
+          data-needs="edit"
           @click="deleteSchema"
         >
           <AppIcon name="trash" />
@@ -221,7 +229,10 @@ const initialLoadCompleted = ref(false)
 const initialLoadSucceeded = ref(false)
 
 const hasTarget = computed(() => currentSchemaId.value.length > 0)
-const canEditTarget = computed(() => permissionsStore.canEditTenantSettings && hasTarget.value && initialLoadSucceeded.value)
+// DAR-UI-173: the role part only disables; the editor-ready part (a schema picked and loaded) still decides what shows.
+const canEditRole = computed(() => permissionsStore.canEditTenantSettings)
+const editorReady = computed(() => hasTarget.value && initialLoadSucceeded.value)
+const canEditTarget = computed(() => canEditRole.value && editorReady.value)
 const showInitialLoadFailureState = computed(() => hasTarget.value && initialLoadCompleted.value && !initialLoadSucceeded.value)
 const footerActionsDisabled = computed(() => !canEditTarget.value || savingRefined.value || deletingSchema.value)
 const heroTitle = computed(() => {
@@ -292,6 +303,7 @@ function setEditableTitle(value: string): void {
 }
 
 function addFieldRow(): void {
+  if (!canEditTarget.value) return
   fieldRows.value.push({
     fieldPath: '',
     type: 'string',
@@ -300,6 +312,7 @@ function addFieldRow(): void {
 }
 
 function removeFieldRow(index: number): void {
+  if (!canEditTarget.value) return
   fieldRows.value.splice(index, 1)
 }
 

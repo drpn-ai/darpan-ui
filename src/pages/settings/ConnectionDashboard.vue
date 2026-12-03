@@ -3,16 +3,17 @@
     <!-- DAR-OPS-029 S99-130: the record page shape (page-surface playbook): the name, its edit pencil, then the facts. -->
     <template #hero>
       <StaticRecordTitle v-if="record" :model-value="title" :editable="false">
-        <RouterLink
-          v-if="canManageConnections"
+        <AppActionLink
           :to="editRoute"
+          :disabled="!canManageConnections"
+          needs="run"
           class="app-icon-action"
           :data-testid="testIds.editTestId"
           :aria-label="editAriaLabel"
           @click="draftStore.setWorkflowOrigin(title, route.fullPath || `${listPath}/auth/${configId}`)"
         >
           <AppIcon name="edit" />
-        </RouterLink>
+        </AppActionLink>
       </StaticRecordTitle>
       <h1 v-else>{{ title }}</h1>
     </template>
@@ -51,25 +52,26 @@
         </RouterLink>
 
         <button
-          v-if="canManageConnections && (canDiagnose?.(record) ?? true)"
+          v-if="canDiagnose?.(record) ?? true"
           type="button"
           class="app-icon-action app-icon-action--large settings-dashboard-footer-action"
           :data-testid="testIds.diagnoseTestId"
+          data-needs="run"
           aria-label="Run connection diagnostics"
           title="Run connection diagnostics"
-          :disabled="diagnostics.running.value"
+          :disabled="!canManageConnections || diagnostics.running.value"
           @click="diagnostics.run(configId)"
         >
           <AppIcon name="diagnostics" />
         </button>
 
         <button
-          v-if="canManageConnections"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger settings-dashboard-footer-action"
           :data-testid="testIds.deleteTestId"
+          data-needs="run"
           :aria-label="deleteAriaLabel"
-          :disabled="deleting"
+          :disabled="!canManageConnections || deleting"
           @click="deleteRecord"
         >
           <AppIcon name="trash" />
@@ -82,6 +84,7 @@
 <script setup lang="ts" generic="T extends { description?: string | null; companyUserGroupId?: string | null; isShared?: boolean }">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'

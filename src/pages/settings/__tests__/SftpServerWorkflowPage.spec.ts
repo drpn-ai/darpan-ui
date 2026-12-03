@@ -257,14 +257,16 @@ describe('SftpServerWorkflowPage', () => {
     confirmSpy.mockRestore()
   })
 
-  it('offers no delete while creating a server, or to a member who cannot manage connections', async () => {
+  it('offers no delete while creating a server, and a disabled one to a member who cannot manage connections', async () => {
     const created = mount(SftpServerWorkflowPage)
     await flushPromises()
     expect(created.find('[data-testid="delete-sftp-server"]').exists()).toBe(false)
 
     authState.sessionInfo = { ...authState.sessionInfo, canEditActiveTenantData: false }
     const viewer = await editServer({})
-    expect(viewer.find('[data-testid="delete-sftp-server"]').exists()).toBe(false)
+    const deleteAction = viewer.get('[data-testid="delete-sftp-server"]')
+    expect(deleteAction.attributes('disabled')).toBeDefined()
+    expect(deleteAction.attributes('data-needs')).toBe('run')
   })
 
   it('shows the saved server key, and saves without forgetting it unless asked', async () => {

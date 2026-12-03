@@ -195,6 +195,12 @@ vi.mock('../stores/permissions', () => ({
     get canEditTenantSettings() {
       return authState.sessionInfo?.canEditActiveTenantData === true || authState.sessionInfo?.isSuperAdmin === true
     },
+    // Same flag as running (stores/auth.ts): run access may save a connection or SFTP server (DAR-BE-292).
+    get canManageConnections() {
+      return authState.sessionInfo?.canRunActiveTenantReconciliation === true ||
+        authState.sessionInfo?.canEditActiveTenantData === true ||
+        authState.sessionInfo?.isSuperAdmin === true
+    },
     get canManageGlobalSettings() {
       return authState.sessionInfo?.canManageDarpanCore === true
     },
@@ -694,6 +700,107 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     await flushPromises()
 
     expect(draftStoreState.setWorkflowOrigin).toHaveBeenCalledWith('SFTP Servers', '/settings/sftp')
+    expect(push).toHaveBeenCalledWith('/settings/sftp/edit/warehouse')
+  })
+
+  // DAR-UI-173: a role without access still sees these entries, disabled, never filtered out.
+  it('lists run, create and SFTP entries disabled for a view-only role, naming the access each needs', async () => {
+    authState.sessionInfo = {
+      userId: '100000',
+      username: 'test.viewer',
+      canRunActiveTenantReconciliation: false,
+      canEditActiveTenantData: false,
+      canManageDarpanCore: false,
+      isSuperAdmin: false,
+    }
+    listSftpServers.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      pagination: { pageIndex: 0, pageSize: 200, totalCount: 1, pageCount: 1 },
+      servers: [
+        {
+          sftpServerId: 'warehouse',
+          description: 'Warehouse Dropship',
+          host: 'sftp.example.com',
+          port: 22,
+          username: 'orders',
+          remoteAttributes: 'Y',
+          hasPassword: true,
+          hasPrivateKey: false,
+        },
+      ],
+    })
+
+    const wrapper = mountApp()
+    await flushPromises()
+    await wrapper.get('.mascot-fab').trigger('click')
+    await flushPromises()
+
+    const listed = wrapper.findComponent({ name: 'CommandPalette' }).props('actions') as Array<{
+      id: string
+      disabled?: boolean
+      needs?: string
+    }>
+    const byId = (id: string) => listed.find((action) => action.id === id)
+    expect(byId('navigate-run-reconciliation')).toMatchObject({ disabled: true, needs: 'run' })
+    expect(byId('navigate-schema-infer')).toMatchObject({ disabled: true, needs: 'edit' })
+    expect(byId('navigate-create-reconciliation')).toMatchObject({ disabled: true, needs: 'edit' })
+    expect(byId('navigate-create-run-flowchart')).toMatchObject({ disabled: true, needs: 'edit' })
+    expect(byId('data-sftp-server-warehouse')).toMatchObject({ disabled: true, needs: 'run' })
+    expect(byId('navigate-hub')?.disabled).toBeUndefined()
+
+    await wrapper.get('[data-testid="command-action-navigate-run-reconciliation"]').trigger('click')
+    await wrapper.get('[data-testid="command-action-data-sftp-server-warehouse"]').trigger('click')
+    await flushPromises()
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('enables Edit SFTP on run access alone, while create entries still need edit', async () => {
+    authState.sessionInfo = {
+      userId: '100000',
+      username: 'test.runner',
+      canRunActiveTenantReconciliation: true,
+      canEditActiveTenantData: false,
+      canManageDarpanCore: false,
+      isSuperAdmin: false,
+    }
+    listSftpServers.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      pagination: { pageIndex: 0, pageSize: 200, totalCount: 1, pageCount: 1 },
+      servers: [
+        {
+          sftpServerId: 'warehouse',
+          description: 'Warehouse Dropship',
+          host: 'sftp.example.com',
+          port: 22,
+          username: 'orders',
+          remoteAttributes: 'Y',
+          hasPassword: true,
+          hasPrivateKey: false,
+        },
+      ],
+    })
+
+    const wrapper = mountApp()
+    await flushPromises()
+    await wrapper.get('.mascot-fab').trigger('click')
+    await flushPromises()
+
+    const listed = wrapper.findComponent({ name: 'CommandPalette' }).props('actions') as Array<{
+      id: string
+      disabled?: boolean
+      needs?: string
+    }>
+    const byId = (id: string) => listed.find((action) => action.id === id)
+    expect(byId('navigate-run-reconciliation')).toMatchObject({ disabled: false, needs: 'run' })
+    expect(byId('navigate-schema-infer')).toMatchObject({ disabled: true, needs: 'edit' })
+    expect(byId('data-sftp-server-warehouse')).toMatchObject({ disabled: false, needs: 'run' })
+
+    await wrapper.get('[data-testid="command-action-data-sftp-server-warehouse"]').trigger('click')
+    await flushPromises()
     expect(push).toHaveBeenCalledWith('/settings/sftp/edit/warehouse')
   })
 

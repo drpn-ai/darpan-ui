@@ -81,6 +81,7 @@ import {
   type SlashResultRow,
 } from './lib/slashCommands'
 import type { CommandAction } from './lib/types/ux'
+import { gateCommandAction, SFTP_SERVER_ACTION_ID_PREFIX, type GatedCommandAction } from './lib/commandDataSearch'
 import {
   COMMAND_PALETTE_OPEN_REQUEST_EVENT,
   DISMISS_INLINE_MENUS_EVENT,
@@ -169,21 +170,31 @@ const accountCommandActions = computed<CommandAction[]>(() => [
   },
 ])
 
-const commandActions = computed<CommandAction[]>(() => [
+/**
+ * DAR-UI-173: an entry the role can't take stays listed, disabled, carrying the access it needs; never filtered out.
+ * Creating a schema, flow or run needs edit; running needs run; an SFTP server saves on run access (DAR-BE-292).
+ */
+const STATIC_COMMAND_NEEDS: Partial<Record<string, 'run' | 'edit'>> = {
+  'navigate-run-reconciliation': 'run',
+  'navigate-schema-infer': 'edit',
+  'navigate-create-reconciliation': 'edit',
+  'navigate-create-run-flowchart': 'edit',
+}
+
+function allowedFor(needs: 'run' | 'edit'): boolean {
+  return needs === 'run' ? permissions.canRunActiveTenantReconciliation : permissions.canEditTenantSettings
+}
+
+const commandActions = computed<GatedCommandAction[]>(() => [
   ...accountCommandActions.value,
-  ...staticCommandActions.filter((action) => {
-    if (action.id === 'navigate-run-reconciliation') return permissions.canRunActiveTenantReconciliation
-    if (
-      action.id === 'navigate-schema-infer'
-      || action.id === 'navigate-create-reconciliation'
-      || action.id === 'navigate-create-run-flowchart'
-    ) {
-      return permissions.canEditTenantSettings
-    }
-    return true
+  ...staticCommandActions.map((action) => {
+    const needs = STATIC_COMMAND_NEEDS[action.id]
+    return needs ? gateCommandAction(action, needs, allowedFor(needs)) : action
   }),
-  ...dataCommandActions.value.filter((action) => (
-    permissions.canEditTenantSettings || !action.id.startsWith('data-sftp-server-')
+  ...dataCommandActions.value.map((action) => (
+    action.id.startsWith(`${SFTP_SERVER_ACTION_ID_PREFIX}-`)
+      ? gateCommandAction(action, 'run', permissions.canManageConnections)
+      : action
   )),
 ])
 
@@ -388,7 +399,8 @@ async function handleLogout(): Promise<void> {
   }
 }
 
-async function executeCommand(action: CommandAction): Promise<void> {
+async function executeCommand(action: GatedCommandAction): Promise<void> {
+  if (action.disabled) return
   commandPalette.close()
   commandPalette.recordExecution(action.id)
   if (router.resolve(action.to).fullPath === route.fullPath) return

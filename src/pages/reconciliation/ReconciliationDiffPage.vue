@@ -142,10 +142,12 @@
           <AppIcon name="list" />
         </RouterLink>
         <button
-          v-if="canOpenRunSettings"
+          v-if="selectedSavedRun"
           type="button"
           class="app-icon-action app-icon-action--large"
           data-testid="run-workflow-open-settings"
+          data-needs="edit"
+          :disabled="!canOpenRunSettings"
           aria-label="Run settings"
           title="Run settings"
           @click="void openRunSettings()"
@@ -270,11 +272,12 @@ const requestedFile2SystemLabel = computed(() =>
   typeof route.query.file2SystemLabel === 'string' ? route.query.file2SystemLabel.trim() : '',
 )
 const showEmptyState = computed(() => !loadingMappings.value && savedRuns.value.length === 0 && !loadError.value)
-const createRunAction = computed(() =>
-  permissionsStore.canEditTenantSettings
-    ? { label: 'Create a run', to: { name: 'reconciliation-create' } as RouteLocationRaw }
-    : undefined,
-)
+const createRunAction = computed(() => ({
+  label: 'Create a run',
+  to: { name: 'reconciliation-create' } as RouteLocationRaw,
+  disabled: !permissionsStore.canEditTenantSettings,
+  needs: 'edit' as const,
+}))
 const selectedSavedRun = computed(() => savedRuns.value.find((savedRun) => savedRun.savedRunId === selectedSavedRunId.value) ?? null)
 const savedRunOptions = computed(() =>
   savedRuns.value.map((savedRun) => ({ value: savedRun.savedRunId, label: savedRun.runName })),
@@ -364,7 +367,8 @@ const runHistoryRoute = computed<RouteLocationRaw | null>(() => {
     : null
 })
 const canOpenRunSettings = computed(() => permissionsStore.canEditTenantSettings && Boolean(selectedSavedRun.value))
-const showRunActions = computed(() => Boolean(latestSavedOutput.value && runHistoryRoute.value) || canOpenRunSettings.value)
+// DAR-UI-173. Run settings shows for any selected run; the role disables it, never hides it.
+const showRunActions = computed(() => Boolean(latestSavedOutput.value && runHistoryRoute.value) || Boolean(selectedSavedRun.value))
 const activeSystemValue = computed({
   get: () => (currentStep.value.id === 'system-1' ? file1SystemEnumId.value : file2SystemEnumId.value),
   set: (value: string) => {

@@ -41,16 +41,17 @@
 
     <template #actions>
       <div class="action-row">
-        <RouterLink
-          v-if="canEdit"
+        <AppActionLink
           :to="{ name: 'settings-tenant-sync-pairs' }"
+          :disabled="!canEdit"
+          needs="edit"
           class="app-icon-action app-icon-action--large"
           aria-label="Open sync pulse"
           title="Open sync pulse"
           data-testid="pulses-settings"
         >
           <AppIcon name="settings" />
-        </RouterLink>
+        </AppActionLink>
       </div>
     </template>
   </StaticPageFrame>
@@ -63,6 +64,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 // what the last read found. Read-only; a card opens the pair's own page (Today charts), editors get the settings list.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'

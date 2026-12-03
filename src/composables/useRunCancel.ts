@@ -30,7 +30,8 @@ export function useRunCancel(deps: UseRunCancelDeps): UseRunCancel {
   const cancelConfirming = ref(false)
   const cancelError = ref<string | null>(null)
   const cancelRequested = computed(() => cancelSent.value || Boolean(deps.runStatus.value?.cancelRequestedDate))
-  const showCancelRun = computed(() => Boolean(deps.liveRunResultId.value) && deps.canRun.value && deps.liveRunActive.value)
+  // DAR-UI-173: shown for any live run; a role without run access gets it disabled (the page reads deps.canRun), never hidden.
+  const showCancelRun = computed(() => Boolean(deps.liveRunResultId.value) && deps.liveRunActive.value)
 
   watch(deps.liveRunResultId, () => {
     cancelSent.value = false
@@ -40,7 +41,7 @@ export function useRunCancel(deps: UseRunCancelDeps): UseRunCancel {
 
   async function cancelRun(): Promise<void> {
     const runId = deps.liveRunResultId.value
-    if (!runId || cancelRequested.value) return
+    if (!runId || cancelRequested.value || !deps.canRun.value) return
 
     cancelConfirming.value = false
     cancelSent.value = true

@@ -14,16 +14,17 @@
               @update:model-value="choosePeriod"
             />
           </div>
-          <RouterLink
-            v-if="canRun"
+          <AppActionLink
             :to="{ name: 'audit-run-start', params: { audit: auditCode }, query: carriedQuery }"
+            :disabled="!canRun"
+            needs="run"
             class="app-icon-action app-icon-action--large"
             aria-label="Run audit"
             title="Run audit"
             data-testid="audit-run-button"
           >
             <AppIcon name="play" />
-          </RouterLink>
+          </AppActionLink>
           <button
             v-if="report"
             type="button"
@@ -37,13 +38,14 @@
           </button>
           <!-- DAR-UI-147. Re-check every open finding of the audit now; what was fixed since the morning closes. -->
           <button
-            v-if="report && canRun"
+            v-if="report"
             type="button"
             class="app-icon-action app-icon-action--large"
             aria-label="Re-check all findings"
             title="Re-check all findings"
             data-testid="audit-recheck-report"
-            :disabled="rechecking"
+            data-needs="run"
+            :disabled="!canRun || rechecking"
             @click="recheckAll()"
           >
             <AppIcon name="recheck" />
@@ -140,7 +142,7 @@
         :verifying="verifying"
         :rechecking="rechecking"
         :progress="progress"
-        :retryable="isTodaysMorning && canRun"
+        :retryable="isTodaysMorning"
         :retrying="retryingChecks"
         :can-resolve="canRun"
         :agent="agentOn"
@@ -182,6 +184,7 @@
 
 <script setup lang="ts">
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
@@ -498,7 +501,7 @@ const isTodaysMorning = computed(() => {
 // DAR-UI-087. A family row on Run health retries each of its stores that did not run, one after another.
 async function retryCheck(checks: string[]): Promise<void> {
   const doc = report.value?.report
-  if (!doc || retryingChecks.value.length || !checks.length) return
+  if (!doc || !canRun.value || retryingChecks.value.length || !checks.length) return
   retryingChecks.value = checks
   // DAR-UI-156: says so and starts watching at once; the submits answer behind, and only a refusal speaks again.
   say('Retrying from the last read. Nothing is read again.')
@@ -652,7 +655,7 @@ const RECHECK_POLL_MS = 3000
 const RECHECK_POLL_TRIES = 100
 async function recheckAll(statement?: string): Promise<void> {
   const period = report.value?.report.period
-  if (!period || rechecking.value) return
+  if (!period || rechecking.value || !canRun.value) return
   const audit = auditCode.value
   const scope = statement ? { statement } : {}
   const watching = () => !left && auditCode.value === audit && report.value?.report.period === period

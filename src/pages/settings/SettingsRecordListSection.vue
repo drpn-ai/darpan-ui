@@ -43,7 +43,8 @@
             class="ghost-btn"
             aria-label="Restore connection"
             data-testid="settings-restore-action"
-            :disabled="tile.restoring"
+            :data-needs="actionNeeds || undefined"
+            :disabled="tile.restoring || !canRestore"
             @click="tile.onRestore()"
           >
             Restore
@@ -61,29 +62,34 @@
       </template>
     </div>
 
-    <RouterLink
+    <AppActionLink
       v-if="showEmptyCreateAction"
       :to="createRouteTarget"
+      :disabled="!canCreate"
+      :needs="actionNeeds"
       class="static-page-action-tile static-page-action-tile--inline"
       :data-testid="emptyCreateTestId"
     >
       {{ createLabel }}
-    </RouterLink>
+    </AppActionLink>
   </StaticPageSection>
 
-  <RouterLink
+  <AppActionLink
     v-if="showCreateAction"
     :to="createRouteTarget"
+    :disabled="!canCreate"
+    :needs="actionNeeds"
     class="static-page-action-tile static-page-create-action"
     :data-testid="createTestId"
   >
     {{ createLabel }}
-  </RouterLink>
+  </AppActionLink>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import AppListPager from '../../components/ui/AppListPager.vue'
 import AppToggleSwitch from '../../components/ui/AppToggleSwitch.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -96,7 +102,7 @@ export interface SettingsRecordTile {
   label: string
   to: RouteLocationRaw
   onClick?: () => void
-  /** DAR-BE-420: in the bin: shown without a link, with Restore when the viewer may restore. */
+  /** DAR-BE-420: in the bin: shown without a link, with Restore when the record can come back (disabled without the role). */
   archived?: boolean
   onRestore?: () => void
   restoring?: boolean
@@ -116,7 +122,12 @@ const props = withDefaults(defineProps<{
   emptyTitle: string
   listTestId: string
   tileTestId: string
+  /** DAR-UI-173: the role may create; without it the create action stays, disabled. */
   canCreate?: boolean
+  /** DAR-UI-173: the role may restore a binned record; without it Restore stays, disabled. */
+  canRestore?: boolean
+  /** DAR-UI-173: the access create and restore ask for, on the controls as data-needs. */
+  actionNeeds?: 'run' | 'edit' | 'tenant-admin' | ''
   createRoute?: RouteLocationRaw | null
   createLabel?: string
   createTestId?: string
@@ -128,6 +139,8 @@ const props = withDefaults(defineProps<{
   restoreError?: string | null
 }>(), {
   canCreate: false,
+  canRestore: true,
+  actionNeeds: '',
   createRoute: null,
   createLabel: 'Create',
   createTestId: 'settings-create-action',
@@ -146,9 +159,9 @@ const emit = defineEmits<{
 const hasCreateRoute = computed(() => Boolean(props.createRoute))
 const createRouteTarget = computed<RouteLocationRaw>(() => props.createRoute ?? '#')
 const showEmptyCreateAction = computed(
-  () => props.canCreate && hasCreateRoute.value && props.tiles.length === 0 && !props.loading && !props.error,
+  () => hasCreateRoute.value && props.tiles.length === 0 && !props.loading && !props.error,
 )
-const showCreateAction = computed(() => props.canCreate && hasCreateRoute.value && props.tiles.length > 0)
+const showCreateAction = computed(() => hasCreateRoute.value && props.tiles.length > 0)
 </script>
 
 <style scoped>

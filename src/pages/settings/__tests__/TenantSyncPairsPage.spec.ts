@@ -23,6 +23,7 @@ vi.mock('vue-router', async () => {
   }
 })
 
+import { RouterLink } from 'vue-router'
 import TenantSyncPairsPage from '../TenantSyncPairsPage.vue'
 
 const pair = (over: Record<string, unknown>) => ({
@@ -31,7 +32,7 @@ const pair = (over: Record<string, unknown>) => ({
 })
 
 async function mountPage() {
-  const wrapper = mount(TenantSyncPairsPage, { global: { directives: { explain: {} } } })
+  const wrapper = mount(TenantSyncPairsPage, { global: { directives: { explain: {} }, components: { RouterLink } } })
   await flushPromises()
   return wrapper
 }
@@ -117,14 +118,22 @@ describe('TenantSyncPairsPage', () => {
     expect(push).toHaveBeenCalledWith({ name: 'pulse', params: { syncPairId: '77' } })
   })
 
-  it('shows add to editors only, pointing at the new route', async () => {
+  it('points add at the new route for editors, and keeps it disabled for everyone else (DAR-UI-173)', async () => {
     listSyncPairs.mockResolvedValue({ ok: true, errors: [], messages: [], syncPairs: [] })
     let wrapper = await mountPage()
-    expect(wrapper.get('[data-testid="sync-pair-add"]').attributes('aria-label')).toBe('Add sync pair')
-    expect(wrapper.get('[data-testid="sync-pair-add"]').attributes('data-to')).toContain('settings-tenant-sync-pair-new')
+    let add = wrapper.get('[data-testid="sync-pair-add"]')
+    expect(add.attributes('aria-label')).toBe('Add sync pair')
+    expect(add.attributes('data-to')).toContain('settings-tenant-sync-pair-new')
+    expect(add.attributes('aria-disabled')).toBeUndefined()
+    expect(add.attributes('data-needs')).toBe('edit')
     permissions.canEditTenantSettings = false
     wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="sync-pair-add"]').exists()).toBe(false)
+    add = wrapper.get('[data-testid="sync-pair-add"]')
+    expect(add.attributes('aria-disabled')).toBe('true')
+    expect(add.attributes('href')).toBeUndefined()
+    expect(add.attributes('data-to')).toBeUndefined()
+    expect(add.attributes('data-needs')).toBe('edit')
+    expect(add.attributes('aria-label')).toBe('Add sync pair')
     expect(wrapper.find('[data-testid="sync-pair-back"]').exists()).toBe(true)
   })
 

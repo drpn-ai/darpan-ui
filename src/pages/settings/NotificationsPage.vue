@@ -42,6 +42,7 @@
                       type="button"
                       :aria-label="`Send test to ${space.spaceName}`"
                       data-testid="notifications-send-test"
+                      data-needs="edit"
                       :disabled="!canEdit || testingSpaceId !== null"
                       @click="sendTest(space)"
                     >
@@ -53,6 +54,7 @@
                       :aria-label="`Edit chat space ${space.spaceName}`"
                       :title="`Edit chat space ${space.spaceName}`"
                       data-testid="notifications-space-edit"
+                      data-needs="edit"
                       :disabled="!canEdit"
                       @click="openSpaceMenu(space.chatSpaceId)"
                     >
@@ -85,6 +87,7 @@
                   :aria-checked="source.chatSpaceId === space.chatSpaceId ? 'true' : 'false'"
                   :aria-label="`Post ${source.label} in ${space.spaceName}`"
                   data-testid="notifications-dot"
+                  data-needs="edit"
                   :data-space-id="space.chatSpaceId"
                   :disabled="!canEdit || isOff(space)"
                   @click="setRoute(source, space.chatSpaceId)"
@@ -104,6 +107,7 @@
                   :aria-checked="source.chatSpaceId ? 'false' : 'true'"
                   :aria-label="`Post ${source.label} nowhere`"
                   data-testid="notifications-dot"
+                  data-needs="edit"
                   data-space-id=""
                   :disabled="!canEdit"
                   @click="setRoute(source, null)"
@@ -133,6 +137,7 @@
               type="button"
               aria-label="Reconnect Slack"
               data-testid="notifications-slack-reconnect"
+              data-needs="edit"
               :disabled="!canEdit || slackBusy"
               @click="reconnectSlack"
             >
@@ -142,6 +147,7 @@
               type="button"
               aria-label="Replace Slack token"
               data-testid="notifications-slack-token"
+              data-needs="edit"
               :disabled="!canEdit || slackBusy"
               @click="openSlackToken"
             >
@@ -151,6 +157,7 @@
               type="button"
               aria-label="Disconnect Slack"
               data-testid="notifications-slack-disconnect"
+              data-needs="edit"
               :disabled="!canEdit || slackBusy"
               @click="disconnectSlack"
             >
@@ -174,12 +181,13 @@
           <AppIcon name="back" />
         </RouterLink>
         <button
-          v-if="canEdit"
           type="button"
           class="app-icon-action app-icon-action--large"
           aria-label="Add space"
           title="Add space"
           data-testid="notifications-add-space"
+          data-needs="edit"
+          :disabled="!canEdit"
           @click="openAdd('where')"
         >
           <AppIcon name="plus" />

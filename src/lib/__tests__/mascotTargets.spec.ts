@@ -156,6 +156,38 @@ describe('resolveExplainTarget', () => {
 
     expect(resolveExplainTarget(host.querySelector('p'))).toBeNull()
   })
+
+  // DAR-UI-173. An action the role can't take stays on the page disabled; hovering it says what access it needs.
+  it('answers a role-disabled action with the access it needs, for a button and a disabled link alike', () => {
+    const host = render(`
+      <button type="button" disabled data-needs="edit" data-testid="sync-pair-delete" aria-label="Delete sync pair"><span>x</span></button>
+      <button type="button" disabled data-needs="run" aria-label="Run now">Run</button>
+      <a role="link" aria-disabled="true" data-needs="tenant-admin" aria-label="Schedule">S</a>`)
+
+    expect(resolveExplainTarget(host.querySelector('button span'))?.term).toBe('needsEditAccess')
+    expect(resolveExplainTarget(host.querySelectorAll('button')[1] ?? null)?.term).toBe('needsRunAccess')
+    expect(resolveExplainTarget(host.querySelector('a'))?.term).toBe('needsTenantAdmin')
+    for (const term of ['needsRunAccess', 'needsEditAccess', 'needsTenantAdmin']) {
+      expect(lookupGlossary(term), term).not.toBeNull()
+    }
+  })
+
+  it('answers an enabled action, or one disabled for another reason, as itself', () => {
+    const host = render(`
+      <button type="button" data-needs="edit" aria-label="Stop run">Stop</button>
+      <button type="button" disabled aria-label="Stop run">Stop</button>
+      <button type="button" disabled data-needs="sideways" aria-label="Stop run">Stop</button>`)
+
+    for (const button of host.querySelectorAll('button')) {
+      expect(resolveExplainTarget(button)?.term).not.toMatch(/^needs/)
+    }
+  })
+
+  it('never answers a heading that only reads like the access line', () => {
+    const host = render('<h2>Needs edit access</h2>')
+
+    expect(resolveExplainTarget(host.querySelector('h2'))).toBeNull()
+  })
 })
 
 describe('resolveExplainTarget with data entries behind the bundle', () => {

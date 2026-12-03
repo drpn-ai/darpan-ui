@@ -5,9 +5,24 @@
     <p v-if="description">
       {{ description }}
     </p>
-    <RouterLink v-if="action?.to" class="empty-state__action" :to="action.to">{{ action.label }}</RouterLink>
+    <AppActionLink
+      v-if="action?.to"
+      class="empty-state__action"
+      :to="action.to"
+      :disabled="action.disabled"
+      :needs="action.needs"
+    >
+      {{ action.label }}
+    </AppActionLink>
     <a v-else-if="action?.href" class="empty-state__action" :href="action.href">{{ action.label }}</a>
-    <button v-else-if="action" class="empty-state__action" type="button" @click="action.onClick">
+    <button
+      v-else-if="action"
+      class="empty-state__action"
+      type="button"
+      :disabled="action.disabled"
+      :data-needs="action.needs || undefined"
+      @click="action.onClick"
+    >
       {{ action.label }}
     </button>
   </div>
@@ -15,14 +30,23 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
+import AppActionLink from './AppActionLink.vue'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
   title: string
   description?: string
   icon?: 'inbox'
-  action?: { label: string; to?: RouteLocationRaw; href?: string; onClick?: () => void }
+  // DAR-UI-173: `disabled` + `needs` keep an action the role can't take on the page instead of dropping it.
+  action?: {
+    label: string
+    to?: RouteLocationRaw
+    href?: string
+    onClick?: () => void
+    disabled?: boolean
+    needs?: 'run' | 'edit' | 'tenant-admin'
+  }
 }>()
 
 // Keep the plain left-aligned block for existing usages; only opt into the
@@ -41,5 +65,11 @@ const isCentered = computed(() => Boolean(props.icon || props.action))
   gap: var(--space-3);
   padding: var(--space-5);
   text-align: center;
+}
+
+.empty-state__action:disabled,
+.empty-state__action[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 </style>

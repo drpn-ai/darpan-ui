@@ -3,6 +3,8 @@ import { rankCommandActions } from '../commandSearch'
 import {
   buildGeneratedOutputCommandActions,
   buildSftpServerCommandActions,
+  gateCommandAction,
+  SFTP_SERVER_ACTION_ID_PREFIX,
 } from '../commandDataSearch'
 import type { GeneratedOutput, SftpServerRecord } from '../api/types'
 
@@ -66,5 +68,15 @@ describe('command data search actions', () => {
     expect(rankCommandActions(actions, 'order result')[0]?.id).toBe(
       'data-run-result-rs-order-match-order-match-diff-20260424-json',
     )
+  })
+
+  // DAR-UI-173: a gated action is always returned, disabled when the role lacks the access.
+  it('gates an action without dropping it, naming the access it needs', () => {
+    const [sftp] = buildSftpServerCommandActions([{ sftpServerId: 'warehouse', description: 'Warehouse' } as SftpServerRecord])
+    expect(sftp!.id.startsWith(`${SFTP_SERVER_ACTION_ID_PREFIX}-`)).toBe(true)
+
+    expect(gateCommandAction(sftp!, 'run', false)).toMatchObject({ id: sftp!.id, to: sftp!.to, disabled: true, needs: 'run' })
+    expect(gateCommandAction(sftp!, 'run', true)).toMatchObject({ disabled: false, needs: 'run' })
+    expect(sftp).not.toHaveProperty('disabled')
   })
 })

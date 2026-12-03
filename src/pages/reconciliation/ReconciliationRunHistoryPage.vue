@@ -137,27 +137,29 @@
       <div v-else class="static-page-drop-hint" data-testid="run-history-empty">No saved results yet for this run.</div>
     </StaticPageSection>
 
-    <template v-if="canRunActiveTenantReconciliation || canOpenRunSettings" #actions>
+    <template #actions>
       <div class="action-row">
-        <RouterLink
-          v-if="canRunActiveTenantReconciliation"
+        <AppActionLink
+          :to="workflowRoute"
+          :disabled="!canRunActiveTenantReconciliation"
+          needs="run"
           class="app-icon-action app-icon-action--large"
           data-testid="run-history-open-workflow"
           aria-label="Open run"
           title="Open run"
-          :to="workflowRoute"
           @click="draftStore.setWorkflowOrigin('Run History', route.fullPath)"
         >
           <AppIcon name="play" />
-        </RouterLink>
+        </AppActionLink>
         <button
-          v-if="canOpenRunSettings"
+          v-if="savedRunId"
           type="button"
           class="app-icon-action app-icon-action--large"
           data-testid="run-history-open-settings"
+          data-needs="edit"
           aria-label="Run settings"
           title="Run settings"
-          :disabled="openingRunSettings"
+          :disabled="!canOpenRunSettings || openingRunSettings"
           @click="void openRunSettings()"
         >
           <AppIcon name="settings" />
@@ -170,6 +172,7 @@
 <script setup lang="ts">
 import { useSavedRunEditor } from '../../composables/useSavedRunEditor'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'

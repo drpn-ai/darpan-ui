@@ -215,7 +215,8 @@ describe('every button in the app has an answer', () => {
    * literal tag left it a dead hover next to a working one. A link is included only when
    * it carries an explicit name; a link named by its own content is named by data.
    */
-  const CONTROL_TAGS = ['button', 'RouterLink', 'a ']
+  // DAR-UI-173: AppActionLink is a RouterLink that stays on the page disabled for a role that can't take it.
+  const CONTROL_TAGS = ['button', 'RouterLink', 'AppActionLink', 'a ']
 
   function buttonTags(source: string): { tag: string, inner: string }[] {
     const found: { tag: string, inner: string }[] = []

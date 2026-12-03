@@ -107,9 +107,37 @@ describe('SharedWithPanel', () => {
     expect(peers[0]?.text()).toContain('Acme')
   })
 
-  it('renders read-only chips with no remove or add control when canManageConfigSharing is false, even when sharing.canManage is true', async () => {
+  it('keeps remove and add on the page, disabled, when canManageConfigSharing is false, even when sharing.canManage is true (DAR-UI-173)', async () => {
     permissionsState.canManageConfigSharing = false
     listConfigTenantAccess.mockResolvedValue(ok(baseSharing))
+
+    const wrapper = await mountPanel()
+
+    expect(wrapper.findAll('[data-testid="shared-with-peer"]')).toHaveLength(1)
+    const remove = wrapper.get('[data-testid="shared-with-remove"]')
+    const addChip = wrapper.get('[data-testid="shared-with-add-chip"]')
+    for (const control of [remove, addChip]) {
+      expect(control.attributes('disabled')).toBeDefined()
+      expect(control.attributes('data-needs')).toBe('tenant-admin')
+      await control.trigger('click')
+    }
+    await flushPromises()
+
+    expect(revokeConfigTenantAccess).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="shared-with-tenant-select"]').exists()).toBe(false)
+  })
+
+  it('enables remove and add for a tenant admin', async () => {
+    listConfigTenantAccess.mockResolvedValue(ok(baseSharing))
+
+    const wrapper = await mountPanel()
+
+    expect(wrapper.get('[data-testid="shared-with-remove"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="shared-with-add-chip"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('hides remove and add when the server says this config is not manageable here, whatever the role', async () => {
+    listConfigTenantAccess.mockResolvedValue(ok({ ...baseSharing, canManage: false }))
 
     const wrapper = await mountPanel()
 

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import type { RunConclusions } from '../../../lib/api/authoringTypes'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 import {
   type ReconciliationRuleSetDraftRule,
   type ReconciliationRuleSetDraftState,
@@ -106,6 +107,11 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 
 import { ApiCallError } from '../../../lib/api/client'
 import ReconciliationRuleSetManagerPage from '../ReconciliationRuleSetManagerPage.vue'
+
+// AppActionLink resolves RouterLink globally (the app registers it through the router plugin); here it is the mock above.
+const globalComponentsBefore = config.global.components
+config.global.components = { ...globalComponentsBefore, RouterLink }
+afterAll(() => { config.global.components = globalComponentsBefore })
 
 function createDraftState(): ReconciliationRuleSetDraftState {
   return {
@@ -809,6 +815,7 @@ describe('ReconciliationRuleSetManagerPage', () => {
       const viewer = mount(ReconciliationRuleSetManagerPage)
       await flushPromises()
       expect(viewer.get('[data-testid="ruleset-manager-read-option-file2-withLineItems"]').attributes('disabled')).toBeDefined()
+      expect(viewer.get('[data-testid="ruleset-manager-read-option-file2-withLineItems"]').attributes('data-needs')).toBe('edit')
     })
   })
 
@@ -1168,7 +1175,7 @@ describe('ReconciliationRuleSetManagerPage', () => {
     expect(wrapper.get('[data-testid="run-conclusions-unexplained"] [data-testid="run-conclusions-outcome"]').text()).toBe('Shown')
   })
 
-  it('no pencil without edit rights', async () => {
+  it('a disabled pencil without edit rights', async () => {
     permissionState.canEditTenantSettings = false
     draftStoreState.ruleSetDraftState = createSavedRunReopenDraftState()
     getRunConclusions.mockResolvedValue({ ok: true, messages: [], errors: [], conclusions: conclusionsTree() })
@@ -1177,7 +1184,10 @@ describe('ReconciliationRuleSetManagerPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="ruleset-manager-conclusions"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="ruleset-manager-edit-conclusions"]').exists()).toBe(false)
+    // DAR-UI-173. Disabled, never removed.
+    const pencil = wrapper.get('[data-testid="ruleset-manager-edit-conclusions"]')
+    expect(pencil.attributes('disabled')).toBeDefined()
+    expect(pencil.attributes('data-needs')).toBe('edit')
   })
 
   it('empty run says Set up conclusions and shows only the Unexplained row', async () => {
@@ -1204,7 +1214,9 @@ describe('ReconciliationRuleSetManagerPage', () => {
 
     const section = wrapper.get('[data-testid="ruleset-manager-conclusions"]')
     expect(section.findAll('[data-testid="run-conclusions-node"]')).toHaveLength(2)
-    expect(section.find('button').exists()).toBe(false)
+    // The only button left is the disabled pencil (DAR-UI-173): nothing in the section can be pressed.
+    expect(section.findAll('button').map((button) => button.attributes('data-testid'))).toEqual(['ruleset-manager-edit-conclusions'])
+    expect(section.get('[data-testid="ruleset-manager-edit-conclusions"]').attributes('disabled')).toBeDefined()
     expect(section.find('[data-testid="run-conclusions-new"]').exists()).toBe(false)
   })
 
@@ -1221,7 +1233,7 @@ describe('ReconciliationRuleSetManagerPage', () => {
     expect(fact(wrapper, 'checks').sub).toBeNull()
   })
 
-  it('gives someone who cannot edit a read-only page: plain name and facts, no pencils, no delete, and Run still works', async () => {
+  it('gives someone who cannot edit a read-only page: plain name and facts, disabled pencils and delete, and Run still works', async () => {
     permissionState.canRunActiveTenantReconciliation = true
     permissionState.canEditTenantSettings = false
     draftStoreState.workflowOrigin = { label: 'Run Editor', path: '/settings/runs' }
@@ -1231,12 +1243,22 @@ describe('ReconciliationRuleSetManagerPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="ruleset-manager-run-name"]').attributes('contenteditable')).toBe('false')
+    // DAR-UI-173. Every action the role can't take stays on the page, disabled; a fact cell is data and stays plain.
     expect(fact(wrapper, 'pairs').cell.element.tagName).toBe('DIV')
-    expect(wrapper.find('[data-testid="ruleset-manager-edit-filters"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="ruleset-manager-edit-rules"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="ruleset-manager-delete-run"]').exists()).toBe(false)
+    for (const testId of ['ruleset-manager-edit-filters', 'ruleset-manager-edit-rules', 'ruleset-manager-delete-run']) {
+      const action = wrapper.get(`[data-testid="${testId}"]`)
+      expect(action.attributes('disabled'), testId).toBeDefined()
+      expect(action.attributes('data-needs'), testId).toBe('edit')
+    }
+    await wrapper.get('[data-testid="ruleset-manager-edit-rules"]').trigger('click')
+    await wrapper.get('[data-testid="ruleset-manager-delete-run"]').trigger('click')
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(deleteSavedRun).not.toHaveBeenCalled()
+    const run = wrapper.get('[data-testid="ruleset-manager-run-ruleset"]')
+    expect(run.attributes('disabled')).toBeUndefined()
+    expect(run.attributes('data-needs')).toBe('run')
 
-    await wrapper.get('[data-testid="ruleset-manager-run-ruleset"]').trigger('click')
+    await run.trigger('click')
     await flushPromises()
 
     expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ name: 'reconciliation-diff' }))
@@ -1298,7 +1320,7 @@ describe('ReconciliationRuleSetManagerPage', () => {
     expect(wrapper.find('[data-testid="ruleset-manager-create"]').exists()).toBe(false)
   })
 
-  it('still offers the way back when no other footer action is available', async () => {
+  it('keeps the way back enabled and run and delete disabled when the role can take neither', async () => {
     permissionState.canRunActiveTenantReconciliation = false
     permissionState.canEditTenantSettings = false
     draftStoreState.ruleSetDraftState = { draft: { ...createDraftState().draft, savedRunId: '', runName: 'Unsaved Draft' }, resumeStepId: 'ruleset-manager' }
@@ -1306,7 +1328,15 @@ describe('ReconciliationRuleSetManagerPage', () => {
     const wrapper = mount(ReconciliationRuleSetManagerPage)
     await flushPromises()
 
-    expect(wrapper.findAll('.ruleset-manager-footer-row > *').map((action) => action.attributes('data-testid'))).toEqual(['back-run-editor'])
+    expect(wrapper.findAll('.ruleset-manager-footer-row > *').map((action) => action.attributes('data-testid'))).toEqual([
+      'back-run-editor',
+      'ruleset-manager-run-ruleset',
+      'ruleset-manager-delete-run',
+    ])
+    expect(wrapper.get('[data-testid="ruleset-manager-run-ruleset"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="ruleset-manager-run-ruleset"]').attributes('data-needs')).toBe('run')
+    expect(wrapper.get('[data-testid="ruleset-manager-delete-run"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="ruleset-manager-delete-run"]').attributes('data-needs')).toBe('edit')
     expect(wrapper.find('[data-testid="ruleset-manager-conclusions"]').exists()).toBe(false)
     expect(getRunConclusions).not.toHaveBeenCalled()
   })
@@ -1318,10 +1348,29 @@ describe('ReconciliationRuleSetManagerPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No run basics defined yet')
-    expect(wrapper.text()).toContain('Go to Run Setup')
+    const setup = wrapper.get('a.static-page-action-tile')
+    expect(setup.text()).toBe('Go to Run Setup')
+    expect(JSON.parse(setup.attributes('data-to') ?? '{}')).toEqual({ name: 'reconciliation-create' })
+    expect(setup.attributes('aria-disabled')).toBeUndefined()
+    expect(setup.attributes('data-needs')).toBe('edit')
     expect(wrapper.find('[data-testid="ruleset-manager-facts"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="ruleset-manager-filters"]').exists()).toBe(false)
     expect(wrapper.findAll('.ruleset-manager-footer-row > *').map((action) => action.attributes('data-testid'))).toEqual(['back-run-editor'])
+  })
+
+  it('keeps Go to Run Setup on the empty page, disabled, for a role that cannot edit', async () => {
+    permissionState.canEditTenantSettings = false
+    draftStoreState.ruleSetDraftState = null
+
+    const wrapper = mount(ReconciliationRuleSetManagerPage)
+    await flushPromises()
+
+    const setup = wrapper.get('a.static-page-action-tile')
+    expect(setup.text()).toBe('Go to Run Setup')
+    expect(setup.attributes('aria-disabled')).toBe('true')
+    expect(setup.attributes('href')).toBeUndefined()
+    expect(setup.attributes('data-to')).toBeUndefined()
+    expect(setup.attributes('data-needs')).toBe('edit')
   })
 
   it('deletes a saved run from the bottom trash action after confirmation', async () => {

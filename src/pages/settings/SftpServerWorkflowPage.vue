@@ -182,15 +182,16 @@
     </WorkflowStepForm>
 
     <!-- DAR-BE-420: an SFTP server can be deleted now: it moves to the bin, as every connection does. -->
-    <template v-if="isEditing && permissionsStore.canManageConnections">
+    <template v-if="isEditing">
       <InlineValidation v-if="deleteError" tone="error" :message="deleteError" />
       <div class="action-row settings-dashboard-footer-row">
         <button
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger settings-dashboard-footer-action"
           data-testid="delete-sftp-server"
+          data-needs="run"
           aria-label="Delete SFTP server"
-          :disabled="deleting"
+          :disabled="!permissionsStore.canManageConnections || deleting"
           @click="deleteServer"
         >
           <AppIcon name="trash" />
@@ -315,7 +316,7 @@ onMounted(() => {
 /** DAR-BE-420: into the bin, refused while another tenant still has access to it; then back to the list. */
 async function deleteServer(): Promise<void> {
   const sftpServerId = String(route.params.sftpServerId ?? '').trim()
-  if (!sftpServerId || deleting.value) return
+  if (!sftpServerId || !permissionsStore.canManageConnections || deleting.value) return
   const name = form.description.trim() || sftpServerId
   if (!window.confirm(`Delete SFTP server "${name}"? ${binNotice(binWindow.windowDays.value)}`)) return
   deleting.value = true

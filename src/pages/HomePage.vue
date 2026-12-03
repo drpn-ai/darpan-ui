@@ -87,11 +87,12 @@
         Queries
       </RouterLink>
       <button
-        v-if="hasOtherRuns && canImportNetSuiteChecks"
+        v-if="hasOtherRuns && hasNetSuiteChecks"
         type="button"
         class="static-page-action-tile"
         data-testid="dashboard-import-netsuite-checks"
-        :disabled="importing"
+        data-needs="edit"
+        :disabled="!canEditTenantSettings || importing"
         @click="importNetSuiteChecks"
       >
         Import NetSuite Checks
@@ -379,10 +380,11 @@ async function handleDrop(target: 'pinned' | 'other', event: DragEvent): Promise
   await savePinnedRuns(nextPinnedSavedRunIds, previousPinnedSavedRunIds)
 }
 
-// DAR-UI-048 plan 3. Offered where it can do something: an editor, on a tenant that has a NetSuite check,
-// read the way import#NetSuiteChecksAsRuns reads one: a one-source run over a NETSUITE_SUITEQL source.
-// Repeating it is safe; the backend adds only checks not yet in a run.
-const canImportNetSuiteChecks = computed(() => permissionsStore.canEditTenantSettings && savedRuns.value.some((savedRun) =>
+// DAR-UI-048 plan 3. Offered where it can do something: a tenant that has a NetSuite check, read the way
+// import#NetSuiteChecksAsRuns reads one: a one-source run over a NETSUITE_SUITEQL source. A viewer sees it disabled
+// (DAR-UI-173). Repeating it is safe; the backend adds only checks not yet in a run.
+const canEditTenantSettings = computed(() => permissionsStore.canEditTenantSettings)
+const hasNetSuiteChecks = computed(() => savedRuns.value.some((savedRun) =>
   (savedRun.scopeMode ?? '').toUpperCase() === 'EVALUATE'
   && savedRun.systemOptions.some((option) => option.fileSide === 'FILE_1' && option.sourceConfigType === 'NETSUITE_SUITEQL')))
 const importing = ref(false)
@@ -395,7 +397,7 @@ function plural(count: number, noun: string): string {
 }
 
 async function importNetSuiteChecks(): Promise<void> {
-  if (importing.value) return
+  if (importing.value || !canEditTenantSettings.value) return
   importing.value = true
   importResult.value = null
   importSkips.value = []

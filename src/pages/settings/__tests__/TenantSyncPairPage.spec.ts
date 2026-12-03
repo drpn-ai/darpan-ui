@@ -310,6 +310,7 @@ describe('TenantSyncPairPage', () => {
     expect(wrapper.find('[data-testid="sync-pair-fact-allowance"]').element.tagName).toBe('BUTTON')
     expect(wrapper.find('[data-testid="sync-pair-fact-every"]').element.tagName).toBe('BUTTON')
     expect(wrapper.find('[data-testid="sync-pair-on"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="sync-pair-delete"]').attributes('disabled')).toBeUndefined()
     await wrapper.find('[data-testid="sync-pair-on"]').trigger('click')
     expect(wrapper.find('[data-testid="sync-pair-save"]').classes('app-icon-action--dirty')).toBe(true)
     await wrapper.find('[data-testid="sync-pair-save"]').trigger('click')
@@ -437,14 +438,19 @@ describe('TenantSyncPairPage', () => {
     expect(wrapper.find('[data-testid="sync-pair-name"]').text()).toContain('Shopify Canada → HotWax')
   })
 
-  it('is read-only without tenant-settings edit', async () => {
+  it('is read-only without tenant-settings edit: facts are data, Delete stays disabled (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
     const wrapper = await mountPage()
     expect(wrapper.find('[data-testid="sync-pair-fact-every"]').element.tagName).toBe('DIV')
     expect(wrapper.find('[data-testid="sync-pair-fact-allowance"]').element.tagName).toBe('DIV')
     expect(wrapper.find('[data-testid="sync-pair-on"]').attributes('disabled')).toBeDefined()
+    // Nothing changed, so an existing pair shows no Save; Delete stays, disabled.
     expect(wrapper.find('[data-testid="sync-pair-save"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="sync-pair-delete"]').exists()).toBe(false)
+    const del = wrapper.get('[data-testid="sync-pair-delete"]')
+    expect(del.attributes('disabled')).toBeDefined()
+    expect(del.attributes('data-needs')).toBe('edit')
+    await del.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     const back = wrapper.find('[data-testid="sync-pair-back"]')
     expect(back.attributes('data-to')).toBe(JSON.stringify({ name: 'pulses' }))
     expect(back.attributes('aria-label')).toBe('Back to pulses')
@@ -566,6 +572,20 @@ describe('TenantSyncPairPage', () => {
       expect(wrapper.find('[data-testid="sync-pair-today"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="sync-pair-delete"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="sync-pair-save"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('shows Save disabled and the pickers as read-only data to a role without tenant-settings edit (DAR-UI-173)', async () => {
+      permissions.canEditTenantSettings = false
+      const wrapper = await mountPage()
+      const save = wrapper.get('[data-testid="sync-pair-save"]')
+      expect(save.attributes('disabled')).toBeDefined()
+      expect(save.attributes('data-needs')).toBe('edit')
+      for (const id of ['run', 'upstream', 'every', 'allowance', 'chat', 'hourly']) {
+        const fact = wrapper.get(`[data-testid="sync-pair-fact-${id}"]`)
+        expect(fact.element.tagName).toBe('DIV')
+      }
+      await save.trigger('click')
+      expect(saveSyncPair).not.toHaveBeenCalled()
     })
 
     it('creates the pair from its popups with the exact payload, then moves to its own address', async () => {

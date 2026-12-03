@@ -323,11 +323,27 @@ function isControl(el: HTMLElement): boolean {
   return el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button'
 }
 
+/** A disabled button, or an AppActionLink anchor disabled for the role (aria-disabled, no href). */
+function isDisabledControl(el: HTMLElement): boolean {
+  return (el as HTMLButtonElement).disabled === true || el.getAttribute('aria-disabled') === 'true'
+}
+
+/** data-needs (DAR-UI-173) → the glossary term that names that access. */
+export const NEEDS_TERMS: Readonly<Record<string, string>> = Object.freeze({
+  run: 'needsRunAccess',
+  edit: 'needsEditAccess',
+  'tenant-admin': 'needsTenantAdmin',
+})
+
 export function resolveExplainTarget(start: Element | null): ExplainTarget | null {
   if (!start) return null
 
   const label = start.closest<HTMLElement>(LABEL_SELECTOR)
   if (label) {
+    // DAR-UI-173. An action the role can't take stays on the page disabled, marked with the access it asks for: the
+    // question on hover is then "why can't I", so it answers with that access instead of what the action would do.
+    const needs = isControl(label) && isDisabledControl(label) ? NEEDS_TERMS[label.getAttribute('data-needs') ?? ''] : undefined
+    if (needs) return { el: label, term: needs, detail: null }
     if (isControl(label)) {
       // DAR-UI-167. The control's test id first, so a copy or icon change keeps its answer; its name is the fallback
       // (and picks between the entries one id carries by state). A named entry's term is its id; a pattern's or a data

@@ -552,16 +552,27 @@ describe('HomePage', () => {
       expect(wrapper.find('[data-testid="dashboard-import-result"]').exists()).toBe(false)
     })
 
-    it('is offered only to an editor whose tenant has a NetSuite check', async () => {
+    it('is offered only where the tenant has a NetSuite check; a viewer sees it disabled (DAR-UI-173)', async () => {
       const wrapper = mount(HomePage)
       await flushPromises()
       expect(wrapper.find('[data-testid="dashboard-import-netsuite-checks"]').exists()).toBe(false)
 
       listSavedRuns.mockResolvedValue({ pinnedSavedRunIds: [], savedRuns: [netsuiteCheck()] })
+      const editor = mount(HomePage)
+      await flushPromises()
+      const enabled = editor.get('[data-testid="dashboard-import-netsuite-checks"]')
+      expect(enabled.attributes('disabled')).toBeUndefined()
+      expect(enabled.attributes('data-needs')).toBe('edit')
+
       permissions.canEditTenantSettings = false
       const viewer = mount(HomePage)
       await flushPromises()
-      expect(viewer.find('[data-testid="dashboard-import-netsuite-checks"]').exists()).toBe(false)
+      const disabled = viewer.get('[data-testid="dashboard-import-netsuite-checks"]')
+      expect(disabled.attributes('disabled')).toBeDefined()
+      expect(disabled.attributes('data-needs')).toBe('edit')
+      await disabled.trigger('click')
+      await flushPromises()
+      expect(importNetSuiteChecksAsRuns).not.toHaveBeenCalled()
     })
   })
 })

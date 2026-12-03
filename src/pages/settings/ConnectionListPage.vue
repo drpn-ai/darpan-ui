@@ -12,6 +12,8 @@
       :loading="loading"
       :error="error"
       :can-create="permissionsStore.canManageConnections"
+      :can-restore="permissionsStore.canManageConnections"
+      action-needs="run"
       :create-route="createRoute"
       :show-archived="restore ? showArchived : null"
       :restore-error="restoreError"
@@ -39,11 +41,12 @@ import {
 
 /**
  * One connection system's saved records (NetSuite auth, HotWax, Shopify, SFTP): a paged tile list of the active
- * tenant's rows, each opening its own page, with a create action for those who can manage connections. A system's
+ * tenant's rows, each opening its own page, with a create action, disabled for those who can't manage connections
+ * (saving one needs run access, DAR-BE-292; DAR-UI-173). A system's
  * page supplies only what differs: names, the list read, the record route and the test ids.
  *
  * DAR-BE-420: a page that passes restore gets Show archived, which lists the binned records too; a binned one opens no
- * page and offers Restore to those who can manage connections.
+ * page and offers Restore, disabled for those who can't manage connections.
  */
 const props = defineProps<{
   /** The hero, and the label the workflow origin carries back. */
@@ -96,7 +99,7 @@ const tiles = computed(() => rows.value.map((row) => {
       label,
       to: props.listPath,
       archived: true,
-      onRestore: props.restore && permissionsStore.canManageConnections ? () => void restoreRow(id) : undefined,
+      onRestore: props.restore ? () => void restoreRow(id) : undefined,
       restoring: restoringId.value === id,
     }
   }
@@ -111,7 +114,7 @@ function setShowArchived(value: boolean): void {
 }
 
 async function restoreRow(id: string): Promise<void> {
-  if (!props.restore || restoringId.value) return
+  if (!props.restore || !permissionsStore.canManageConnections || restoringId.value) return
   restoringId.value = id
   restoreError.value = null
   try {

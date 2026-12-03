@@ -11,7 +11,7 @@
         <!-- DAR-UI-144. Acknowledge the row with a note: an open one with none, or one its reminder brought back. -->
         <AuditAcknowledgePopover v-if="canAcknowledge" ref="ackNew" test-id="audit-acknowledge" :initial="null" :remind-days="remindDays" :open="ackEditing === 'new'" @toggle="toggleAck('new')" @submit="(note: string, remind: boolean) => submitAck('new', note, remind)" @close="ackEditing = null" />
         <!-- DAR-BE-123. Re-checks this finding's record now; it closes if the problem is gone. -->
-        <button v-if="canResolve && findingDoc.finding.status.state !== 'fixed'" type="button" class="app-icon-action" aria-label="Resolve finding" title="Resolve finding" data-testid="audit-verify-finding" :disabled="verifying" @click="emit('verify')">
+        <button v-if="findingDoc.finding.status.state !== 'fixed'" type="button" class="app-icon-action" aria-label="Resolve finding" title="Resolve finding" data-testid="audit-verify-finding" data-needs="run" :disabled="!canResolve || verifying" @click="emit('verify')">
           <AppIcon name="resolve" />
         </button>
         <button type="button" class="app-icon-action" aria-label="Export finding" title="Export finding" data-testid="audit-export-finding" @click="emit('export')">

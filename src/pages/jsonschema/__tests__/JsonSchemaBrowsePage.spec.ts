@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, flushPromises, mount } from '@vue/test-utils'
 
 const list = vi.hoisted(() => vi.fn())
 const route = vi.hoisted(() => ({
   fullPath: '/schemas/library',
+}))
+const routerLinkStub = vi.hoisted(() => ({
+  props: ['to'],
+  template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)"><slot /></a>',
 }))
 const authState = vi.hoisted(() => ({
   sessionInfo: {
@@ -15,10 +19,7 @@ const authState = vi.hoisted(() => ({
 }))
 
 vi.mock('vue-router', () => ({
-  RouterLink: {
-    props: ['to'],
-    template: '<a :data-to="typeof to === \'string\' ? to : JSON.stringify(to)"><slot /></a>',
-  },
+  RouterLink: routerLinkStub,
   useRoute: () => route,
 }))
 
@@ -67,6 +68,15 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 import JsonSchemaBrowsePage from '../JsonSchemaBrowsePage.vue'
 
 describe('JsonSchemaBrowsePage', () => {
+  // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
+  const previousComponents = config.global.components
+  beforeAll(() => {
+    config.global.components = { ...previousComponents, RouterLink: routerLinkStub }
+  })
+  afterAll(() => {
+    config.global.components = previousComponents
+  })
+
   beforeEach(() => {
     route.fullPath = '/schemas/library'
     list.mockReset()
@@ -180,6 +190,8 @@ describe('JsonSchemaBrowsePage', () => {
     expect(JSON.parse(wrapper.get('[data-testid="schema-library-empty-create"]').attributes('data-to') ?? '{}')).toEqual({
       name: 'schemas-create',
     })
+    expect(wrapper.get('[data-testid="schema-library-empty-create"]').attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="schema-library-empty-create"]').attributes('data-needs')).toBe('edit')
   })
 
   it('does not render tenant labels on schema tiles for super-admin sessions', async () => {
@@ -212,7 +224,7 @@ describe('JsonSchemaBrowsePage', () => {
     expect(wrapper.get('[data-testid="schema-library-tile"]').text()).not.toContain('Krewe')
   })
 
-  it('keeps saved schemas visible but hides create affordances for view-only tenants', async () => {
+  it('keeps saved schemas visible and the create action disabled, not removed, for view-only tenants', async () => {
     authState.sessionInfo = {
       userId: 'john.doe',
       isSuperAdmin: false,
@@ -224,7 +236,35 @@ describe('JsonSchemaBrowsePage', () => {
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="schema-library-tile"]')).toHaveLength(5)
-    expect(wrapper.find('[data-testid="schema-library-create"]').exists()).toBe(false)
+    const create = wrapper.get('[data-testid="schema-library-create"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('href')).toBeUndefined()
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('edit')
+    expect(create.text()).toBe('Create New Schema')
     expect(wrapper.find('[data-testid="schema-library-empty-create"]').exists()).toBe(false)
+  })
+
+  it('keeps the empty-library create action disabled, not removed, for view-only tenants', async () => {
+    authState.sessionInfo = {
+      userId: 'john.doe',
+      isSuperAdmin: false,
+      canEditActiveTenantData: false,
+      availableTenants: [],
+    }
+    list.mockResolvedValueOnce({
+      schemas: [],
+      pagination: { pageIndex: 0, pageSize: 12, totalCount: 0, pageCount: 1 },
+    })
+
+    const wrapper = mount(JsonSchemaBrowsePage)
+    await flushPromises()
+
+    const create = wrapper.get('[data-testid="schema-library-empty-create"]')
+    expect(create.attributes('aria-disabled')).toBe('true')
+    expect(create.attributes('href')).toBeUndefined()
+    expect(create.attributes('data-to')).toBeUndefined()
+    expect(create.attributes('data-needs')).toBe('edit')
+    expect(wrapper.find('[data-testid="schema-library-create"]').exists()).toBe(false)
   })
 })
