@@ -260,3 +260,15 @@ describe('buildPageRow contradiction brief', () => {
     expect(line.recordLabel).toBeUndefined()
   })
 })
+
+describe('buildPageRow side reads (DAR-UI-174)', () => {
+  it("keeps a rule row's two records as each system read them, and only real records", () => {
+    const pageRow = buildPageRow({
+      rowKey: 'rule-1', recordId: '609667', bucket: 'rule', ruleFilterKey: '100051', ruleId: '100051', ruleLabel: 'returnMemoTotal = amount',
+      record: { diffType: 'FIELD_MISMATCH', sideRecords: '{"file1":{"returnId":"609667","returnTotal":226},"file2":["not a record"]}' },
+    } as unknown as GeneratedOutputDifferenceRow, { file1Label: 'HotWax returns', file2Label: 'NetSuite SuiteQL' })
+    expect(pageRow.sideReads).toEqual({ file1: { returnId: '609667', returnTotal: 226 } })
+    const plain = buildPageRow({ rowKey: 'r2', recordId: '1', bucket: 'file-1', ruleFilterKey: 'base-diff', ruleId: '', ruleLabel: '', record: {} } as unknown as GeneratedOutputDifferenceRow)
+    expect(plain.sideReads).toBeUndefined()
+  })
+})

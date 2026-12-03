@@ -102,6 +102,18 @@ function systemIds(data: RawData, recordId: string): RecordFact[] {
   })
 }
 
+/**
+ * The order's ship method in words, under the field each read gives it: a HotWax line's shipmentMethodTypeId, a NetSuite
+ * line's HotWax item (omsItemShipmentMethodTypeId), a HotWax order's ship groups (each method once).
+ */
+function shipMethodOf(data: RawData): string {
+  const own = ['shipMethod', 'shipmentMethodTypeId', 'omsItemShipmentMethodTypeId'].map((field) => text(data, field)).find(Boolean)
+  if (own) return words(own)
+  const groups = Array.isArray(data.shipGroups) ? data.shipGroups as RawData[] : []
+  const methods = [...new Set(groups.map((group) => text(group ?? {}, 'shipmentMethodTypeId')).filter(Boolean))]
+  return methods.map(words).join(', ')
+}
+
 function money(data: RawData, field: string): AuditMoney | undefined {
   const amount = text(data, field)
   if (!amount || !Number.isFinite(Number(amount))) return undefined
@@ -117,27 +129,53 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
   const first = (...fields: string[]) => fields.map((field) => text(data, field)).find(Boolean) ?? ''
   const isReturn = recordType === 'return'
   const fulfilled = text(data, 'displayFulfillmentStatus')
-  const orderTotalField = ['grandTotal', 'totalPrice', 'orderGrandTotal', 'total'].find((field) => text(data, field))
+  const orderTotalField = ['grandTotal', 'totalPrice', 'orderGrandTotal', 'total', ...(isReturn ? [] : ['amount'])].find((field) => text(data, field))
+  // A NetSuite return document (an RMA, a credit memo) gives its own total as amount.
+  const returnTotalField = ['returnTotal', 'amount'].find((field) => text(data, field))
   return {
     id,
     internalId: null,
     // NetSuite's read gives its status as a letter (status G) and as words (statusWords); the words are what it shows.
     status: fulfilled ? words(fulfilled) : statusWords(text(data, 'statusId'))
-      || withoutRecordType(text(data, 'statusWords') || text(data, 'status')),
+      || withoutRecordType(text(data, 'statusWords') || text(data, 'status'))
+      // A Shopify refund read gives the order's return state (orderReturnStatus RETURNED).
+      || statusWords(text(data, 'orderReturnStatus')),
     paymentStatus: text(data, 'displayFinancialStatus') ? words(text(data, 'displayFinancialStatus')) : null,
-    orderName: first('omsOrderName', isReturn ? 'orderName' : 'name', 'shopifyOrderName') || fallbackOrderName,
+    // A return names its order; a NetSuite return carries only the order's HotWax id (orderId) and Shopify id (etailOrderId).
+    orderName: first('omsOrderName', isReturn ? 'orderName' : 'name', 'shopifyOrderName') || fallbackOrderName
+      || (isReturn ? first('orderId', 'etailOrderId') : ''),
     customer: text(data, 'customerName') || personName(data.billToCustomer),
     salesChannel: text(data, 'salesChannel') || channelWords(first('sourceName', 'salesChannelEnumId', 'orderSalesChannelEnumId')),
-    channel: first('returnChannelEnumId', 'returnFromAccount'),
+    channel: first('returnChannelEnumId', 'returnFromAccount') || channelWords(text(data, 'channel')),
+    shipMethod: shipMethodOf(data),
     orderDate: dayOf(first('omsOrderDate', 'orderDate', ...(isReturn ? [] : ['createdAt']), 'tranDate')),
     returnDate: isReturn ? dayOf(first('returnDate', 'entryDate', 'closedAt')) : '',
     orderTotal: orderTotalField ? money(data, orderTotalField) : undefined,
-    returnTotal: isReturn ? money(data, 'returnTotal') : undefined,
+    returnTotal: isReturn && returnTotalField ? money(data, returnTotalField) : undefined,
+    // DAR-BE-372: a line's own amount (NetSuite lineAmount) when the read is a line's.
+    lineTotal: money(data, 'lineAmount'),
   }
 }
 
 function rawData(row: NormalizedDiffDetailRow): RawData {
   return row.detailValue && typeof row.detailValue === 'object' && !Array.isArray(row.detailValue) ? row.detailValue as RawData : {}
+}
+
+/** The reads a row holds: a rule row's two systems' reads, else its own record. */
+function readsOf(row: NormalizedDiffDetailRow): RawData[] {
+  const sides = [row.sideReads?.file1, row.sideReads?.file2].filter((read): read is RawData => Boolean(read))
+  return sides.length ? sides : [rawData(row)]
+}
+
+/** Each system id the row's reads carry, once. */
+function rowSystemIds(rows: NormalizedDiffDetailRow[], recordId: string): RecordFact[] {
+  const seen = new Set<string>()
+  return rows.flatMap((row) => readsOf(row).flatMap((read) => systemIds(read, recordId))).filter((fact) => {
+    const key = `${fact.label}|${fact.value}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** The record's type as the card names it: a return when its read is a return's. */
@@ -167,6 +205,18 @@ export function runRecordRecords(row: NormalizedDiffDetailRow, systems: RunRecor
     if (judged?.presence === 'UNKNOWN') return 'Not checked'
     return judged && judged.presence !== 'ABSENT' ? judged.state?.trim() ?? '' : ''
   }
+  // DAR-UI-174 (Aditi: "dashes are unexeptable"): a rule row holds both systems' reads; each system draws its own.
+  if (row.bucket === 'rule' && row.sideReads && !systems.singleSided) {
+    const records: AuditRecords = {}
+    ;([['file1', systems.file1], ['file2', systems.file2]] as const).forEach(([side, system]) => {
+      const sideData = row.sideReads?.[side]
+      if (!sideData) return
+      const sideType = recordTypeOf(sideData)
+      const sideRead = runRecordFacts(sideData, sideType, id, row.orderName ?? '')
+      ;((records[system] ??= {})[sideType] ??= []).push({ ...sideRead, status: withoutRecordType(stateOf(system)) || sideRead.status })
+    })
+    if (Object.keys(records).length) return records
+  }
   const read = runRecordFacts(data, recordType, id, row.orderName ?? '')
   const records: AuditRecords = {
     [holder]: { [recordType]: [{ ...read, status: withoutRecordType(stateOf(holder)) || read.status }] },
@@ -192,8 +242,7 @@ function sameText(a: string, b: string): boolean {
 export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSystems, groupLabel: string): RunRecordCard {
   const rows = recordRows(runRecordRecords(row, systems))
   // A run has no audit category, so an exchange's read names its kind, as the audit's exchangesAndWarranty category does.
-  const data = rawData(row)
-  const kind = recordKind(EXCHANGE_FIELDS.some((field) => text(data, field)) ? 'exchangesAndWarranty' : '', rows)
+  const kind = recordKind(readsOf(row).some((read) => EXCHANGE_FIELDS.some((field) => text(read, field))) ? 'exchangesAndWarranty' : '', rows)
   // A line's key joins its parts with the unit separator (order \u001F line): say it "M1017565 · 01".
   const subject = `${kind} ${String(row.recordLabel ?? row.recordId ?? '').split('\u001F').join(' · ')}`.trim()
   const compared = systems.singleSided ? [systems.file1] : [systems.file1, systems.file2]
@@ -211,7 +260,7 @@ export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSy
   const orderName = orderNameOf(rows)
   const ownName = orderName && orderName !== recordId ? orderName : ''
   // Aditi 2026-12-03 ("basic order details missing"): each system's id the read carries closes the record's rows.
-  const details = [...typeDetails(rows, kind), ...systemIds(data, recordId)]
+  const details = [...typeDetails(rows, kind), ...rowSystemIds([row], recordId)]
   return {
     subject,
     // Aditi: "this header area is very repetitive". The audit's rule (DAR-UI-066): what the headline says, the label
@@ -256,14 +305,7 @@ export function runDuplicateCard(rows: NormalizedDiffDetailRow[], systems: RunRe
     const states = [...new Set(held.map((record) => record.status).filter(Boolean))]
     return { ...fact, value: [`${held.length} records`, ...states].join(' · ') }
   })
-  const seen = new Set<string>()
-  const ids = rows.flatMap((row) => systemIds(rawData(row), recordId)).filter((fact) => {
-    const key = `${fact.label}|${fact.value}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-  const details = [...typeDetails(listed, first.kind), ...ids]
+  const details = [...typeDetails(listed, first.kind), ...rowSystemIds(rows, recordId)]
   return {
     ...first,
     eyebrow: first.eyebrow,

@@ -65,6 +65,11 @@ export interface NormalizedDiffDetailRow {
   orderName?: string
   /** DAR-BE-157: a product row's SKU, shown in place of its key (a NetSuite id, or DUPLICATE:id:product). */
   recordLabel?: string
+  /**
+   * A rule row's two records as each system's read gave them (record.sideRecords), so its card draws each system's own
+   * facts instead of a dash (DAR-UI-174).
+   */
+  sideReads?: { file1?: Record<string, unknown>; file2?: Record<string, unknown> }
   /** DAR-BE-450: a person acknowledged this record on the saved run; its note, by and when. */
   acknowledgement?: RunRecordAcknowledgement | null
   /** A duplicate row's own side (DUPLICATE_IN_FILE_n), and whether it is the partner of a key repeating on the other side
@@ -219,6 +224,16 @@ function skuLabelFromData(record: DiffDetailsRecord, parsedData: unknown): { rec
   return {}
 }
 
+function sideReadsOf(record: DiffDetailsRecord): Pick<NormalizedDiffDetailRow, 'sideReads'> {
+  const read = (side: 'file1' | 'file2') => {
+    const value = sideRecord(record.sideRecords, side)
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+  }
+  const file1 = read('file1')
+  const file2 = read('file2')
+  return file1 || file2 ? { sideReads: { ...(file1 ? { file1 } : {}), ...(file2 ? { file2 } : {}) } } : {}
+}
+
 function duplicateSideOf(record: DiffDetailsRecord): Pick<NormalizedDiffDetailRow, 'duplicateSide' | 'duplicatePaired'> {
   const match = /^DUPLICATE_IN_(FILE_[12])(_PAIRED)?$/.exec(String(record.type ?? record.diffType ?? ''))
   return match ? { duplicateSide: match[1] as 'FILE_1' | 'FILE_2', ...(match[2] ? { duplicatePaired: true } : {}) } : {}
@@ -240,6 +255,7 @@ export function buildPageRow(serverRow: GeneratedOutputDifferenceRow, labels: Di
     ...orderNameFromData(parsedData),
     ...skuLabelFromData(record, parsedData),
     ...duplicateSideOf(record),
+    ...sideReadsOf(record),
     ...(serverRow.acknowledged && serverRow.acknowledgement ? { acknowledgement: serverRow.acknowledgement } : {}),
   }
 }

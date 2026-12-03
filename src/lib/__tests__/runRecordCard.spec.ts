@@ -185,4 +185,44 @@ describe('runRecordCard', () => {
     expect(card.basics[1]).toMatchObject({ label: 'NetSuite', value: '2 records · Billed' })
     expect(card.details.filter((fact) => fact.label === 'HotWax id').map((fact) => fact.value)).toEqual(['159383', '159384'])
   })
+  // DAR-UI-174 (Aditi 2026-12-03: "dashes are unexeptable for information that is expected when order is created"). Shapes
+  // from today's prod runs (Dolls Kill RS_100008, Gorjana RS_100205 / RS_100017), the customers made up.
+  it("draws a rule difference's two systems from each system's own read, not dashes", () => {
+    const card = runRecordCard(row({
+      recordId: '7545724207361', bucket: 'rule', ruleLabel: 'Shopify isFulfilled required by HotWax orders isCompleted',
+      sideReads: {
+        file1: { name: 'DK5204068', displayFulfillmentStatus: 'UNFULFILLED', displayFinancialStatus: 'REFUNDED', createdAt: '2026-12-01T11:31:05Z',
+          totalPrice: '1217.66', currencyCode: 'USD', sourceName: 'web', legacyResourceId: '7545724207361' },
+        file2: { orderId: '368114', orderName: 'DK5204068', statusId: 'ORDER_COMPLETED', grandTotal: 1217.66, currencyUomId: 'USD',
+          billToCustomer: { firstName: 'Ada', lastName: 'Lovelace' }, salesChannelEnumId: 'WEB_SALES_CHANNEL',
+          shipGroups: [{ shipmentMethodTypeId: 'STANDARD' }, { shipmentMethodTypeId: 'STANDARD' }, { shipmentMethodTypeId: 'NEXT_DAY' }] },
+      },
+    }), { file1: 'Shopify', file2: 'HotWax', singleSided: false }, '')
+    expect(card.basics.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Shopify', 'Unfulfilled · Refunded'], ['HotWax', 'Completed'], ['Order total', '1217.66 USD'], ['Ordered', 'Dec 1'],
+    ])
+    expect(card.details.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Order', 'DK5204068'], ['Customer', 'Ada Lovelace'], ['Sales channel', 'Web'], ['Ship method', 'Standard, Next day'], ['HotWax id', '368114'],
+    ])
+  })
+
+  it("reads a NetSuite line's amount and its HotWax item's ship method", () => {
+    const card = runRecordCard(row({ recordId: 'M1393001\u001F00001', bucket: 'file-1', detailValue: {
+      tranId: 'SO2001', orderName: '#GOR1', statusWords: 'Sales Order : Pending Fulfillment', tranDate: '2026-12-01',
+      lineAmount: '48', salesChannel: 'Web', omsItemShipmentMethodTypeId: 'SECOND_DAY',
+    } }), { file1: 'HotWax', file2: 'NetSuite', singleSided: false }, '')
+    expect(card.basics.find((fact) => fact.key === 'amount')).toEqual({ key: 'amount', label: 'Line total', value: '48' })
+    expect(card.details.find((fact) => fact.label === 'Ship method')?.value).toBe('Second day')
+  })
+
+  it("reads a NetSuite return document's amount as its total, its order by id and its claim channel", () => {
+    const card = runRecordCard(row({ recordId: 'M294496', bucket: 'file-2', detailValue: {
+      tranId: 'RMA399286', returnId: 'M294496', orderId: 'M1396624', etailOrderId: '5325404078211', amount: '63.96',
+      channel: 'AFTSHIP_RTN_CHANNEL', status: 'Return Authorization : Pending Receipt', tranDate: '2026-12-01',
+    } }), SYSTEMS, '')
+    expect(card.kind).toBe('Return')
+    expect(card.basics.find((fact) => fact.key === 'amount')).toEqual({ key: 'amount', label: 'Return total', value: '63.96' })
+    expect(card.details.find((fact) => fact.label === 'Order')?.value).toBe('M1396624')
+    expect(card.details.find((fact) => fact.label === 'Channel')?.value).toBe('Aftship rtn')
+  })
 })
