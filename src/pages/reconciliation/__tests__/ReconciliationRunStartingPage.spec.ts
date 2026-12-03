@@ -63,16 +63,17 @@ beforeEach(() => {
 })
 
 describe('ReconciliationRunStartingPage', () => {
-  it('draws the run and its steps at once, then opens the live run with its first status already read', async () => {
+  // Aditi 2026-12-03 ("when i play an automation... it briefly shows the old layout then loads to the new one"): it draws
+  // what the run page draws while it waits (DAR-UI-172: the run's name in the run page's frame, then the run loading),
+  // so moving to the live run only fills it in.
+  it('draws the run page waiting at once, then opens the live run with its first status already read', async () => {
     const found = deferred<string>()
     startSubmission(() => new Promise(() => {}), () => found.promise)
     const w = mount(ReconciliationRunStartingPage)
-    expect(w.get('[data-testid="run-starting-title"]').text()).toContain('Orders')
-    expect(w.get('[data-testid="run-starting-state"]').text()).toBe('Starting…')
-    const rows = w.get('[data-testid="run-starting-steps"]').findAll('li')
-    expect(rows[0]!.text()).toContain('Starting')
-    expect(rows[1]!.text()).toContain('Pending')
-    expect(w.get('[data-testid="run-starting-hint"]').text()).toContain('come back later from')
+    expect(w.get('.run-page .run-hero-title [data-testid="run-starting-title"]').text()).toContain('Orders')
+    expect(w.find('[data-testid="run-starting-loading"]').exists()).toBe(true)
+    expect(w.find('[data-testid="run-starting-steps"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Starting…')
     expect(replace).not.toHaveBeenCalled()
 
     found.resolve('103112')
@@ -100,10 +101,9 @@ describe('ReconciliationRunStartingPage', () => {
     }, async () => '')
     const w = mount(ReconciliationRunStartingPage)
     await flushPromises()
-    expect(w.get('[data-testid="run-starting-state"]').text()).toBe('Did not start.')
+    expect(w.find('[data-testid="run-starting-loading"]').exists()).toBe(false)
     expect(w.get('[data-testid="run-starting-error"]').text()).toBe('Schema validation failed')
     expect(w.get('[data-testid="run-starting-details"]').text()).toBe('OMS: missing order_id')
-    expect(w.get('[data-testid="run-starting-steps"]').findAll('li')[0]!.text()).toContain('Failed')
     const back = w.get('[data-testid="run-starting-back"]')
     expect(back.text()).toBe('Back to setup')
     expect(back.attributes('data-to')).toBe('/diff')
@@ -111,7 +111,7 @@ describe('ReconciliationRunStartingPage', () => {
 
     await w.get('[data-testid="run-starting-retry"]').trigger('click')
     expect(sent).toBe(2)
-    expect(w.get('[data-testid="run-starting-state"]').text()).toBe('Starting…')
+    expect(w.find('[data-testid="run-starting-loading"]').exists()).toBe(true)
     expect(w.find('[data-testid="run-starting-error"]').exists()).toBe(false)
   })
 
