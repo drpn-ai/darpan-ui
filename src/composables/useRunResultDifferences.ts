@@ -52,7 +52,6 @@ export interface UseRunResultDifferences {
   goToDiffDetailsPage: (pageIndex: number) => Promise<void>
   clearDiffDetailsSearch: () => void
   selectRuleFilter: (nextRuleFilterKey: string) => void
-  selectedConclusionCode: Ref<string | null>
   /** DAR-BE-450. The state pill picked, the run's records by state (null from an older backend: no pills), and the
    *  remind days the acknowledge popover offers. */
   selectedRecordState: Ref<RunRecordState>
@@ -77,8 +76,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   const diffPageCount = ref(1)
   const diffControlsReady = ref(false)
   const differencesLoading = ref(false)
-  // DAR-UI-044: a conclusion pick filters the records. Their counts come from the run summary, written in the same pass as the rows.
-  const selectedConclusionCode = ref<string | null>(null)
   const selectedRecordState = ref<RunRecordState>('open')
   const recordStateCounts = ref<RunRecordStateCounts | null>(null)
   // The setting's default (settings-catalog.json) until the first read with facets says otherwise.
@@ -166,7 +163,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     diffPageCount.value = 1
     diffControlsReady.value = false
     differencesLoading.value = false
-    selectedConclusionCode.value = null
     selectedRecordState.value = 'open'
     recordStateCounts.value = null
   }
@@ -180,7 +176,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
       ruleFilterKey: selectedRuleFilterKey.value,
       search: diffDetailsSearch.value.trim(),
       includeFacets,
-      ...(selectedConclusionCode.value ? { conclusionCode: selectedConclusionCode.value } : {}),
       state: selectedRecordState.value,
     }
   }
@@ -248,7 +243,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   }
 
   // Bucket / rule selection re-fetches page 0 from the server (facets are already loaded and constant).
-  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedConclusionCode, selectedRecordState], () => {
+  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedRecordState], () => {
     if (!diffControlsReady.value) return
     void loadDifferencesPage(0, false)
   }, { deep: true })
@@ -276,7 +271,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   })
 
   return {
-    selectedConclusionCode,
     selectedRecordState,
     recordStateCounts,
     remindDays,

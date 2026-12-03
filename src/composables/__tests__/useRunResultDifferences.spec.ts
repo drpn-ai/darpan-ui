@@ -378,33 +378,4 @@ describe('useRunResultDifferences', () => {
 
     expect(capturedSignal?.aborted).toBe(true)
   })
-
-  // DAR-UI-044
-  it('picking a conclusion refetches page 0 filtered by it, and clearing it drops the filter', async () => {
-    getGeneratedOutputDifferences.mockResolvedValue(serverResponse())
-    const { differences } = mountDifferences()
-    differences.applyDifferencesResponse(serverResponse(), true)
-    differences.diffControlsReady.value = true
-
-    differences.selectedConclusionCode.value = 'CONC_NS_BACKORDERED'
-    await nextTick()
-    await flushPromises()
-    expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageIndex: 0, conclusionCode: 'CONC_NS_BACKORDERED' }),
-      expect.any(AbortSignal),
-    )
-
-    differences.selectedConclusionCode.value = null
-    await nextTick()
-    await flushPromises()
-    expect(getGeneratedOutputDifferences.mock.calls.at(-1)?.[0]).not.toHaveProperty('conclusionCode')
-  })
-
-  it('resetDifferencesState clears the conclusion selection', () => {
-    const { differences } = mountDifferences()
-    differences.applyDifferencesResponse(serverResponse(), true)
-    differences.selectedConclusionCode.value = 'A'
-    differences.resetDifferencesState()
-    expect(differences.selectedConclusionCode.value).toBeNull()
-  })
 })

@@ -2579,59 +2579,46 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.find('[data-testid="run-result-notify-me"]').exists()).toBe(false)
   })
 
+  // DAR-UI-172, Aditi 2026-12-03 15:57 ("missing from Netsuite should be listed like that... conclusion is unexplaind"):
+  // the Result column names what is wrong with the records; a record's conclusion is said on its row and its card.
   describe('conclusions (DAR-UI-044)', () => {
-    it('replaces the missing tiles with conclusion tiles, Unexplained last', async () => {
+    it('groups a concluded run by what is wrong, never by its conclusions', async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(false)
-      const tiles = wrapper.findAll('[data-testid^="conclusion-tile-"]')
-      expect(tiles.map((t) => t.attributes('aria-label'))).toEqual([
-        'Backordered in NetSuite, 4 records',
-        'Unexplained, 1 record',
+      expect(wrapper.find('[data-testid^="conclusion-tile-"]').exists()).toBe(false)
+      const groups = wrapper.findAll('[data-testid^="diff-bucket-"]')
+      // A drawn record folds the column to its rail; the group's words are its label there.
+      expect(groups.map((g) => g.attributes('aria-label'))).toEqual(['Missing from NetSuite, 5 records'])
+    })
+
+    it('opens on the group with records, and each record row says its conclusion', async () => {
+      useConclusionDocument()
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      const rows = wrapper.findAll('[data-testid="diff-details-row"]')
+      expect(rows).toHaveLength(5)
+      expect(rows.map((row) => row.get('[data-testid="diff-details-conclusion"]').text())).toEqual([
+        'Backordered in NetSuite', 'Backordered in NetSuite', 'Backordered in NetSuite', 'Backordered in NetSuite', 'Unexplained',
       ])
+      expect(rows[0]!.get('.run-record-subject').text()).toBe('Order M1017565 · 01')
+      expect(rows[0]!.get('[data-testid="diff-details-order-name"]').text()).toBe('#GOR197263793')
+      expect(rows[0]!.find('[data-testid="diff-details-brief"]').exists()).toBe(false)
     })
 
-    // DAR-UI-172: what is still open is what opens, as the audit opens on its open findings.
-    it('opens on Unexplained', async () => {
+    it("the card's label carries the record's conclusion, unless its headline already says it", async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      expect(wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').attributes('aria-current')).toBe('true')
-      expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
+      expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Backordered in NetSuite')
+      expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 01 · #GOR197263793')
+      await wrapper.findAll('[data-testid="diff-details-row"]')[4]!.trigger('click')
       expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Unexplained · Order M9 · 01 · #GOR9')
-    })
-
-    it('a record row is the id and the order name only: its group already names the conclusion', async () => {
-      useConclusionDocument()
-      const wrapper = mount(ReconciliationRunResultPage)
-      await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
-      await flushPromises()
-      const row = wrapper.get('[data-testid="diff-details-row"]')
-      expect(row.get('.run-record-subject').text()).toBe('Order M1017565 · 01')
-      expect(row.get('[data-testid="diff-details-order-name"]').text()).toBe('#GOR197263793')
-      expect(row.find('[data-testid="diff-details-brief"]').exists()).toBe(false)
-      expect(row.find('.json-collapse-viewer').exists()).toBe(false)
-    })
-
-    it('selecting a tile filters the records and marks the tile current', async () => {
-      useConclusionDocument()
-      const wrapper = mount(ReconciliationRunResultPage)
-      await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
-      await flushPromises()
-      expect(wrapper.findAll('[data-testid="diff-details-row"]').length).toBe(4)
-      expect(wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').attributes('aria-current')).toBe('true')
-      expect(wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').attributes('aria-current')).toBeUndefined()
     })
 
     it("shows a record's systems in the basics and its checks in the card's Evidence fold", async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
-      await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
       await flushPromises()
       expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Backordered in NetSuite')
       // Each system's state is the conclusion's, said once in the basics; the fold holds only the checks.
@@ -2645,8 +2632,6 @@ describe('ReconciliationRunResultPage', () => {
     it('a pick shows its record and folds the groups to a rail, and a page change shows that page\'s first record', async () => {
       useConclusionDocument({ rows: 30 })
       const wrapper = mount(ReconciliationRunResultPage)
-      await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
       await flushPromises()
       // As the mockup: a record drawn beside the groups folds them to a rail, before any pick.
       expect(wrapper.get('[data-testid="run-columns"]').classes()).toContain('run-columns--rail')
@@ -2665,10 +2650,36 @@ describe('ReconciliationRunResultPage', () => {
       useConclusionDocument({ withQuestion: true })
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
-      await flushPromises()
       expect(wrapper.find('[data-testid="run-record-card"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
+    })
+
+    // Aditi 2026-12-03 15:58 ("no finding should have a better way to show it"): no group of 0 records, one quiet line.
+    it('a run with no findings lists no empty groups, only that it found nothing', async () => {
+      getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
+        ...defaultDiffDetails,
+        summary: { totalDifferences: 0, onlyInFile1Count: 0, onlyInFile2Count: 0,
+          conclusions: { enabled: true, counts: [{ code: 'UNEXPLAINED', label: 'Unexplained', count: 0 }] } },
+        differences: [],
+      }))
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(wrapper.find('[data-testid^="diff-bucket-"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid^="conclusion-tile-"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="run-result-no-findings"]').text()).toBe('No findings')
+      expect(wrapper.get('[data-testid="run-result-health"]').attributes('aria-current')).toBe('true')
+    })
+
+    it('a group with no records is left out beside one that has them', async () => {
+      getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
+        ...defaultDiffDetails,
+        summary: { totalDifferences: 1, onlyInFile1Count: 0, onlyInFile2Count: 1 },
+        differences: [defaultDiffDetails.differences[1]],
+      }))
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid^="diff-bucket-"]')).toHaveLength(1)
+      expect(wrapper.find('[data-testid="run-result-no-findings"]').exists()).toBe(false)
     })
 
     it('a document without conclusions keeps its buckets and shows the raw record, not evidence', async () => {

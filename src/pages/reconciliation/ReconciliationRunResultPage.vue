@@ -203,6 +203,7 @@
               <span class="run-row-chevron" aria-hidden="true">›</span>
             </template>
           </button>
+          <p v-if="noFindings && !rail" class="run-row run-row--quiet" data-testid="run-result-no-findings">No findings</p>
         </section>
 
         <!-- Column 2: the run's steps on Run health (DAR-UI-172: "run steps should be in run health"), else the records. -->
@@ -247,7 +248,8 @@
               <span class="run-record-subject">{{ record.card.subject }}</span>
               <span v-if="record.orderName" class="run-record-order" data-testid="diff-details-order-name">{{ record.orderName }}</span>
             </span>
-            <span v-if="!conclusionsEnabled && record.row.contradictionBrief" class="run-row-sub" data-testid="diff-details-brief">{{ record.row.contradictionBrief }}</span>
+            <span v-if="conclusionsEnabled && record.row.conclusion" class="run-row-sub" data-testid="diff-details-conclusion">{{ record.row.conclusion.label }}</span>
+            <span v-else-if="record.row.contradictionBrief" class="run-row-sub" data-testid="diff-details-brief">{{ record.row.contradictionBrief }}</span>
             <span v-if="pulseFlagFor(record.row.recordId)" class="run-row-sub" data-testid="diff-details-pulse-mark">{{ pulseMark(record.row.recordId) }}</span>
             <!-- DAR-BE-450. As an acknowledged audit row: who, when and the note's first line. -->
             <span v-if="record.row.acknowledgement" class="run-row-sub" data-testid="diff-details-ack-mark">{{ ackRowLine(record.row.acknowledgement) }}</span>
@@ -444,7 +446,6 @@ import type {
   GeneratedOutput,
   GeneratedOutputDifferencesMetadata,
   GeneratedOutputDifferencesSummary,
-  RunConclusionCount,
   RunCounts,
   RunRecordAcknowledgement,
   SavedRunSummary,
@@ -802,7 +803,6 @@ const {
   goToDiffDetailsPage,
   clearDiffDetailsSearch,
   selectRuleFilter,
-  selectedConclusionCode,
   selectedRecordState,
   recordStateCounts,
   remindDays,
@@ -827,11 +827,6 @@ const isSingleSidedResult = computed(() =>
 // DAR-UI-044. A run whose scope had conclusion rules wrote summary.conclusions; every other run
 // (all of them before this, and scopes with no rules) keeps the page exactly as it was.
 const conclusionsEnabled = computed(() => diffDetailsSummary.value.conclusions?.enabled === true)
-const conclusionTiles = computed<RunConclusionCount[]>(() => {
-  const counts = diffDetailsSummary.value.conclusions?.counts ?? []
-  // Unexplained is always shown and always last: it is the list of what Darpan could not name.
-  return [...counts.filter((c) => c.code !== 'UNEXPLAINED'), ...counts.filter((c) => c.code === 'UNEXPLAINED')]
-})
 // DAR-BE-404 OC-3. The tiles read the run's stored counts record as-is: the page computes no total or bucket of
 // its own, so the result page, history, the notification and the dashboard all show one number for a run.
 // "Missing from <file 1 system>" = missingInFile1 (rows only the second side has), "Missing from <file 2 system>" =
@@ -983,11 +978,9 @@ const resultGroups = computed<ResultGroup[]>(() => {
       }),
     ]
   }
-  if (conclusionsEnabled.value) {
-    return [healthGroup.value, ...conclusionTiles.value.map((tile) =>
-      countGroup(`conclusion:${tile.code}`, tile.label, tile.label.split(' ')[0] ?? tile.label, tile.count, `conclusion-tile-${tile.code}`))]
-  }
-  return [healthGroup.value, ...overviewDiffDetailBuckets.value.map((bucket) => countGroup(
+  // Aditi 2026-12-03: the column names what is wrong (Missing from NetSuite), a concluded run too; a record's conclusion
+  // is said on its row and its card. A group of no records is left out: a run that found nothing says so once.
+  return [healthGroup.value, ...overviewDiffDetailBuckets.value.filter((bucket) => bucket.count > 0).map((bucket) => countGroup(
     bucket.bucketKey ? `bucket:${bucket.bucketKey}` : bucket.key,
     bucket.label,
     bucket.bucketKey === 'file-1' ? `No ${diffDetailsSystemNames.value.file1}`
@@ -997,17 +990,19 @@ const resultGroups = computed<ResultGroup[]>(() => {
     bucket.testId,
   ))]
 })
-// What opens first: Run health when the run ended short of a clean finish (cancelled, no data, skipped), else Unexplained
-// when the run concluded, else the first group with records, else Run health.
+// What opens first: Run health when the run ended short of a clean finish (cancelled, no data, skipped), else the first
+// group with records, else Run health.
 const defaultGroup = computed(() => {
   if (TERMINAL_RUN_NOTES[runStatusEnumId.value]) return HEALTH_GROUP
   const listed = resultGroups.value.filter((group) => group.key !== HEALTH_GROUP && group.count > 0)
-  return listed.find((group) => group.key === 'conclusion:UNEXPLAINED')?.key ?? listed[0]?.key ?? HEALTH_GROUP
+  return listed[0]?.key ?? HEALTH_GROUP
 })
 const pickedGroup = ref<string | null>(null)
 const activeGroup = computed(() =>
   pickedGroup.value && resultGroups.value.some((group) => group.key === pickedGroup.value) ? pickedGroup.value : defaultGroup.value)
 const activeGroupLabel = computed(() => resultGroups.value.find((group) => group.key === activeGroup.value)?.label ?? '')
+/** A finished run's result with nothing in any group. */
+const noFindings = computed(() => Boolean(savedOutput.value) && resultBy.value === 'result' && resultGroups.value.length === 1)
 
 function pickGroup(key: string): void {
   pickedGroup.value = key
@@ -1022,9 +1017,7 @@ function chooseResultBy(by: ResultBy): void {
 // The records the picked group names, asked of the server through the list's own filters; a filter already set is left.
 watch(activeGroup, (key) => {
   const [kind, value = ''] = key.split(/:(.*)/s)
-  if (kind === 'conclusion') {
-    if (selectedConclusionCode.value !== value) selectedConclusionCode.value = value
-  } else if (kind === 'bucket') {
+  if (kind === 'bucket') {
     const bucket = value as DiffBucketKey
     if (selectedDiffBuckets.value.length !== 1 || selectedDiffBuckets.value[0] !== bucket) selectedDiffBuckets.value = [bucket]
   } else if (kind === 'rule') {
@@ -1047,7 +1040,7 @@ interface RecordListRow {
   orderName: string
 }
 const recordRows = computed<RecordListRow[]>(() => diffDetailRows.value.map((row) => {
-  const card = runRecordCard(row, recordSystems.value, activeGroupLabel.value)
+  const card = runRecordCard(row, recordSystems.value, conclusionsEnabled.value ? row.conclusion?.label ?? '' : activeGroupLabel.value)
   return { row, card, orderName: row.orderName && !card.subject.endsWith(row.orderName) ? row.orderName : '' }
 }))
 // The detail shows the first record with its list; a pick holds while it is still listed. Only a pick folds column 1 to
@@ -1207,7 +1200,7 @@ async function loadSavedResult(): Promise<void> {
   // DAR-UI-051: a cached draw makes the table usable before the server answers. If the user has moved its
   // filters or page by then, the fresh first page must not replace what they asked for.
   const tableQuery = () => JSON.stringify([
-    activeDiffBuckets.value, selectedRuleFilterKey.value, diffDetailsSearch.value, selectedConclusionCode.value, diffPageIndex.value,
+    activeDiffBuckets.value, selectedRuleFilterKey.value, diffDetailsSearch.value, diffPageIndex.value,
     selectedRecordState.value,
   ])
   let drawnTableQuery = ''
@@ -1517,6 +1510,13 @@ button.run-row--picked:hover {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-1);
+}
+
+/* A run that found nothing says so once under Run health: a line, not a group to open. */
+.run-row--quiet {
+  margin: 0;
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /* A step not yet reached reads quieter, as the mockup's pending rows. */
