@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "Darpan Facade API",
-        "version": "3.6.4",
+        "version": "3.6.5",
         "x-darpan-contract-version": 7,
         "description": "GENERATED from the facade service XML \u2014 do not edit by hand. Regenerate with ./gradlew :runtime:component:darpan:generateApiContract.\n\nTransport: JSON-RPC 2.0 over POST /rpc/json. Auth channels: browser SPA uses the HttpOnly darpan_login_key cookie + CSRF token (canonical); integration callers and no-credentialed-CORS fallbacks use the login_key header (in-memory only, never query params). HTTP status is 200 for every dispatched call; distinguish outcomes by shape. JSON-RPC error object: protocol failures (-32700 parse, -32600 invalid request, -32601 method not found, -32602 invalid params), unhandled service errors (code 500), authorization denial (code 403). Facade business validation instead returns a success envelope with result.ok=false and result.errors[]."
     },
@@ -44985,7 +44985,7 @@
                     },
                     "afterAutomationId": {
                         "type": "string",
-                        "description": "DAR-BE-452. One of the tenant's automations: the schedule runs once each time its run is done, instead of dailyAt, cronExpression or afterAuditId."
+                        "description": "DAR-BE-452. One of the tenant's automations: the schedule runs once each time its run ends complete (a failed or cancelled run does not fire it), instead of dailyAt, cronExpression or afterAuditId."
                     },
                     "isActive": {
                         "type": "boolean"
@@ -45003,7 +45003,7 @@
                 "required": [
                     "tenantQueryId"
                 ],
-                "description": "Create or update a schedule of one of the active tenant's queries: when (daily at HH:mm, a cron, or after one of the tenant's audits: afterAuditId, once each time the audit's run is done), in the tenant's zone, and where its answer goes (email addresses, a chat space). Whoever saves it owns it. Needs tenant-admin access."
+                "description": "Create or update a schedule of one of the active tenant's queries: when (one of: daily at HH:mm, a cron, after one of the tenant's audits: afterAuditId, once each time the audit's run is done, or after one of the tenant's automations: afterAutomationId, once each time its run ends complete), in the tenant's zone, and where its answer goes (email addresses, a chat space). An update that sends none of dailyAt, cronExpression, afterAuditId and afterAutomationId keeps the stored one; one that sends one replaces it. Whoever saves it owns it. Needs tenant-admin access."
             },
             "SaveTenantQueryScheduleResult": {
                 "type": "object",
