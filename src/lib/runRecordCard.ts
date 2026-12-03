@@ -148,8 +148,10 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
     salesChannel: text(data, 'salesChannel') || channelWords(first('sourceName', 'salesChannelEnumId', 'orderSalesChannelEnumId')),
     channel: first('returnChannelEnumId', 'returnFromAccount') || channelWords(text(data, 'channel')),
     shipMethod: shipMethodOf(data),
-    orderDate: dayOf(first('omsOrderDate', 'orderDate', ...(isReturn ? [] : ['createdAt']), 'tranDate')),
-    returnDate: isReturn ? dayOf(first('returnDate', 'entryDate', 'closedAt')) : '',
+    // A NetSuite document's tranDate is its own day: an order's order date, a return document's (an RMA's, a credit memo's)
+    // return day, never its order's (Gorjana RS_100206: credit memo of Nov 12 for a return of Aug 14).
+    orderDate: dayOf(first('omsOrderDate', 'orderDate', ...(isReturn ? [] : ['createdAt', 'tranDate']))),
+    returnDate: isReturn ? dayOf(first('returnDate', 'entryDate', 'closedAt', 'tranDate')) : '',
     orderTotal: orderTotalField ? money(data, orderTotalField) : undefined,
     returnTotal: isReturn && returnTotalField ? money(data, returnTotalField) : undefined,
     // DAR-BE-372: a line's own amount (NetSuite lineAmount) when the read is a line's.

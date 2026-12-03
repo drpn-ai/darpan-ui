@@ -224,5 +224,8 @@ describe('runRecordCard', () => {
     expect(card.basics.find((fact) => fact.key === 'amount')).toEqual({ key: 'amount', label: 'Return total', value: '63.96' })
     expect(card.details.find((fact) => fact.label === 'Order')?.value).toBe('M1396624')
     expect(card.details.find((fact) => fact.label === 'Channel')?.value).toBe('Aftship rtn')
+    // Its tranDate is the return document's own day, never its order's.
+    expect(card.basics.find((fact) => fact.key === 'day')).toEqual({ key: 'day', label: 'Returned', value: 'Dec 1' })
+    expect(card.details.find((fact) => fact.label === 'Order date')?.value).toBe('—')
   })
 })
