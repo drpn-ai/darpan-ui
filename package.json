@@ -1,6 +1,6 @@
 {
   "name": "darpan-ui",
-  "version": "4.5.8",
+  "version": "4.5.9",
   "private": true,
   "type": "module",
   "description": "Darpan frontend app (Vue + TypeScript + Vite)",
