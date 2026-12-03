@@ -61,6 +61,12 @@ function text(data: RawData, field: string): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 }
 
+/** A nested object's field as text (Shopify's shippingLine.title, app.name). */
+function inner(data: RawData, field: string, key: string): string {
+  const value = data[field]
+  return value && typeof value === 'object' && !Array.isArray(value) ? text(value as RawData, key) : ''
+}
+
 /** The tenant's calendar day (YYYY-MM-DD) a record's date names: epoch millis, an ISO instant, a written date, M/d/yyyy. */
 function dayOf(value: string): string {
   if (!value) return ''
@@ -107,7 +113,10 @@ function systemIds(data: RawData, recordId: string): RecordFact[] {
  * line's HotWax item (omsItemShipmentMethodTypeId), a HotWax order's ship groups (each method once).
  */
 function shipMethodOf(data: RawData): string {
-  const own = ['shipMethod', 'shipmentMethodTypeId', 'omsItemShipmentMethodTypeId'].map((field) => text(data, field)).find(Boolean)
+  // DAR-BE-453: a NetSuite query's shipMethod and a Shopify shipping line's title are names, kept as written.
+  const named = text(data, 'shipMethod') || inner(data, 'shippingLine', 'title')
+  if (named) return named
+  const own = ['shipmentMethodTypeId', 'omsItemShipmentMethodTypeId'].map((field) => text(data, field)).find(Boolean)
   if (own) return words(own)
   const groups = Array.isArray(data.shipGroups) ? data.shipGroups as RawData[] : []
   const methods = [...new Set(groups.map((group) => text(group ?? {}, 'shipmentMethodTypeId')).filter(Boolean))]
@@ -145,7 +154,8 @@ export function runRecordFacts(data: RawData, recordType: 'order' | 'return', id
     orderName: first('omsOrderName', isReturn ? 'orderName' : 'name', 'shopifyOrderName') || fallbackOrderName
       || (isReturn ? first('orderId', 'etailOrderId') : ''),
     customer: text(data, 'customerName') || personName(data.billToCustomer),
-    salesChannel: text(data, 'salesChannel') || channelWords(first('sourceName', 'salesChannelEnumId', 'orderSalesChannelEnumId')),
+    // DAR-BE-453: a Shopify order's creating app before its sourceName (an app's is an opaque id).
+    salesChannel: text(data, 'salesChannel') || inner(data, 'app', 'name') || channelWords(first('sourceName', 'salesChannelEnumId', 'orderSalesChannelEnumId')),
     channel: first('returnChannelEnumId', 'returnFromAccount') || channelWords(text(data, 'channel')),
     shipMethod: shipMethodOf(data),
     // A NetSuite document's tranDate is its own day: an order's order date, a return document's (an RMA's, a credit memo's)

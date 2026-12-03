@@ -228,4 +228,22 @@ describe('runRecordCard', () => {
     expect(card.basics.find((fact) => fact.key === 'day')).toEqual({ key: 'day', label: 'Returned', value: 'Dec 1' })
     expect(card.details.find((fact) => fact.label === 'Order date')?.value).toBe('—')
   })
+
+  // DAR-BE-453: Shopify's read carries its shipping line's title and the app that created the order (live malbon
+  // 2026-12-03); NetSuite's sales order query names its columns customerName, total, shipMethod and omsOrderName.
+  it("reads a Shopify order's ship method and creating app, and a NetSuite order's queried columns, as written", () => {
+    const shopify = runRecordCard(row({ recordId: '1905', bucket: 'file-2', detailValue: {
+      name: '#771952-L', sourceName: '6d8dd531-7763-4646-8971-9b124d559e62', app: { name: 'Leap' },
+      shippingLine: { title: 'Express Courier (Air)' }, totalPrice: '120.00', currencyCode: 'USD',
+    } }), { file1: 'Shopify', file2: 'NetSuite', singleSided: false }, '')
+    expect(shopify.details.find((fact) => fact.label === 'Sales channel')?.value).toBe('Leap')
+    expect(shopify.details.find((fact) => fact.label === 'Ship method')?.value).toBe('Express Courier (Air)')
+    const netsuite = runRecordCard(row({ recordId: 'SO1', bucket: 'file-1', detailValue: {
+      tranId: 'SO1', customerName: 'Ada Lovelace', total: '88.5', shipMethod: 'Free Shipping', omsOrderName: '#971392',
+      status: 'Sales Order : Pending Fulfillment', tranDate: '2026-12-02',
+    } }), SYSTEMS, '')
+    expect(netsuite.details.find((fact) => fact.label === 'Customer')?.value).toBe('Ada Lovelace')
+    expect(netsuite.details.find((fact) => fact.label === 'Ship method')?.value).toBe('Free Shipping')
+    expect(netsuite.basics.find((fact) => fact.key === 'amount')?.value).toBe('88.5')
+  })
 })
