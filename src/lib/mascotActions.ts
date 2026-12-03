@@ -119,13 +119,11 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   'stop-flagging-in-rules-board': {
     names: ['leave these out ›'],
-    controls: ['conclusion-stop-flagging'],
     title: 'Leave these out',
     body: "opens the run's filters with this one filled in. Nothing changes until you save it there, and only future runs skip records like this.",
   },
   'keep-flagging': {
     names: ['keep reporting them'],
-    controls: ['conclusion-keep-flagging'],
     title: 'Keep reporting them',
     body: 'hides the question for now and records nothing. The same findings, and the same question, come back on the next run.',
   },

@@ -46,24 +46,26 @@
               type="button"
               class="app-icon-action app-icon-action--large"
               data-testid="run-result-cancel"
+              data-needs="run"
               :aria-label="cancelRequested ? 'Stopping run…' : 'Cancel run'"
               :title="cancelRequested ? 'Stopping run…' : 'Cancel run'"
-              :disabled="cancelRequested"
+              :disabled="cancelRequested || !canRunActiveTenantReconciliation"
               @click="cancelConfirming = true"
             >
               <AppIcon name="cancel" />
             </button>
-            <RouterLink
-              v-if="canRunActiveTenantReconciliation"
+            <AppActionLink
               class="app-icon-action app-icon-action--large"
               data-testid="run-result-open-workflow"
               aria-label="Open run"
               title="Open run"
               :to="workflowRoute"
+              :disabled="!canRunActiveTenantReconciliation"
+              needs="run"
               @click="draftStore.setWorkflowOrigin('Run Result', route.fullPath)"
             >
               <AppIcon name="play" />
-            </RouterLink>
+            </AppActionLink>
             <button
               v-if="downloadableOutputFile"
               type="button"
@@ -344,12 +346,10 @@
             :conclusion="activeRecord.row.conclusion"
             :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
             :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
-            :can-leave-out="canOpenRunSettings && Boolean(activeRecord.row.conclusion?.question?.suggestedFilter)"
             :can-acknowledge="recordStateCounts !== null && Boolean(savedRunId)"
             :acknowledgement="activeRecord.row.acknowledgement ?? null"
             :remind-days="remindDays"
             :ack-error="ackError"
-            @stop-flagging="(question) => void openRulesBoardWithExclusion(question)"
             @acknowledge="(note: string, remind: boolean) => void acknowledgeRecord(activeRecord!.row.recordId, note, remind)"
             @reopen="void reopenRecord(activeRecord!.row.recordId)"
           />
@@ -420,6 +420,7 @@
 <script setup lang="ts">
 import { useSavedRunEditor } from '../../composables/useSavedRunEditor'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import AppActionLink from '../../components/ui/AppActionLink.vue'
 import AppDialog from '../../components/ui/AppDialog.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
@@ -444,8 +445,6 @@ import type {
   GeneratedOutputDifferencesMetadata,
   GeneratedOutputDifferencesSummary,
   RunConclusionCount,
-  RunConclusionQuestion,
-  RunConclusionSuggestedFilter,
   RunCounts,
   RunRecordAcknowledgement,
   SavedRunSummary,
@@ -1135,22 +1134,9 @@ const runFacts = computed<StaticFact[]>(() => {
   return facts
 })
 
-function openRunSettings(): Promise<void> {
-  return openRunEditor(null)
-}
-
-/**
- * DAR-UI-044: "Leave these out" (once "Stop flagging in rules board") opens the same rule-set draft run settings does, hands
- * the board the suggested exclusion, and lands on the board itself. Nothing is saved here; the
- * operator confirms the filter where every other filter lives.
- */
-function openRulesBoardWithExclusion(question: RunConclusionQuestion): Promise<void> {
-  return openRunEditor(question.suggestedFilter ?? null)
-}
-
-async function openRunEditor(pendingExclusion: RunConclusionSuggestedFilter | null): Promise<void> {
+async function openRunSettings(): Promise<void> {
   if (!canOpenRunSettings.value) return
-  await openSavedRunEditor(runSettingsId.value, pendingExclusion)
+  await openSavedRunEditor(runSettingsId.value)
 }
 
 function resetDiffDetailsState(): void {

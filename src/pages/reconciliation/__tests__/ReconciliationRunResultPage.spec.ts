@@ -2291,7 +2291,7 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.get('[data-testid="run-result-live-note"]').text()).not.toContain('Stopping this run')
   })
 
-  it('hides cancel from a viewer who cannot run reconciliations', async () => {
+  it('keeps cancel on the page, disabled, for a viewer who cannot run reconciliations (DAR-UI-173)', async () => {
     authState.sessionInfo = {
       userId: 'viewer',
       canRunActiveTenantReconciliation: false,
@@ -2304,7 +2304,15 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="run-result-cancel"]').exists()).toBe(false)
+    const cancel = wrapper.get('[data-testid="run-result-cancel"]')
+    expect(cancel.attributes('disabled')).toBeDefined()
+    expect(cancel.attributes('data-needs')).toBe('run')
+    const open = wrapper.get('[data-testid="run-result-open-workflow"]')
+    expect(open.attributes('aria-disabled')).toBe('true')
+    expect(open.attributes('href')).toBeUndefined()
+    expect(open.attributes('data-needs')).toBe('run')
+    await cancel.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 
   it('prefers the untruncated errorDetail over the 255-char errorMessage', async () => {
@@ -2653,17 +2661,14 @@ describe('ReconciliationRunResultPage', () => {
       expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 26 · #GOR197263793')
     })
 
-    it('Stop flagging opens the rules board with the suggested filter pending', async () => {
+    it('a conclusion with a question draws no question on the record (Aditi 2026-12-03: not for now)', async () => {
       useConclusionDocument({ withQuestion: true })
-      setPendingExclusion.mockReset()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
       await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
       await flushPromises()
-      await wrapper.get('[data-testid="conclusion-stop-flagging"]').trigger('click')
-      await flushPromises()
-      expect(setPendingExclusion).toHaveBeenCalledWith({ fileSide: 'FILE_1', fieldExpression: 'facilityId', operator: 'EXCLUDE_IN', values: ['_NA_'] })
-      expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ name: 'reconciliation-ruleset-editor' }))
+      expect(wrapper.find('[data-testid="run-record-card"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
     })
 
     it('a document without conclusions keeps its buckets and shows the raw record, not evidence', async () => {

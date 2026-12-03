@@ -1,6 +1,6 @@
 <template>
   <!-- DAR-UI-172. One record of a run, in the audit finding card's order (AuditFindingDetail): its state and the
-       Acknowledge icon, label, headline, the four basics, the record's rows under its kind, the run's open question, its
+       Acknowledge icon, label, headline, the four basics, the record's rows under its kind, its
        evidence, then the raw record. DAR-BE-450: acknowledged on the saved run, it stays so on later runs until its remind day. -->
   <div class="run-record-card" data-testid="run-record-card">
     <div v-if="canAcknowledge || (pulseFlag && pulseRoute)" class="run-record-head">
@@ -61,25 +61,6 @@
       </div>
     </dl>
 
-    <!-- The run's open question, where the mockup puts "Do this": whether records like this one belong in the run at all.
-         Aditi 2026-12-03 ("dont really understand this"): the answers say what they do, and the box shows only to someone who
-         can act on it (the question carries a filter and the reader may edit the run). -->
-    <div v-if="conclusion?.question && canLeaveOut && !decisionDismissed" class="run-record-decide" data-testid="conclusion-decision">
-      <span v-explain="'runDecide'" class="micro-label">Decide</span>
-      <div class="run-record-decide-body">
-        <p class="run-record-decide-text">{{ questionText }}</p>
-        <div class="run-record-decide-actions">
-          <button type="button" class="run-record-text-action" data-testid="conclusion-stop-flagging" @click="emit('stopFlagging', conclusion.question)">
-            Leave these out ›
-          </button>
-          <!-- "Keep reporting them" saves nothing: the question comes back on the next run. -->
-          <button type="button" class="run-record-text-action" data-testid="conclusion-keep-flagging" @click="decisionDismissed = true">
-            Keep reporting them
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- The audit card's Evidence fold (AuditFindingDetail): each test the conclusion ran on this record, passed out of
          total, open when one failed. The systems' states are the basics above, so they are not said twice. -->
     <details v-if="conclusion?.checks.length" class="run-record-fold" :open="evidenceFailed" data-testid="run-record-evidence">
@@ -111,7 +92,7 @@ import StaticFactStrip from '../ui/StaticFactStrip.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
 import { vExplain } from '../../directives/vExplain'
 import { findingStateBadge, shortDate } from '../../lib/auditReport'
-import type { RunConclusion, RunConclusionQuestion, RunRecordAcknowledgement } from '../../lib/api/types'
+import type { RunConclusion, RunRecordAcknowledgement } from '../../lib/api/types'
 import { isJsonCollapseValue, stringifyDiffJson } from '../../lib/runResultDiffDetails'
 import type { RunRecordCard } from '../../lib/runRecordCard'
 
@@ -122,8 +103,6 @@ const props = defineProps<{
   /** Clock time the sync pulse had flagged this order at, before the run started (DAR-BE-328). */
   pulseFlag?: string
   pulseRoute?: RouteLocationRaw
-  /** The question's filter can be applied by this reader: it carries one and the reader may edit the run's settings. */
-  canLeaveOut?: boolean
   /** DAR-BE-450. Whether the backend keeps acknowledgements (an older one does not: no badge, no icon). */
   canAcknowledge?: boolean
   acknowledgement?: RunRecordAcknowledgement | null
@@ -133,7 +112,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  stopFlagging: [question: RunConclusionQuestion]
   acknowledge: [note: string, remind: boolean]
   reopen: []
 }>()
@@ -166,12 +144,6 @@ const ackLine = computed(() => {
   return `${ack.by.label || ack.by.id} · ${shortDate(ack.at.slice(0, 10))}${until}`
 })
 
-const decisionDismissed = ref(false)
-const questionText = computed(() => {
-  const question = props.conclusion?.question
-  if (!question) return ''
-  return typeof question.count === 'number' ? `${question.text} ${question.count} in this run.` : question.text
-})
 const evidenceLine = computed(() => {
   const checks = props.conclusion?.checks ?? []
   return `${checks.filter((check) => check.passed).length}/${checks.length}`
@@ -302,38 +274,6 @@ const evidenceFailed = computed(() => (props.conclusion?.checks ?? []).some((che
 
 .run-record-pass {
   color: var(--text-dim);
-}
-
-/* The mockup's "Do this" box: a label column, then what to decide and the two answers. */
-.run-record-decide {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--text-soft);
-  border-radius: var(--radius-md);
-}
-
-.run-record-decide .micro-label {
-  padding-top: var(--space-00);
-}
-
-.run-record-decide-body {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.run-record-decide-text {
-  margin: 0;
-  font-size: var(--type-label-size);
-  line-height: 1.5;
-}
-
-.run-record-decide-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
 }
 
 .run-record-text-action {
