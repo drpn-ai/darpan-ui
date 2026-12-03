@@ -1149,6 +1149,28 @@ export interface GeneratedOutputDifferencesSummary {
   conclusions?: { enabled: boolean; counts: RunConclusionCount[] }
 }
 
+/** DAR-BE-450. A person's note on one record of a saved run: known, out of Open until remindOn (the audit's shape). */
+export interface RunRecordAcknowledgement {
+  note: string | null
+  by: { id: string; label: string | null }
+  at: string
+  remindOn: string | null
+  reminded: boolean
+}
+
+/** DAR-BE-450. The acknowledgement as saved; un-acknowledging answers the envelope alone. */
+export type AcknowledgeRunRecordResponse = Omit<Schemas['AcknowledgeRunRecordResult'], 'acknowledgement'> & {
+  acknowledgement?: RunRecordAcknowledgement
+}
+export type DeleteRunRecordAcknowledgementResponse = Schemas['DeleteRunRecordAcknowledgementResult']
+
+/** DAR-BE-450. Every record of the run by state, unfiltered. */
+export interface RunRecordStateCounts {
+  open: number
+  acknowledged: number
+  all: number
+}
+
 export interface GeneratedOutputDifferenceRow {
   rowKey: string
   recordId: string
@@ -1157,6 +1179,9 @@ export interface GeneratedOutputDifferenceRow {
   ruleId: string
   ruleLabel: string
   record: Record<string, unknown>
+  /** DAR-BE-450: absent from an older backend, which knows no acknowledgement. */
+  acknowledged?: boolean
+  acknowledgement?: RunRecordAcknowledgement | null
 }
 
 export interface GeneratedOutputDifferencesRuleOption {
@@ -1184,6 +1209,9 @@ export interface GetGeneratedOutputDifferencesResponse extends ApiEnvelope {
   /** Row counts for filtering the table, never tile numbers once `counts` is present. */
   bucketCounts?: Record<string, number>
   ruleOptions?: GeneratedOutputDifferencesRuleOption[]
+  /** DAR-BE-450: with facets; absent from an older backend, which then shows no state pills. */
+  stateCounts?: RunRecordStateCounts
+  remindDays?: number
   differences?: GeneratedOutputDifferenceRow[]
   pageIndex?: number
   pageSize?: number

@@ -315,6 +315,7 @@ describe('every label in the app has an answer', () => {
    */
   const SILENT_HERE: Readonly<Record<string, string>> = {
     'pages/reconciliation/NetSuiteQueryWorkflowPage.vue: "Values"': 'match-rule table column; the Add match rule button below it says what a rule does',
+    'pages/reconciliation/ReconciliationRunResultPage.vue: "Cancel run"': 'the confirm dialog\'s title repeats the cancel button that opened it, and that button already answers',
     'pages/reconciliation/NetSuiteQueryWorkflowPage.vue: "Column"': 'column-editor table column; the Add column button below it says what a column can be',
   }
 

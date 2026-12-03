@@ -4,16 +4,14 @@ import { mount } from '@vue/test-utils'
 import type { GetReconciliationRunStatusResponse, ReconciliationRunStep } from '../../lib/api/types'
 import { useRunStepTimeline, type UseRunStepTimeline } from '../useRunStepTimeline'
 
-function mountTimeline(steps: ReconciliationRunStep[], options: { live?: boolean, active?: boolean } = {}) {
+function mountTimeline(steps: ReconciliationRunStep[], options: { active?: boolean } = {}) {
   const status = ref<GetReconciliationRunStatusResponse | null>({ ok: true, statusEnumId: 'AUT_STAT_RUNNING', steps } as GetReconciliationRunStatusResponse)
-  const liveRunResultId = ref(options.live === false ? '' : 'RR_1')
   const active = ref(options.active ?? true)
   let timeline!: UseRunStepTimeline
   const wrapper = mount(defineComponent({
     setup() {
       timeline = useRunStepTimeline({
         runStatus: computed(() => status.value),
-        liveRunResultId: computed(() => liveRunResultId.value),
         liveRunActive: computed(() => active.value),
         file1Label: computed(() => 'HotWax'),
         file2Label: computed(() => 'Shopify'),
@@ -21,7 +19,7 @@ function mountTimeline(steps: ReconciliationRunStep[], options: { live?: boolean
       return () => h('div')
     },
   }))
-  return { timeline, wrapper, liveRunResultId }
+  return { timeline, wrapper }
 }
 
 const codes = (steps: ReconciliationRunStep[]) => steps.map((step) => step.stageCode)
@@ -71,22 +69,8 @@ describe('useRunStepTimeline', () => {
     expect(mountTimeline([{ stageCode: 'COMPARE', statusEnumId: 'AUT_STAT_SUCCESS' }]).timeline.failedStepStageLabel.value).toBe('')
   })
 
-  it('opens expanded on a live run and folds away once the run names its result', async () => {
-    const { timeline, liveRunResultId } = mountTimeline([])
-    expect(timeline.stepTimelineCollapsed.value).toBe(false)
-
-    liveRunResultId.value = ''
-    await Promise.resolve()
-    expect(timeline.stepTimelineCollapsed.value).toBe(true)
-  })
-
-  it('opens collapsed on a finished result', () => {
-    expect(mountTimeline([], { live: false, active: false }).timeline.stepTimelineCollapsed.value).toBe(true)
-  })
-
   it('labels an unknown step status by its id rather than as a known one', () => {
     const { timeline } = mountTimeline([])
     expect(timeline.stepStatusLabel({ statusEnumId: 'AUT_STAT_NOT_RUN' })).toBe('AUT_STAT_NOT_RUN')
-    expect(timeline.stepStatusTone({ statusEnumId: 'AUT_STAT_NOT_RUN' })).toBe('neutral')
   })
 })

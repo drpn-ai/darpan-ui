@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { ApiCallError } from '../lib/api/client'
 import { reconciliationFacade } from '../lib/api/facade'
-import type { GetGeneratedOutputDifferencesResponse } from '../lib/api/types'
+import type { GetGeneratedOutputDifferencesResponse, RunRecordAcknowledgement, RunRecordStateCounts } from '../lib/api/types'
 import {
   ALL_RULE_FILTER_KEY,
   BASE_RULE_FILTER_KEY,
@@ -9,17 +9,19 @@ import {
   DIFF_DETAILS_PAGE_SIZE,
   buildPageRow,
   createEmptyDiffBucketCounts,
-  isJsonCollapseValue,
   normalizeDiffBucketSelection,
   normalizeServerBucketCounts,
   normalizeServerRuleOption,
-  stringifyDiffJson,
   type DiffBucketKey,
   type NormalizedDiffDetailRow,
   type RuleSelectorOption,
 } from '../lib/runResultDiffDetails'
 
 const DIFF_SEARCH_DEBOUNCE_MS = 300
+
+/** DAR-BE-450. The state pills, as the audit's: open leaves acknowledged records out, acknowledged lists only them. */
+export type RunRecordState = 'open' | 'acknowledged' | 'all'
+export const RUN_RECORD_STATES: RunRecordState[] = ['open', 'acknowledged', 'all']
 
 export interface UseRunResultDifferencesDeps {
   outputFileName: ComputedRef<string>
@@ -30,7 +32,6 @@ export interface UseRunResultDifferences {
   diffDetailRows: Ref<NormalizedDiffDetailRow[]>
   selectedDiffBuckets: Ref<DiffBucketKey[]>
   selectedRuleFilterKey: Ref<string>
-  ruleSelectorCollapsed: Ref<boolean>
   diffDetailsSearch: Ref<string>
   diffTotalCount: Ref<number>
   diffFilteredCount: Ref<number>
@@ -41,22 +42,24 @@ export interface UseRunResultDifferences {
   activeDiffBuckets: ComputedRef<DiffBucketKey[]>
   diffDetailBucketCounts: ComputedRef<Record<DiffBucketKey, number>>
   ruleSelectorOptions: ComputedRef<RuleSelectorOption[]>
-  selectedRuleSelectorOption: ComputedRef<RuleSelectorOption | undefined>
   ruleSelectorAllDetail: ComputedRef<string>
   showRuleSelector: ComputedRef<boolean>
   showDiffDetailsToolbar: ComputedRef<boolean>
   diffDetailsEmptyMessage: ComputedRef<string>
-  pagedDiffDetailRowsAsRows: ComputedRef<Array<Record<string, unknown>>>
   applyDifferencesResponse: (response: GetGeneratedOutputDifferencesResponse, includeFacets: boolean) => void
   resetDifferencesState: () => void
   loadDifferencesPage: (pageIndex: number, includeFacets: boolean) => Promise<void>
   goToDiffDetailsPage: (pageIndex: number) => Promise<void>
   clearDiffDetailsSearch: () => void
-  toggleDiffBucket: (bucket: DiffBucketKey) => void
-  toggleRuleSelectorCollapsed: () => void
   selectRuleFilter: (nextRuleFilterKey: string) => void
   selectedConclusionCode: Ref<string | null>
-  selectConclusion: (code: string | null) => void
+  /** DAR-BE-450. The state pill picked, the run's records by state (null from an older backend: no pills), and the
+   *  remind days the acknowledge popover offers. */
+  selectedRecordState: Ref<RunRecordState>
+  recordStateCounts: Ref<RunRecordStateCounts | null>
+  remindDays: Ref<number>
+  /** A save or un-acknowledge, shown at once: the row and the counts move; the list keeps the row until the next read. */
+  setRecordAcknowledgement: (recordId: string, acknowledgement: RunRecordAcknowledgement | null) => void
 }
 
 export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseRunResultDifferences {
@@ -65,7 +68,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   const diffDetailRows = ref<NormalizedDiffDetailRow[]>([])
   const selectedDiffBuckets = ref<DiffBucketKey[]>([...DIFF_BUCKET_ORDER])
   const selectedRuleFilterKey = ref(ALL_RULE_FILTER_KEY)
-  const ruleSelectorCollapsed = ref(false)
   const diffDetailsSearch = ref('')
   const diffTotalCount = ref(0)
   const diffFilteredCount = ref(0)
@@ -75,8 +77,12 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   const diffPageCount = ref(1)
   const diffControlsReady = ref(false)
   const differencesLoading = ref(false)
-  // DAR-UI-044: conclusion tiles filter the table. Their counts come from the run summary, written in the same pass as the rows.
+  // DAR-UI-044: a conclusion pick filters the records. Their counts come from the run summary, written in the same pass as the rows.
   const selectedConclusionCode = ref<string | null>(null)
+  const selectedRecordState = ref<RunRecordState>('open')
+  const recordStateCounts = ref<RunRecordStateCounts | null>(null)
+  // The setting's default (settings-catalog.json) until the first read with facets says otherwise.
+  const remindDays = ref(5)
 
   let differencesController: AbortController | null = null
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -86,9 +92,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   )
   const diffDetailBucketCounts = computed<Record<DiffBucketKey, number>>(() => serverBucketCounts.value)
   const ruleSelectorOptions = computed<RuleSelectorOption[]>(() => serverRuleOptions.value)
-  const selectedRuleSelectorOption = computed(() =>
-    ruleSelectorOptions.value.find((option) => option.key === selectedRuleFilterKey.value),
-  )
   const showRuleSelector = computed(() =>
     ruleSelectorOptions.value.length > 1 || ruleSelectorOptions.value.some((option) => option.key !== BASE_RULE_FILTER_KEY),
   )
@@ -117,13 +120,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     }
     return 'No diff detail records are available.'
   })
-  // diffDetailRows already holds the current server page; map it straight to table rows.
-  const pagedDiffDetailRowsAsRows = computed(() =>
-    diffDetailRows.value.map((row) => ({
-      ...row,
-      detailText: isJsonCollapseValue(row.detailValue) ? '' : stringifyDiffJson(row.detailValue),
-    })) as Array<Record<string, unknown>>,
-  )
 
   function applyDifferencesResponse(response: GetGeneratedOutputDifferencesResponse, includeFacets: boolean): void {
     const labels = { file1Label: response.metadata?.file1Label, file2Label: response.metadata?.file2Label }
@@ -135,6 +131,25 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     if (includeFacets) {
       serverBucketCounts.value = normalizeServerBucketCounts(response.bucketCounts)
       serverRuleOptions.value = (response.ruleOptions ?? []).map(normalizeServerRuleOption)
+      recordStateCounts.value = response.stateCounts ? { ...response.stateCounts } : null
+      if (typeof response.remindDays === 'number') remindDays.value = response.remindDays
+    }
+  }
+
+  function setRecordAcknowledgement(recordId: string, acknowledgement: RunRecordAcknowledgement | null): void {
+    let moved = 0
+    diffDetailRows.value = diffDetailRows.value.map((row) => {
+      if (row.recordId !== recordId) return row
+      const was = Boolean(row.acknowledgement)
+      if (was !== Boolean(acknowledgement)) moved = acknowledgement ? 1 : -1
+      const next = { ...row }
+      if (acknowledgement) next.acknowledgement = acknowledgement
+      else delete next.acknowledgement
+      return next
+    })
+    const counts = recordStateCounts.value
+    if (counts && moved) {
+      recordStateCounts.value = { ...counts, open: counts.open - moved, acknowledged: counts.acknowledged + moved }
     }
   }
 
@@ -142,7 +157,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     diffDetailRows.value = []
     selectedDiffBuckets.value = [...DIFF_BUCKET_ORDER]
     selectedRuleFilterKey.value = ALL_RULE_FILTER_KEY
-    ruleSelectorCollapsed.value = false
     diffDetailsSearch.value = ''
     diffTotalCount.value = 0
     diffFilteredCount.value = 0
@@ -153,6 +167,8 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     diffControlsReady.value = false
     differencesLoading.value = false
     selectedConclusionCode.value = null
+    selectedRecordState.value = 'open'
+    recordStateCounts.value = null
   }
 
   function currentDifferencesQuery(pageIndex: number, includeFacets: boolean) {
@@ -165,6 +181,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
       search: diffDetailsSearch.value.trim(),
       includeFacets,
       ...(selectedConclusionCode.value ? { conclusionCode: selectedConclusionCode.value } : {}),
+      state: selectedRecordState.value,
     }
   }
 
@@ -217,22 +234,6 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     diffDetailsSearch.value = ''
   }
 
-  function toggleDiffBucket(bucket: DiffBucketKey): void {
-    const isActive = activeDiffBuckets.value.includes(bucket)
-    selectedDiffBuckets.value = isActive
-      ? normalizeDiffBucketSelection(activeDiffBuckets.value.filter((activeBucket) => activeBucket !== bucket))
-      : normalizeDiffBucketSelection([...activeDiffBuckets.value, bucket])
-  }
-
-  function toggleRuleSelectorCollapsed(): void {
-    ruleSelectorCollapsed.value = !ruleSelectorCollapsed.value
-  }
-
-  /** Selecting the selected conclusion again clears it, like a bucket toggle. */
-  function selectConclusion(code: string | null): void {
-    selectedConclusionCode.value = code && code !== selectedConclusionCode.value ? code : null
-  }
-
   function selectRuleFilter(nextRuleFilterKey: string): void {
     selectedRuleFilterKey.value = nextRuleFilterKey
 
@@ -247,7 +248,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   }
 
   // Bucket / rule selection re-fetches page 0 from the server (facets are already loaded and constant).
-  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedConclusionCode], () => {
+  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedConclusionCode, selectedRecordState], () => {
     if (!diffControlsReady.value) return
     void loadDifferencesPage(0, false)
   }, { deep: true })
@@ -276,11 +277,13 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
 
   return {
     selectedConclusionCode,
-    selectConclusion,
+    selectedRecordState,
+    recordStateCounts,
+    remindDays,
+    setRecordAcknowledgement,
     diffDetailRows,
     selectedDiffBuckets,
     selectedRuleFilterKey,
-    ruleSelectorCollapsed,
     diffDetailsSearch,
     diffTotalCount,
     diffFilteredCount,
@@ -291,19 +294,15 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     activeDiffBuckets,
     diffDetailBucketCounts,
     ruleSelectorOptions,
-    selectedRuleSelectorOption,
     ruleSelectorAllDetail,
     showRuleSelector,
     showDiffDetailsToolbar,
     diffDetailsEmptyMessage,
-    pagedDiffDetailRowsAsRows,
     applyDifferencesResponse,
     resetDifferencesState,
     loadDifferencesPage,
     goToDiffDetailsPage,
     clearDiffDetailsSearch,
-    toggleDiffBucket,
-    toggleRuleSelectorCollapsed,
     selectRuleFilter,
   }
 }

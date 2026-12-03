@@ -22,7 +22,7 @@
         :data-testid="fact.testId"
         @click="fact.interactive && !fact.disabled && emit('open', fact.key)"
       >
-        <span v-explain="fact.explain ?? ''" class="static-page-summary-label">{{ fact.label }}</span>
+        <span v-explain="fact.explainDetail && fact.explain ? { term: fact.explain, detail: fact.explainDetail } : (fact.explain ?? '')" class="static-page-summary-label">{{ fact.label }}</span>
         <span class="static-fact__value">{{ fact.value }}</span>
         <span v-if="fact.sub" class="static-fact__sub">{{ fact.sub }}</span>
       </component>
@@ -42,6 +42,8 @@ export interface StaticFact {
   sub?: string
   /** Glossary key the mascot answers the label with. */
   explain?: string
+  /** What the glossary entry's {detail} names for this fact (a run's exact window, DAR-UI-172). */
+  explainDetail?: string
   /** The cell is a button that emits open; otherwise it is plain text. */
   interactive?: boolean
   /** Held while something else is in flight: still a button, for now not pressable. */

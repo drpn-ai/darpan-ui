@@ -29,6 +29,7 @@ function buildDownloads() {
 function buildSourceFile(overrides: Partial<RunSourceFileView> = {}): RunSourceFileView {
   return {
     key: 'file1-runs/RS/orders-1.csv',
+    side: 'file1',
     label: 'OMS',
     fileName: 'orders-1.csv',
     filePath: 'runs/RS/orders-1.csv',

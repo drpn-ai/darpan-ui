@@ -111,6 +111,8 @@ import type {
   GetActiveRunResultPayload,
   GetActiveRunResultResponse,
   GetGeneratedOutputDifferencesResponse,
+  AcknowledgeRunRecordResponse,
+  DeleteRunRecordAcknowledgementResponse,
   GetShopifyAuthConfigResponse,
   GetTenantSettingsResponse,
   GetUserNotificationDefaultResponse,
@@ -441,6 +443,9 @@ const RECONCILIATION = {
   listGeneratedOutputs: 'facade.ReconciliationFacadeServices.list#GeneratedOutputs',
   getGeneratedOutput: 'facade.ReconciliationFacadeServices.get#GeneratedOutput',
   getGeneratedOutputDifferences: 'facade.ReconciliationFacadeServices.get#GeneratedOutputDifferences',
+  // DAR-BE-450: a record of a saved run, acknowledged until its remind day, and back to open.
+  acknowledgeRunRecord: 'facade.ReconciliationFacadeServices.acknowledge#RunRecord',
+  deleteRunRecordAcknowledgement: 'facade.ReconciliationFacadeServices.delete#RunRecordAcknowledgement',
   getReconciliationRunStatus: 'facade.ReconciliationFacadeServices.get#ReconciliationRunStatus',
   // DAR-BE-146: the run Run just started, found by one indexed read.
   getActiveRunResult: 'facade.ReconciliationFacadeServices.get#ActiveRunResult',
@@ -1167,6 +1172,12 @@ export const reconciliationFacade = {
     signal?: AbortSignal,
   ): Promise<GetGeneratedOutputDifferencesResponse> {
     return callService<GetGeneratedOutputDifferencesResponse>(RECONCILIATION.getGeneratedOutputDifferences, payload, signal)
+  },
+  acknowledgeRunRecord(savedRunId: string, recordKey: string, note: string, remind: boolean, signal?: AbortSignal): Promise<AcknowledgeRunRecordResponse> {
+    return callService<AcknowledgeRunRecordResponse>(RECONCILIATION.acknowledgeRunRecord, { savedRunId, recordKey, note, remind }, signal)
+  },
+  deleteRunRecordAcknowledgement(savedRunId: string, recordKey: string, signal?: AbortSignal): Promise<DeleteRunRecordAcknowledgementResponse> {
+    return callService<DeleteRunRecordAcknowledgementResponse>(RECONCILIATION.deleteRunRecordAcknowledgement, { savedRunId, recordKey }, signal)
   },
   listAutomations(payload: ListAutomationsPayload, signal?: AbortSignal): Promise<ListAutomationsResponse> {
     return callService<ListAutomationsResponse>(RECONCILIATION.listAutomations, payload, signal)

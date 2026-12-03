@@ -221,6 +221,26 @@ describe('auditReport', () => {
     ])
   })
 
+  // DAR-UI-172 (Aditi: the record card shows "order id name, customer name, order date"; the audit's Return card too, so
+  // the run's card and the audit's stay one card). A return lists its order and that order's day; an order's card does not
+  // repeat its own name.
+  it("lists a return's order and order date, and only a return's", () => {
+    const returned = recordRows({
+      OMS: { return: [{ id: 'M294376', internalId: null, status: 'Completed', orderName: '#GOR197591221', customer: 'Ada Lovelace',
+        orderDate: '2026-12-01', returnDate: '2026-12-01', salesChannel: 'Store', channel: 'Admin',
+        returnTotal: { amount: '8.66', currency: 'USD' } }] },
+    })
+    expect(typeDetails(returned, 'Return').map((f) => [f.label, f.value])).toEqual([
+      ['Order', '#GOR197591221'], ['Customer', 'Ada Lovelace'], ['Order date', 'Dec 1'], ['Sales channel', 'Store'], ['Channel', 'Admin'],
+    ])
+    const unknown = recordRows({ OMS: { return: [{ id: 'R2', internalId: null, status: null }] } })
+    expect(typeDetails(unknown, 'Return').map((f) => [f.label, f.value])).toEqual([
+      ['Order', '—'], ['Customer', '—'], ['Order date', '—'], ['Sales channel', '—'], ['Channel', '—'],
+    ])
+    const order = recordRows({ OMS: { order: [{ id: 'O1', internalId: null, status: null, orderName: '#GOR1', orderDate: '2026-11-16' }] } })
+    expect(typeDetails(order, 'Order').map((f) => f.label)).toEqual(['Customer', 'Sales channel', 'Ship method'])
+  })
+
   it('says a history code in words', () => {
     expect(eventLabel('stillOpen')).toBe('Still open')
     expect(eventLabel('found')).toBe('Found')

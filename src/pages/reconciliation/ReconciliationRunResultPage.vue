@@ -1,451 +1,23 @@
 <template>
-  <div class="run-result-page-shell">
-    <aside
-      v-if="savedOutput && showRuleSelector"
-      class="run-result-rule-selector"
-      :class="{ 'run-result-rule-selector--collapsed': ruleSelectorCollapsed }"
-      data-testid="run-result-rule-selector"
-      aria-label="Rule Selector"
-    >
-      <div
-        v-if="!ruleSelectorCollapsed"
-        class="run-result-rule-selector__panel"
-        data-testid="run-result-rule-list"
-      >
-        <div class="run-result-rule-selector__options">
-          <button
-            type="button"
-            class="run-result-rule-selector__option app-soft-panel"
-            :class="{ 'run-result-rule-selector__option--active': selectedRuleFilterKey === ALL_RULE_FILTER_KEY }"
-            data-rule-filter-key="all"
-            :aria-pressed="selectedRuleFilterKey === ALL_RULE_FILTER_KEY ? 'true' : 'false'"
-            @click="selectRuleFilter(ALL_RULE_FILTER_KEY)"
-          >
-            <span class="run-result-rule-selector__option-label">All</span>
-            <span class="run-result-rule-selector__option-detail">{{ ruleSelectorAllDetail }}</span>
-            <span class="run-result-rule-selector__option-count">{{ diffTotalCount }}</span>
-          </button>
-
-          <button
-            v-for="option in ruleSelectorOptions"
-            :key="option.key"
-            type="button"
-            class="run-result-rule-selector__option app-soft-panel"
-            :class="{ 'run-result-rule-selector__option--active': selectedRuleFilterKey === option.key }"
-            :data-rule-filter-key="option.key"
-            :aria-pressed="selectedRuleFilterKey === option.key ? 'true' : 'false'"
-            @click="selectRuleFilter(option.key)"
-          >
-            <span class="run-result-rule-selector__option-label">{{ option.label }}</span>
-            <span v-if="option.detail" class="run-result-rule-selector__option-detail">{{ option.detail }}</span>
-            <span class="run-result-rule-selector__option-count">{{ option.count }}</span>
-          </button>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="run-result-rule-selector__toggle"
-        data-testid="run-result-rule-selector-toggle"
-        :aria-label="ruleSelectorCollapsed ? 'Expand rule selector' : 'Collapse rule selector'"
-        :aria-expanded="ruleSelectorCollapsed ? 'false' : 'true'"
-        @click="toggleRuleSelectorCollapsed"
-      >
-        <AppIcon
-          name="chevronsLeft"
-          class="run-result-rule-selector__toggle-icon"
-          :class="{ 'run-result-rule-selector__toggle-icon--collapsed': ruleSelectorCollapsed }"
+  <!-- DAR-UI-172 (Aditi: the run page is "the child version of an audit"). The audit's shape one level down: the name with
+       its icon actions, a facts strip, then columns — the run's result (Run health, then its conclusions or buckets), the
+       records or steps of the one picked, and the picked record as the audit draws a finding. -->
+  <StaticPageFrame class="run-page">
+    <template #hero>
+      <div class="run-hero-title">
+        <StaticEditableTitle
+          v-model="editableRunName"
+          :editable="canEditTenantSettings && Boolean(savedOutput && savedRunId) && !savingRunName"
+          aria-label="Run name"
+          test-id="run-result-title"
+          fallback="Selected Run"
+          @commit="saveRunName"
         />
-      </button>
-    </aside>
-
-    <StaticPageFrame>
-      <template #hero>
-        <div class="run-result-hero">
-          <StaticEditableTitle
-            v-model="editableRunName"
-            :editable="canEditTenantSettings && Boolean(savedOutput && savedRunId) && !savingRunName"
-            aria-label="Run name"
-            test-id="run-result-title"
-            fallback="Selected Run"
-            @commit="saveRunName"
-          />
-          <p class="static-page-section-description">{{ heroDescription }}</p>
-        </div>
-      </template>
-
-      <StaticPageSection>
-        <InlineValidation v-if="runSettingsError" tone="error" :message="runSettingsError" />
-        <LoadingState v-if="loading || awaitingRunStatus" noun="run" data-testid="run-result-loading" />
-        <InlineValidation v-else-if="loadError" tone="error" :message="loadError" />
-
-        <section v-else-if="savedOutput || liveRunResultId" class="reconciliation-diff-details">
-          <section v-if="showRunSourceDetails" class="run-result-source-details app-soft-panel" data-testid="run-result-source-details">
-            <!-- Both halves answer the same question. The label is only a calendar day,
-                 resolved in the viewer's own zone, so v-explain carries the exact pair of
-                 instants behind it — the part that settles whether a record was really
-                 inside the window. The index cannot infer those, which is what the
-                 directive is for. -->
-            <div class="run-result-source-details__summary">
-              <span
-                v-explain="{ term: isApiRunSource ? 'apiDateRange' : 'sourceFiles', detail: runSourceDateRangeDetail }"
-                class="run-result-source-details__eyebrow"
-                data-testid="run-result-source-mode"
-              >{{ runSourceModeLabel }}</span>
-              <strong
-                v-if="runSourceDateRangeLabel"
-                v-explain="{ term: 'apiDateRange', detail: runSourceDateRangeDetail }"
-                data-testid="run-result-date-range"
-              >{{ runSourceDateRangeLabel }}</strong>
-            </div>
-            <div class="run-result-source-details__files" :aria-label="runSourceFilesLabel">
-              <span v-if="isApiRunSource" class="run-result-source-details__files-label">Files compared</span>
-              <div
-                v-for="sourceFile in runSourceFiles"
-                :key="sourceFile.key"
-                class="run-result-source-file"
-              >
-                <span class="run-result-source-file__label">{{ sourceFile.label }}</span>
-                <span class="run-result-source-file__name">{{ sourceFile.fileName }}</span>
-                <button
-                  v-if="sourceFile.canDownload"
-                  type="button"
-                  class="run-result-source-file__download"
-                  data-testid="run-result-source-download"
-                  :aria-label="`Download ${sourceFile.fileName}`"
-                  :disabled="downloadingSourceFilePath === sourceFile.filePath"
-                  @click="downloadRunSourceFile(sourceFile)"
-                >
-                  <AppIcon name="download" />
-                </button>
-              </div>
-            </div>
-            <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
-          </section>
-
-          <section
-            v-if="showStepTimeline"
-            class="run-result-step-timeline app-soft-panel"
-            data-testid="run-result-step-timeline"
-          >
-            <button
-              v-if="showNotifyMe"
-              type="button"
-              class="run-result-notify-me"
-              :class="{ 'run-result-notify-me--active': notifySubscribed }"
-              data-testid="run-result-notify-me"
-              :disabled="notifyBusy"
-              @click="toggleNotifyMe"
-            >
-              {{ notifyButtonLabel }}
-            </button>
-            <InlineValidation v-if="notifyError" tone="error" :message="notifyError" />
-            <button
-              type="button"
-              class="run-result-step-timeline__toggle"
-              data-testid="run-result-step-timeline-toggle"
-              :aria-label="stepTimelineCollapsed ? 'Expand run steps' : 'Collapse run steps'"
-              :aria-expanded="stepTimelineCollapsed ? 'false' : 'true'"
-              @click="stepTimelineCollapsed = !stepTimelineCollapsed"
-            >
-              <span class="run-result-step-timeline__label micro-label">Run steps</span>
-              <span v-if="displayedRunSteps.length > 0" class="run-result-step-timeline__count">{{ displayedRunSteps.length }}</span>
-              <AppIcon
-                name="chevronLeft"
-                class="run-result-step-timeline__toggle-icon"
-                :class="{ 'run-result-step-timeline__toggle-icon--collapsed': stepTimelineCollapsed }"
-              />
-            </button>
-            <p
-              v-if="!stepTimelineCollapsed && displayedRunSteps.length === 0"
-              class="section-note"
-              data-testid="run-result-step-timeline-empty"
-            >
-              No step detail (legacy run).
-            </p>
-            <ol v-else-if="!stepTimelineCollapsed" class="run-result-step-timeline__list">
-              <li
-                v-for="step in displayedRunSteps"
-                :key="`${step.stageSequence ?? 0}-${step.stageCode ?? ''}`"
-                class="run-result-step action-row"
-              >
-                <StatusBadge :label="stepStatusLabel(step)" :tone="stepStatusTone(step)" />
-                <span class="run-result-step__stage">{{ stepStageLabel(step) }}</span>
-                <span v-if="stepDurationLabel(step)" class="run-result-step__meta">{{ stepDurationLabel(step) }}</span>
-                <span v-if="stepRecordsLabel(step)" class="run-result-step__meta">{{ stepRecordsLabel(step) }}</span>
-                <span v-if="step.errorMessage" class="run-result-step__error">{{ step.errorMessage }}</span>
-              </li>
-            </ol>
-          </section>
-
-          <!-- The testid keeps its shipped name: the mascot's hint is keyed to it (mascotHints.ts). -->
-          <InlineValidation
-            v-if="runFailed"
-            tone="error"
-            class="run-result-failure"
-            data-testid="run-result-live-failed"
-            :message="runFailureText"
-          />
-          <div v-if="showRetryRun" class="run-result-cancel" data-testid="run-result-retry">
-            <button
-              type="button"
-              class="run-result-cancel__button"
-              data-testid="run-result-retry-button"
-              :disabled="retrying"
-              @click="void retry(reconciliationRunRouteContext, liveRunResultId)"
-            >
-              {{ retrying ? 'Retrying…' : retryLabel }}
-            </button>
-          </div>
-          <p
-            v-else-if="runNote"
-            class="section-note"
-            data-testid="run-result-live-note"
-          >
-            {{ runNote }}
-          </p>
-
-          <div v-if="showCancelRun" class="run-result-cancel">
-            <InlineValidation v-if="cancelError" tone="error" :message="cancelError" />
-            <button
-              v-if="!cancelConfirming"
-              type="button"
-              class="run-result-cancel__button"
-              data-testid="run-result-cancel"
-              :disabled="cancelRequested"
-              @click="cancelConfirming = true"
-            >
-              {{ cancelRequested ? 'Stopping run…' : 'Cancel run' }}
-            </button>
-            <div v-else class="run-result-cancel__confirm action-row" data-testid="run-result-cancel-confirm">
-              <span class="section-note">Stop this run? Any work completed so far is discarded.</span>
-              <button
-                type="button"
-                class="run-result-cancel__button run-result-cancel__button--danger"
-                data-testid="run-result-cancel-confirm-yes"
-                @click="void cancelRun()"
-              >
-                Stop run
-              </button>
-              <button
-                type="button"
-                class="run-result-cancel__button"
-                data-testid="run-result-cancel-confirm-no"
-                @click="cancelConfirming = false"
-              >
-                Keep running
-              </button>
-            </div>
-          </div>
-
-          <!-- DAR-UI-044: a run that drew conclusions summarises by conclusion, not by missing side. -->
-          <div
-            v-if="savedOutput && conclusionsEnabled"
-            class="reconciliation-diff-details__bucket-grid reconciliation-diff-details__bucket-grid--conclusions"
-          >
-            <button
-              v-for="tile in conclusionTiles"
-              :key="tile.code"
-              type="button"
-              class="reconciliation-diff-bucket"
-              :class="{
-                'reconciliation-diff-bucket--active': selectedConclusionCode === tile.code,
-                'reconciliation-diff-bucket--empty': tile.count === 0,
-              }"
-              :data-testid="`conclusion-tile-${tile.code}`"
-              :aria-pressed="selectedConclusionCode === tile.code ? 'true' : 'false'"
-              @click="selectConclusion(tile.code)"
-            >
-              <span class="reconciliation-diff-bucket__label">{{ tile.label }}</span>
-              <strong>{{ tile.count }}</strong>
-            </button>
-          </div>
-
-          <div v-else-if="savedOutput" class="reconciliation-diff-details__bucket-grid">
-            <template
-              v-for="bucket in diffDetailBuckets"
-              :key="bucket.key"
-            >
-              <button
-                v-if="bucket.bucketKey"
-                :data-testid="bucket.testId"
-                type="button"
-                class="reconciliation-diff-bucket"
-                :class="{ 'reconciliation-diff-bucket--active': activeDiffBuckets.includes(bucket.bucketKey) }"
-                :aria-pressed="activeDiffBuckets.includes(bucket.bucketKey) ? 'true' : 'false'"
-                @click="toggleDiffBucket(bucket.bucketKey)"
-              >
-                <span class="reconciliation-diff-bucket__label">{{ bucket.label }}</span>
-                <strong>{{ bucket.count }}</strong>
-              </button>
-              <div
-                v-else
-                :data-testid="bucket.testId"
-                class="reconciliation-diff-bucket reconciliation-diff-bucket--active"
-              >
-                <span class="reconciliation-diff-bucket__label">{{ bucket.label }}</span>
-                <strong>{{ bucket.count }}</strong>
-              </div>
-            </template>
-          </div>
-
-          <div v-if="showDiffDetailsToolbar" class="reconciliation-diff-details__toolbar">
-            <label class="reconciliation-diff-details__search">
-              <div class="reconciliation-diff-details__search-field">
-                <input
-                  v-model="diffDetailsSearch"
-                  data-testid="diff-details-search"
-                  class="reconciliation-diff-details__search-input"
-                  type="text"
-                  aria-label="Record search"
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder="Search record id"
-                />
-                <button
-                  v-if="diffDetailsSearch.trim().length > 0"
-                  type="button"
-                  data-testid="diff-details-search-clear"
-                  class="reconciliation-diff-details__search-clear"
-                  aria-label="Clear record search"
-                  @click="clearDiffDetailsSearch"
-                >
-                  <AppIcon name="close" />
-                </button>
-              </div>
-            </label>
-          </div>
-
-          <div
-            v-if="diffFilteredCount > 0"
-            class="reconciliation-diff-details__pagination"
-            data-testid="diff-details-pagination"
-          >
-            <button
-              type="button"
-              data-testid="diff-page-previous"
-              :disabled="diffPageIndex === 0 || differencesLoading"
-              @click="goToDiffDetailsPage(diffPageIndex - 1)"
-            >
-              Previous
-            </button>
-            <p>Page {{ diffPageIndex + 1 }} of {{ diffPageCount }}</p>
-            <button
-              type="button"
-              data-testid="diff-page-next"
-              :disabled="diffPageIndex >= diffPageCount - 1 || differencesLoading"
-              @click="goToDiffDetailsPage(diffPageIndex + 1)"
-            >
-              Next
-            </button>
-          </div>
-
-          <InlineValidation v-if="resultDownloadError" tone="error" :message="resultDownloadError" />
-          <AppTableFrame
-            v-if="savedOutput && diffDetailRows.length > 0"
-            :columns="activeDiffDetailColumns"
-            :rows="pagedDiffDetailRowsAsRows"
-            row-key="rowKey"
-            row-test-id="diff-details-row"
-            :expanded-row-keys="expandedRowKeys"
-          >
-            <template #header-actions>
-              <button
-                v-if="downloadableOutputFile"
-                type="button"
-                class="app-table__header-action"
-                data-testid="run-result-download"
-                aria-label="Download saved result"
-                :disabled="downloadingSavedResult"
-                @click="void downloadSavedResult()"
-              >
-                <AppIcon name="download" />
-              </button>
-            </template>
-
-            <!-- The id, and under it what is wrong with it. A state-contradiction run writes the
-                 brief into the record at run time; every other run has none and this renders exactly
-                 as before. It sits here rather than in a new column because the id column already has
-                 the width (13rem) and the two belong together — this order, and this is what is
-                 wrong with it. -->
-            <template #cell-recordId="{ row }">
-              <div class="run-result-record-cell">
-                <strong>{{ row.recordLabel ?? row.recordId }}</strong>
-                <span
-                  v-if="conclusionsEnabled && row.orderName"
-                  class="run-result-record-cell__brief"
-                  data-testid="diff-details-order-name"
-                >{{ row.orderName }}</span>
-                <span
-                  v-if="!conclusionsEnabled && row.contradictionBrief"
-                  class="run-result-record-cell__brief"
-                  data-testid="diff-details-brief"
-                >{{ row.contradictionBrief }}</span>
-                <RouterLink
-                  v-if="pulseFlagFor(row.recordId)"
-                  class="run-result-record-cell__brief run-result-record-cell__pulse"
-                  data-testid="diff-details-pulse-flag"
-                  :to="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
-                >
-                  flagged by sync pulse {{ pulseFlagFor(row.recordId) }}
-                </RouterLink>
-              </div>
-            </template>
-
-            <template #cell-detailText="{ row }">
-              <JsonCollapseViewer
-                v-if="isJsonCollapseValue(row.detailValue)"
-                class="run-result-table__json"
-                :value="row.detailValue"
-              />
-              <pre v-else class="run-result-table__json">{{ row.detailText }}</pre>
-            </template>
-
-            <template #cell-conclusion="{ row }">
-              <StatusBadge
-                v-if="conclusionOf(row)"
-                :label="conclusionOf(row)!.label"
-                tone="neutral"
-                :class="{ 'status-badge--empty': conclusionOf(row)!.code === 'UNEXPLAINED' }"
-              />
-            </template>
-
-            <template #cell-actions="{ row, index }">
-              <button
-                v-if="conclusionsEnabled && conclusionOf(row)"
-                type="button"
-                class="run-result-expand"
-                :class="{ 'run-result-expand--open': isExpanded(row) }"
-                :data-testid="`diff-details-expand-${index}`"
-                :aria-expanded="isExpanded(row) ? 'true' : 'false'"
-                :aria-label="isExpanded(row) ? 'Hide evidence' : 'Show evidence'"
-                @click="toggleExpanded(row)"
-              >
-                <AppIcon name="chevronDown" />
-              </button>
-              <span v-else aria-hidden="true"></span>
-            </template>
-
-            <template #row-detail="{ row }">
-              <RunResultConclusionEvidence
-                v-if="conclusionOf(row)"
-                :conclusion="conclusionOf(row)!"
-                :raw-value="row.detailValue"
-                @stop-flagging="(question) => void openRulesBoardWithExclusion(question)"
-              />
-            </template>
-          </AppTableFrame>
-          <p v-else-if="savedOutput" data-testid="diff-details-empty" class="section-note">
-            {{ diffDetailsEmptyMessage }}
-          </p>
-        </section>
-      </StaticPageSection>
-
-      <template v-if="(savedOutput || liveRunResultId) && !awaitingRunStatus" #actions>
-        <!-- A Lifecycle place's records: back to the lifecycle run they came from. The check behind the place is the
-             lifecycle's own, so its play, history and settings are the lifecycle's, on that page. -->
-        <div v-if="lifecycleBackRoute" class="action-row">
+        <div v-if="(savedOutput || liveRunResultId) && !awaitingRunStatus" class="action-row run-hero-actions">
+          <!-- A Lifecycle place's records: back to the lifecycle run they came from. The check behind the place is the
+               lifecycle's own, so its play, history and settings are the lifecycle's, on that page. -->
           <RouterLink
+            v-if="lifecycleBackRoute"
             class="app-icon-action app-icon-action--large"
             data-testid="run-result-back-to-lifecycle"
             aria-label="Back to run"
@@ -454,43 +26,357 @@
           >
             <AppIcon name="back" />
           </RouterLink>
+          <template v-else>
+            <button
+              v-if="showNotifyMe"
+              type="button"
+              class="app-icon-action app-icon-action--large"
+              :class="{ 'run-hero-action--on': notifySubscribed }"
+              data-testid="run-result-notify-me"
+              :aria-label="notifyButtonLabel"
+              :title="notifyButtonLabel"
+              :aria-pressed="notifySubscribed ? 'true' : 'false'"
+              :disabled="notifyBusy"
+              @click="toggleNotifyMe"
+            >
+              <AppIcon name="bell" />
+            </button>
+            <button
+              v-if="showCancelRun"
+              type="button"
+              class="app-icon-action app-icon-action--large"
+              data-testid="run-result-cancel"
+              :aria-label="cancelRequested ? 'Stopping run…' : 'Cancel run'"
+              :title="cancelRequested ? 'Stopping run…' : 'Cancel run'"
+              :disabled="cancelRequested"
+              @click="cancelConfirming = true"
+            >
+              <AppIcon name="cancel" />
+            </button>
+            <RouterLink
+              v-if="canRunActiveTenantReconciliation"
+              class="app-icon-action app-icon-action--large"
+              data-testid="run-result-open-workflow"
+              aria-label="Open run"
+              title="Open run"
+              :to="workflowRoute"
+              @click="draftStore.setWorkflowOrigin('Run Result', route.fullPath)"
+            >
+              <AppIcon name="play" />
+            </RouterLink>
+            <button
+              v-if="downloadableOutputFile"
+              type="button"
+              class="app-icon-action app-icon-action--large"
+              data-testid="run-result-download"
+              aria-label="Download saved result"
+              title="Download saved result"
+              :disabled="downloadingSavedResult"
+              @click="void downloadSavedResult()"
+            >
+              <AppIcon name="download" />
+            </button>
+            <RouterLink
+              class="app-icon-action app-icon-action--large"
+              data-testid="run-result-view-history"
+              aria-label="View previous runs"
+              title="View previous runs"
+              :to="runHistoryRoute"
+            >
+              <AppIcon name="list" />
+            </RouterLink>
+            <button
+              v-if="canOpenRunSettings"
+              type="button"
+              class="app-icon-action app-icon-action--large"
+              data-testid="run-result-open-settings"
+              aria-label="Run settings"
+              title="Run settings"
+              :disabled="openingRunSettings"
+              @click="void openRunSettings()"
+            >
+              <AppIcon name="settings" />
+            </button>
+          </template>
         </div>
-        <div v-else class="action-row">
-          <RouterLink
-            v-if="canRunActiveTenantReconciliation"
-            class="app-icon-action app-icon-action--large"
-            data-testid="run-result-open-workflow"
-            aria-label="Open run"
-            title="Open run"
-            :to="workflowRoute"
-            @click="draftStore.setWorkflowOrigin('Run Result', route.fullPath)"
-          >
-            <AppIcon name="play" />
-          </RouterLink>
-          <RouterLink
-            class="app-icon-action app-icon-action--large"
-            data-testid="run-result-view-history"
-            aria-label="View previous runs"
-            title="View previous runs"
-            :to="runHistoryRoute"
-          >
-            <AppIcon name="list" />
-          </RouterLink>
+      </div>
+      <StaticFactStrip v-if="runFacts.length" class="run-hero-facts" :facts="runFacts" test-id="run-result-facts" />
+    </template>
+
+    <InlineValidation v-if="runSettingsError" tone="error" :message="runSettingsError" />
+    <InlineValidation v-if="notifyError" tone="error" :message="notifyError" />
+    <InlineValidation v-if="resultDownloadError" tone="error" :message="resultDownloadError" />
+    <LoadingState v-if="loading || awaitingRunStatus" noun="run" data-testid="run-result-loading" />
+    <InlineValidation v-else-if="loadError" tone="error" :message="loadError" />
+
+    <template v-else-if="savedOutput || liveRunResultId">
+      <!-- A run that failed after writing its result: its records show, but they may be short. The testid keeps its
+           shipped name: the mascot's hint is keyed to it (mascotHints.ts). -->
+      <InlineValidation
+        v-if="runFailed && savedOutput"
+        tone="error"
+        class="run-failure"
+        data-testid="run-result-live-failed"
+        :message="runFailureText"
+      />
+
+      <div v-if="showRecordSearch" class="run-toolbar">
+        <!-- DAR-BE-450. The audit's state pills: open leaves the records a person acknowledged on this saved run out. -->
+        <div v-if="recordStateCounts" class="run-states" role="group" aria-label="Show">
           <button
-            v-if="canOpenRunSettings"
+            v-for="state in RUN_RECORD_STATES"
+            :key="state"
             type="button"
-            class="app-icon-action app-icon-action--large"
-            data-testid="run-result-open-settings"
-            aria-label="Run settings"
-            title="Run settings"
-            :disabled="openingRunSettings"
-            @click="void openRunSettings()"
+            class="run-state app-pill-tab"
+            :class="{ 'run-state--on': state === selectedRecordState }"
+            :aria-pressed="state === selectedRecordState ? 'true' : 'false'"
+            :data-testid="`run-state-${state}`"
+            @click="selectedRecordState = state"
           >
-            <AppIcon name="settings" />
+            <span class="run-state-count">{{ recordStateCounts[state].toLocaleString('en-US') }}</span> <span>{{ state }}</span>
           </button>
         </div>
-      </template>
-    </StaticPageFrame>
+        <div class="run-search-field">
+          <input
+            v-model="diffDetailsSearch"
+            data-testid="diff-details-search"
+            class="run-search"
+            type="search"
+            aria-label="Record search"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="Order or record id"
+          />
+          <button
+            v-if="diffDetailsSearch.trim().length > 0"
+            type="button"
+            data-testid="diff-details-search-clear"
+            class="app-icon-action run-search-clear"
+            aria-label="Clear record search"
+            @click="clearDiffDetailsSearch"
+          >
+            <AppIcon name="close" />
+          </button>
+        </div>
+      </div>
+
+      <div class="run-columns" :class="{ 'run-columns--rail': rail }" data-testid="run-columns">
+        <!-- Column 1: Run health, then what the run concluded. A rail while a record is open, as the audit's. -->
+        <section class="run-col run-col--1" aria-label="Result">
+          <!-- The mockup's head: "Result", and a Rule toggle that lists the run by its rules instead (kept on the rail). -->
+          <div class="run-col-head run-by" data-testid="run-result-by">
+            <h2 v-if="!rail" v-explain="conclusionsEnabled ? 'runConclusions' : 'differenceCount'" class="micro-label run-by-title">Result</h2>
+            <button
+              v-if="showRuleSelector"
+              type="button"
+              class="micro-label run-by-choice"
+              :class="{ 'run-by-choice--on': resultBy === 'rule' }"
+              :aria-pressed="resultBy === 'rule' ? 'true' : 'false'"
+              data-testid="run-result-by-rule"
+              @click="chooseResultBy(resultBy === 'rule' ? 'result' : 'rule')"
+            >
+              Rule
+            </button>
+          </div>
+          <button
+            v-for="group in resultGroups"
+            :key="group.key"
+            type="button"
+            class="run-row"
+            :class="{ 'run-row--picked': group.key === activeGroup, 'run-row--health': group.key === HEALTH_GROUP }"
+            :aria-label="rail ? `${group.label}, ${group.sub}` : undefined"
+            :aria-current="group.key === activeGroup ? 'true' : undefined"
+            :data-testid="group.testId"
+            @click="pickGroup(group.key)"
+          >
+            <template v-if="rail">
+              <span class="run-rail-label">{{ group.short }}</span>
+              <span class="run-rail-count" :class="{ 'run-rail-count--hot': group.attention }">{{ group.mark }}</span>
+            </template>
+            <template v-else>
+              <span class="run-row-main">
+                <span>{{ group.label }}</span>
+                <span class="run-row-sub">{{ group.sub }}</span>
+              </span>
+              <span class="run-row-chevron" aria-hidden="true">›</span>
+            </template>
+          </button>
+        </section>
+
+        <!-- Column 2: the run's steps on Run health (DAR-UI-172: "run steps should be in run health"), else the records. -->
+        <section v-if="activeGroup === HEALTH_GROUP" class="run-col run-col--2" aria-label="Steps" data-testid="run-result-step-timeline">
+          <h2 v-explain="'runSteps'" class="micro-label run-col-head"><span>Steps</span><span>{{ displayedRunSteps.length || '' }}</span></h2>
+          <div v-if="displayedRunSteps.length === 0" class="run-empty" data-testid="run-result-step-timeline-empty">No step detail (legacy run).</div>
+          <!-- As the mockup's Run health: each step a row, its time at the end; the picked one draws in the detail. -->
+          <button
+            v-for="(step, index) in displayedRunSteps"
+            :key="`${step.stageSequence ?? 0}-${step.stageCode ?? ''}`"
+            type="button"
+            class="run-row run-row--step"
+            :class="{ 'run-row--picked': index === activeStepIndex, 'run-row--dim': step.statusEnumId === 'AUT_STAT_PENDING' }"
+            :aria-current="index === activeStepIndex ? 'true' : undefined"
+            data-testid="run-result-step"
+            @click="pickedStepIndex = index"
+          >
+            <span class="run-row-main">
+              <span>{{ stepStageLabel(step) }}</span>
+              <span class="run-row-sub" :class="{ 'run-hot': step.statusEnumId === 'AUT_STAT_FAILED' }">{{ stepStatusLabel(step) }}</span>
+            </span>
+            <span class="run-row-sub run-row-end">{{ stepDurationLabel(step) }}</span>
+          </button>
+        </section>
+
+        <section v-else class="run-col run-col--2" aria-label="Records">
+          <h2 class="micro-label run-col-head">
+            <span>Records</span>
+            <span data-testid="run-records-count">{{ diffFilteredCount.toLocaleString('en-US') }}</span>
+          </h2>
+          <button
+            v-for="record in recordRows"
+            :key="record.row.rowKey"
+            type="button"
+            class="run-row run-row--record"
+            :class="{ 'run-row--picked': record.row.rowKey === activeRecord?.row.rowKey }"
+            :aria-current="record.row.rowKey === activeRecord?.row.rowKey ? 'true' : undefined"
+            data-testid="diff-details-row"
+            @click="pickedRecordKey = record.row.rowKey"
+          >
+            <span class="run-row-split">
+              <span class="run-record-subject">{{ record.card.subject }}</span>
+              <span v-if="record.orderName" class="run-record-order" data-testid="diff-details-order-name">{{ record.orderName }}</span>
+            </span>
+            <span v-if="!conclusionsEnabled && record.row.contradictionBrief" class="run-row-sub" data-testid="diff-details-brief">{{ record.row.contradictionBrief }}</span>
+            <span v-if="pulseFlagFor(record.row.recordId)" class="run-row-sub" data-testid="diff-details-pulse-mark">{{ pulseMark(record.row.recordId) }}</span>
+            <!-- DAR-BE-450. As an acknowledged audit row: who, when and the note's first line. -->
+            <span v-if="record.row.acknowledgement" class="run-row-sub" data-testid="diff-details-ack-mark">{{ ackRowLine(record.row.acknowledgement) }}</span>
+          </button>
+          <div v-if="recordRows.length === 0" data-testid="diff-details-empty" class="run-empty">{{ diffDetailsEmptyMessage }}</div>
+          <div v-if="diffPageCount > 1" class="run-pager" data-testid="diff-details-pagination">
+            <button
+              type="button"
+              class="app-icon-action"
+              data-testid="diff-page-previous"
+              aria-label="Previous records"
+              title="Previous records"
+              :disabled="diffPageIndex === 0 || differencesLoading"
+              @click="goToDiffDetailsPage(diffPageIndex - 1)"
+            >
+              <AppIcon name="chevronLeft" />
+            </button>
+            <span class="run-row-sub">{{ diffPageIndex + 1 }} of {{ diffPageCount }}</span>
+            <button
+              type="button"
+              class="app-icon-action run-pager-next"
+              data-testid="diff-page-next"
+              aria-label="Next records"
+              title="Next records"
+              :disabled="diffPageIndex >= diffPageCount - 1 || differencesLoading"
+              @click="goToDiffDetailsPage(diffPageIndex + 1)"
+            >
+              <AppIcon name="chevronLeft" />
+            </button>
+          </div>
+        </section>
+
+        <!-- Column 3: the run's health, or the picked record as the audit draws a finding. -->
+        <section class="run-col run-col--detail" aria-label="Detail">
+          <!-- Run health: the picked step, as the mockup draws it — its name and status, time and records, the file its
+               read wrote, its full error, and the run's note or retry on the step the run stopped at. -->
+          <template v-if="activeGroup === HEALTH_GROUP">
+            <template v-if="activeStep">
+              <div class="run-step-head">
+                <p class="run-step-title" data-testid="run-step-title">{{ stepStageLabel(activeStep) }}</p>
+                <StatusBadge
+                  :label="stepStatusLabel(activeStep)"
+                  tone="neutral"
+                  :class="{ 'status-badge--empty': activeStep.statusEnumId !== 'AUT_STAT_SUCCESS' }"
+                  data-testid="run-step-status"
+                />
+              </div>
+              <dl class="run-step-facts">
+                <div><dt v-explain="'stepTook'">Took</dt><dd>{{ stepDurationLabel(activeStep) || '—' }}</dd></div>
+                <div><dt v-explain="'stepRecords'">Records</dt><dd>{{ activeStep.recordCount != null ? activeStep.recordCount.toLocaleString('en-US') : '—' }}</dd></div>
+              </dl>
+              <pre v-if="activeStep.errorMessage && !(showRunNotes && runFailed && !savedOutput)" class="run-step-error" data-testid="run-step-error">{{ activeStep.errorMessage }}</pre>
+            </template>
+            <div v-for="file in activeStepFiles" :key="file.key" class="run-step-file">
+              <span v-if="!activeStep" class="run-row-sub">{{ file.label }}</span>
+              <span class="run-step-file-name">{{ file.fileName }}</span>
+              <button
+                v-if="file.canDownload"
+                type="button"
+                class="app-icon-action"
+                data-testid="run-result-source-download"
+                :aria-label="`Download ${file.fileName}`"
+                :title="`Download ${file.fileName}`"
+                :disabled="downloadingSourceFilePath === file.filePath"
+                @click="downloadRunSourceFile(file)"
+              >
+                <AppIcon name="download" />
+              </button>
+            </div>
+            <template v-if="showRunNotes">
+              <pre v-if="runFailed && !savedOutput" class="run-step-error" data-testid="run-result-live-failed">{{ runFailureText }}</pre>
+              <div v-if="showRetryRun" class="run-step-retry" data-testid="run-result-retry">
+                <button
+                  type="button"
+                  class="app-icon-action app-icon-action--large"
+                  data-testid="run-result-retry-button"
+                  :aria-label="retrying ? 'Retrying…' : retryLabel"
+                  :title="retrying ? 'Retrying…' : retryLabel"
+                  :disabled="retrying"
+                  @click="void retry(reconciliationRunRouteContext, liveRunResultId)"
+                >
+                  <AppIcon name="recheck" />
+                </button>
+                <span class="run-row-sub">{{ retrying ? 'Retrying…' : retryLabel }}</span>
+              </div>
+              <p v-else-if="runNote" class="run-step-note" data-testid="run-result-live-note">{{ runNote }}</p>
+            </template>
+            <InlineValidation v-if="cancelError" tone="error" :message="cancelError" />
+            <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
+          </template>
+
+          <RunRecordCard
+            v-else-if="activeRecord"
+            :card="activeRecord.card"
+            :raw-value="activeRecord.row.detailValue"
+            :conclusion="activeRecord.row.conclusion"
+            :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
+            :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
+            :can-acknowledge="recordStateCounts !== null && Boolean(savedRunId)"
+            :acknowledgement="activeRecord.row.acknowledgement ?? null"
+            :remind-days="remindDays"
+            :ack-error="ackError"
+            @stop-flagging="(question) => void openRulesBoardWithExclusion(question)"
+            @acknowledge="(note: string, remind: boolean) => void acknowledgeRecord(activeRecord!.row.recordId, note, remind)"
+            @reopen="void reopenRecord(activeRecord!.row.recordId)"
+          />
+        </section>
+      </div>
+    </template>
+
+    <AppDialog v-if="cancelConfirming" labelledby="run-cancel-workflow-title" @close="cancelConfirming = false">
+      <section class="popup-workflow-modal workflow-panel" data-testid="run-result-cancel-confirm">
+        <header class="workflow-panel-header">
+          <h2 id="run-cancel-workflow-title">Cancel run</h2>
+        </header>
+        <div class="workflow-step-wrapper">
+          <WorkflowStepForm
+            class="workflow-form--popup-compact"
+            question="Stop this run? Any work completed so far is discarded."
+            primary-label="Stop run"
+            primary-test-id="run-result-cancel-confirm-yes"
+            :show-enter-hint="false"
+            show-cancel-action
+            cancel-label="Keep running"
+            cancel-test-id="run-result-cancel-confirm-no"
+            @submit="void cancelRun()"
+            @cancel="cancelConfirming = false"
+          />
+        </div>
+      </section>
+    </AppDialog>
 
     <AppDialog v-if="notifyPickerOpen" labelledby="notify-space-workflow-title" @close="closeNotifyPicker">
       <section class="popup-workflow-modal workflow-panel">
@@ -527,7 +413,7 @@
         </div>
       </section>
     </AppDialog>
-  </div>
+  </StaticPageFrame>
 </template>
 
 <script setup lang="ts">
@@ -536,45 +422,44 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import AppDialog from '../../components/ui/AppDialog.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import AppTableFrame from '../../components/ui/AppTableFrame.vue'
-import JsonCollapseViewer from '../../components/ui/JsonCollapseViewer.vue'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
-import StaticPageSection from '../../components/ui/StaticPageSection.vue'
+import StaticFactStrip, { type StaticFact } from '../../components/ui/StaticFactStrip.vue'
 import InlineValidation from '../../components/ui/InlineValidation.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
-import RunResultConclusionEvidence from '../../components/reconciliation/RunResultConclusionEvidence.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import RunRecordCard from '../../components/reconciliation/RunRecordCard.vue'
 import WorkflowShortcutChoiceCards from '../../components/workflow/WorkflowShortcutChoiceCards.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import { ApiCallError, isOtherTenantRecordError } from '../../lib/api/client'
 // Imported rather than relied on from main.ts's global registration: this page's own
 // tests mount it standalone, where a globally registered directive does not exist.
 import { vExplain } from '../../directives/vExplain'
-import { pulseFacade } from '../../lib/api/facade'
+import { pulseFacade, reconciliationFacade } from '../../lib/api/facade'
 import { cachedRead } from '../../lib/api/readCache'
 import { runResultFirstPage } from '../../lib/api/queries'
 import type {
   GeneratedOutput,
   GeneratedOutputDifferencesMetadata,
   GeneratedOutputDifferencesSummary,
-  RunConclusion,
   RunConclusionCount,
   RunConclusionQuestion,
   RunConclusionSuggestedFilter,
   RunCounts,
+  RunRecordAcknowledgement,
   SavedRunSummary,
 } from '../../lib/api/types'
+import { shortDate } from '../../lib/auditReport'
 import { usePermissionsStore } from '../../stores/permissions'
 import { isActiveRunStatus, useRunResultsStore } from '../../stores/runResults'
-import { normalizeDisplayText } from '../../lib/reconciliationDisplay'
+import { formatRunStepDuration, normalizeDisplayText } from '../../lib/reconciliationDisplay'
 import {
   ALL_RULE_FILTER_KEY,
-  BASE_RULE_FILTER_KEY,
-  isJsonCollapseValue,
+  DIFF_BUCKET_ORDER,
   type DiffBucketKey,
   type DiffDetailsSummary,
 } from '../../lib/runResultDiffDetails'
+import { runRecordCard, type RunRecordCard as RunRecordCardModel } from '../../lib/runRecordCard'
 import {
   buildReconciliationDiffRoute,
   buildReconciliationRunHistoryRoute,
@@ -583,10 +468,10 @@ import {
   type ReconciliationRunRouteContext,
 } from '../../lib/reconciliationRoutes'
 import { resolveSavedRunEditorTarget, savedRunSystemLabel } from '../../lib/savedRunEditorRoute'
-import { formatClockTime, formatSavedResultDateTime } from '../../lib/utils/date'
+import { describeTimeZone, formatClockTime, formatSavedResultDateTime } from '../../lib/utils/date'
 import { darpanSystemNamePair } from '../../lib/utils/darpanSystems'
 import { useReconciliationDraftStore } from '../../stores/reconciliationDraft'
-import { useRunResultDifferences } from '../../composables/useRunResultDifferences'
+import { RUN_RECORD_STATES, useRunResultDifferences } from '../../composables/useRunResultDifferences'
 import { useRunResultDownloads } from '../../composables/useRunResultDownloads'
 import { useRunResultName } from '../../composables/useRunResultName'
 import { useRunResultSourceDetails } from '../../composables/useRunResultSourceDetails'
@@ -602,26 +487,6 @@ interface DiffDetailBucketCard {
   testId: string
   bucketKey?: DiffBucketKey
 }
-
-const diffDetailColumns = [
-  {
-    key: 'recordId',
-    label: 'Record ID',
-    colStyle: { width: '13rem' },
-  },
-  {
-    key: 'detailText',
-    label: 'Diff Detail',
-  },
-  {
-    key: 'actions',
-    label: '',
-    headerAlign: 'end' as const,
-    colClass: 'app-table__action-column',
-    headerClass: 'app-table__action-header',
-    cellClass: 'app-table__action-cell',
-  },
-]
 
 const route = useRoute()
 const router = useRouter()
@@ -719,13 +584,6 @@ const file1SystemLabel = computed(() => routeQuery('file1SystemLabel') || handed
   (savedRunRow.value ? savedRunSystemLabel(savedRunRow.value, savedRunRow.value.defaultFile1SystemEnumId) : '') || 'System 1')
 const file2SystemLabel = computed(() => routeQuery('file2SystemLabel') || handed('file2SystemLabel') ||
   (savedRunRow.value ? savedRunSystemLabel(savedRunRow.value, savedRunRow.value.defaultFile2SystemEnumId) : '') || 'System 2')
-const heroDescription = computed(() => {
-  if (liveRunResultId.value) {
-    const startedDate = runStatus.value?.startedDate
-    return startedDate ? formatSavedResultDateTime(startedDate) : 'Run in progress.'
-  }
-  return savedOutput.value?.createdDate ? formatSavedResultDateTime(savedOutput.value.createdDate) : 'Review the saved reconciliation output for this run.'
-})
 const diffDetailsFile1Label = computed(
   () => savedOutput.value?.file1Label || file1SystemLabel.value || 'File 1',
 )
@@ -794,6 +652,11 @@ function pulseFlagFor(recordId: unknown): string {
   const stamp = typeof recordId === 'string' ? pulseFlags.value[recordId] : undefined
   return stamp ? formatClockTime(stamp) : ''
 }
+// The row's mark, written whole in script: a record row is named by its record, so no fixed words sit in its template.
+function pulseMark(recordId: unknown): string {
+  const at = pulseFlagFor(recordId)
+  return at ? `flagged by sync pulse ${at}` : ''
+}
 const runStatus = computed(() =>
   timelineRunResultId.value ? runResultsStore.getRunStatus(timelineRunResultId.value) : null,
 )
@@ -807,18 +670,13 @@ const liveRunActive = computed(() =>
   Boolean(liveRunResultId.value) && (runStatus.value == null || isActiveRunStatus(runStatusEnumId.value)))
 
 const {
-  showStepTimeline,
-  stepTimelineCollapsed,
   displayedRunSteps,
   failedStepStageLabel,
   stepStatusLabel,
-  stepStatusTone,
   stepStageLabel,
   stepDurationLabel,
-  stepRecordsLabel,
 } = useRunStepTimeline({
   runStatus,
-  liveRunResultId,
   liveRunActive,
   file1Label: diffDetailsFile1Label,
   file2Label: diffDetailsFile2Label,
@@ -904,8 +762,6 @@ const {
   runSourceModeLabel,
   runSourceDateRangeLabel,
   runSourceDateRangeDetail,
-  runSourceFilesLabel,
-  showRunSourceDetails,
   resetRunSourceDetails,
 } = useRunResultSourceDetails({
   file1Label: diffDetailsFile1Label,
@@ -925,8 +781,8 @@ const {
 
 const {
   diffDetailRows,
+  selectedDiffBuckets,
   selectedRuleFilterKey,
-  ruleSelectorCollapsed,
   diffDetailsSearch,
   diffTotalCount,
   diffFilteredCount,
@@ -937,21 +793,20 @@ const {
   activeDiffBuckets,
   diffDetailBucketCounts,
   ruleSelectorOptions,
-  selectedRuleSelectorOption,
   ruleSelectorAllDetail,
   showRuleSelector,
   showDiffDetailsToolbar,
   diffDetailsEmptyMessage,
-  pagedDiffDetailRowsAsRows,
   applyDifferencesResponse,
   resetDifferencesState,
   goToDiffDetailsPage,
   clearDiffDetailsSearch,
-  toggleDiffBucket,
-  toggleRuleSelectorCollapsed,
   selectRuleFilter,
   selectedConclusionCode,
-  selectConclusion,
+  selectedRecordState,
+  recordStateCounts,
+  remindDays,
+  setRecordAcknowledgement,
 } = useRunResultDifferences({
   outputFileName,
   onLoadError: (message) => {
@@ -977,28 +832,6 @@ const conclusionTiles = computed<RunConclusionCount[]>(() => {
   // Unexplained is always shown and always last: it is the list of what Darpan could not name.
   return [...counts.filter((c) => c.code !== 'UNEXPLAINED'), ...counts.filter((c) => c.code === 'UNEXPLAINED')]
 })
-const activeDiffDetailColumns = computed(() =>
-  conclusionsEnabled.value
-    ? diffDetailColumns.map((column) => (column.key === 'detailText' ? { key: 'conclusion', label: 'Conclusion' } : column))
-    : diffDetailColumns,
-)
-
-// One row open at a time, keyed by rowKey, and closed whenever the page's rows change so a row
-// never shows another row's evidence.
-const expandedRowKeys = ref<string[]>([])
-watch(diffDetailRows, () => {
-  expandedRowKeys.value = []
-})
-function conclusionOf(row: Record<string, unknown>): RunConclusion | undefined {
-  return row.conclusion as RunConclusion | undefined
-}
-function isExpanded(row: Record<string, unknown>): boolean {
-  return expandedRowKeys.value.includes(String(row.rowKey))
-}
-function toggleExpanded(row: Record<string, unknown>): void {
-  expandedRowKeys.value = isExpanded(row) ? [] : [String(row.rowKey)]
-}
-
 // DAR-BE-404 OC-3. The tiles read the run's stored counts record as-is: the page computes no total or bucket of
 // its own, so the result page, history, the notification and the dashboard all show one number for a run.
 // "Missing from <file 1 system>" = missingInFile1 (rows only the second side has), "Missing from <file 2 system>" =
@@ -1076,23 +909,229 @@ const overviewDiffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
       : []),
   ]
 })
-const diffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
-  if (selectedRuleFilterKey.value === ALL_RULE_FILTER_KEY) return overviewDiffDetailBuckets.value
+// DAR-UI-172. The columns, as the audit's: column 1 is the run's result — Run health first, then the run's conclusions
+// (Unexplained last; hidden causes are not on the page, the backend drops them from the file and the counts), else its
+// buckets, or with "By Rule" its rules. Column 2 lists the picked one's records (or the steps, on Run health); column 3
+// draws the picked record. A run with nothing to list opens on Run health.
+const HEALTH_GROUP = 'health'
+type ResultBy = 'result' | 'rule'
+const resultBy = ref<ResultBy>('result')
 
-  if (selectedRuleFilterKey.value === BASE_RULE_FILTER_KEY) {
-    return overviewDiffDetailBuckets.value.filter((bucket) => bucket.bucketKey === 'file-1' || bucket.bucketKey === 'file-2')
+interface ResultGroup {
+  key: string
+  label: string
+  /** The rail's word for it, while a record is open. */
+  short: string
+  sub: string
+  /** The rail's count, or Run health's mark. */
+  mark: string
+  attention: boolean
+  count: number
+  testId: string
+}
+
+const RUN_STATUS_WORDS: Record<string, string> = {
+  AUT_STAT_PENDING: 'Waiting',
+  AUT_STAT_RUNNING: 'Running',
+  AUT_STAT_SUCCESS: 'Done',
+  AUT_STAT_FAILED: 'Failed',
+  AUT_STAT_NO_DATA: 'No data',
+  AUT_STAT_CANCELLED: 'Cancelled',
+  AUT_STAT_SKIP_DUP: 'Skipped',
+}
+const runDuration = computed(() => formatRunStepDuration(runStatus.value?.startedDate, runStatus.value?.completedDate))
+// The mockup's line under Run health: "done · 8 steps · 1m 16s", "running · Extracting NetSuite", "failed at Comparing records".
+const healthSub = computed(() => {
+  if (runFailed.value) return failedStepStageLabel.value ? `failed at ${failedStepStageLabel.value}` : 'failed'
+  if (liveRunActive.value) {
+    const running = displayedRunSteps.value.find((step) => step.statusEnumId === 'AUT_STAT_RUNNING')
+    return running ? `running · ${stepStageLabel(running)}` : 'running'
   }
+  const status = (RUN_STATUS_WORDS[runStatusEnumId.value] ?? (savedOutput.value ? 'Done' : '')).toLowerCase()
+  const steps = displayedRunSteps.value.filter((step) => step.statusEnumId !== 'AUT_STAT_PENDING').length
+  return [status, steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : '', runDuration.value].filter(Boolean).join(' · ')
+})
+const healthMark = computed(() => {
+  if (runFailed.value) return '!'
+  if (liveRunActive.value) return '…'
+  return TERMINAL_RUN_NOTES[runStatusEnumId.value] ? '—' : '✓'
+})
+const healthGroup = computed<ResultGroup>(() => ({
+  key: HEALTH_GROUP,
+  label: 'Run health',
+  short: 'Health',
+  sub: healthSub.value,
+  mark: healthMark.value,
+  attention: runFailed.value,
+  count: 0,
+  testId: 'run-result-health',
+}))
 
-  return [
-    {
-      key: 'selected-rule-total',
-      label: 'Total results',
-      count:
-        selectedRuleSelectorOption.value?.count ??
-        diffFilteredCount.value,
-      testId: 'diff-bucket-total-results',
-    },
+function countGroup(key: string, label: string, short: string, count: number, testId: string): ResultGroup {
+  return { key, label, short, sub: `${count.toLocaleString('en-US')} ${count === 1 ? 'record' : 'records'}`, mark: count.toLocaleString('en-US'), attention: false, count, testId }
+}
+const resultGroups = computed<ResultGroup[]>(() => {
+  if (!savedOutput.value) return [healthGroup.value]
+  if (resultBy.value === 'rule' && showRuleSelector.value) {
+    return [
+      healthGroup.value,
+      { ...countGroup(`rule:${ALL_RULE_FILTER_KEY}`, 'All', 'All', diffTotalCount.value, 'run-result-rule-all'), ...(ruleSelectorAllDetail.value ? { sub: ruleSelectorAllDetail.value } : {}) },
+      ...ruleSelectorOptions.value.map((option) => {
+        const group = countGroup(`rule:${option.key}`, option.label, option.label.split(' ')[0] ?? option.label, option.count, `run-result-rule-${option.key}`)
+        // DAR-BE-299: a named rule is its name alone; an unnamed one says its formula under it.
+        return option.detail ? { ...group, sub: option.detail } : group
+      }),
+    ]
+  }
+  if (conclusionsEnabled.value) {
+    return [healthGroup.value, ...conclusionTiles.value.map((tile) =>
+      countGroup(`conclusion:${tile.code}`, tile.label, tile.label.split(' ')[0] ?? tile.label, tile.count, `conclusion-tile-${tile.code}`))]
+  }
+  return [healthGroup.value, ...overviewDiffDetailBuckets.value.map((bucket) => countGroup(
+    bucket.bucketKey ? `bucket:${bucket.bucketKey}` : bucket.key,
+    bucket.label,
+    bucket.bucketKey === 'file-1' ? `No ${diffDetailsSystemNames.value.file1}`
+      : bucket.bucketKey === 'file-2' ? `No ${diffDetailsSystemNames.value.file2}`
+        : bucket.bucketKey === 'rule' ? 'Rules' : bucket.label,
+    bucket.count,
+    bucket.testId,
+  ))]
+})
+// What opens first: Run health when the run ended short of a clean finish (cancelled, no data, skipped), else Unexplained
+// when the run concluded, else the first group with records, else Run health.
+const defaultGroup = computed(() => {
+  if (TERMINAL_RUN_NOTES[runStatusEnumId.value]) return HEALTH_GROUP
+  const listed = resultGroups.value.filter((group) => group.key !== HEALTH_GROUP && group.count > 0)
+  return listed.find((group) => group.key === 'conclusion:UNEXPLAINED')?.key ?? listed[0]?.key ?? HEALTH_GROUP
+})
+const pickedGroup = ref<string | null>(null)
+const activeGroup = computed(() =>
+  pickedGroup.value && resultGroups.value.some((group) => group.key === pickedGroup.value) ? pickedGroup.value : defaultGroup.value)
+const activeGroupLabel = computed(() => resultGroups.value.find((group) => group.key === activeGroup.value)?.label ?? '')
+
+function pickGroup(key: string): void {
+  pickedGroup.value = key
+  pickedRecordKey.value = null
+}
+function chooseResultBy(by: ResultBy): void {
+  if (by === resultBy.value) return
+  resultBy.value = by
+  pickedGroup.value = null
+  if (by === 'result') selectRuleFilter(ALL_RULE_FILTER_KEY)
+}
+// The records the picked group names, asked of the server through the list's own filters; a filter already set is left.
+watch(activeGroup, (key) => {
+  const [kind, value = ''] = key.split(/:(.*)/s)
+  if (kind === 'conclusion') {
+    if (selectedConclusionCode.value !== value) selectedConclusionCode.value = value
+  } else if (kind === 'bucket') {
+    const bucket = value as DiffBucketKey
+    if (selectedDiffBuckets.value.length !== 1 || selectedDiffBuckets.value[0] !== bucket) selectedDiffBuckets.value = [bucket]
+  } else if (kind === 'rule') {
+    // A rule names its own buckets (All: every bucket), so the bucket a Result pick left is replaced too.
+    selectRuleFilter(value)
+  } else if (key === 'findings' && selectedDiffBuckets.value.length !== DIFF_BUCKET_ORDER.length) {
+    selectedDiffBuckets.value = [...DIFF_BUCKET_ORDER]
+  }
+}, { immediate: true })
+
+const showRecordSearch = computed(() => Boolean(savedOutput.value) && (showDiffDetailsToolbar.value || diffTotalCount.value > 0))
+const recordSystems = computed(() => ({
+  file1: diffDetailsSystemNames.value.file1,
+  file2: diffDetailsSystemNames.value.file2,
+  singleSided: isSingleSidedResult.value,
+}))
+interface RecordListRow {
+  row: (typeof diffDetailRows.value)[number]
+  card: RunRecordCardModel
+  orderName: string
+}
+const recordRows = computed<RecordListRow[]>(() => diffDetailRows.value.map((row) => {
+  const card = runRecordCard(row, recordSystems.value, activeGroupLabel.value)
+  return { row, card, orderName: row.orderName && !card.subject.endsWith(row.orderName) ? row.orderName : '' }
+}))
+// The detail shows the first record with its list; a pick holds while it is still listed. Only a pick folds column 1 to
+// its rail, as opening a finding does on the audit, so the Result | Rule switch stays in reach until then.
+const pickedRecordKey = ref<string | null>(null)
+const pickedRecord = computed(() => recordRows.value.find((record) => record.row.rowKey === pickedRecordKey.value) ?? null)
+const activeRecord = computed<RecordListRow | null>(() =>
+  activeGroup.value === HEALTH_GROUP ? null : pickedRecord.value ?? recordRows.value[0] ?? null)
+// DAR-BE-450. Acknowledge a record on the saved run, or reopen it. The row and the pills move when the save lands; the
+// list keeps the row until the next read, so the record on screen does not vanish from under the person.
+const ackError = ref('')
+function ackRowLine(ack: RunRecordAcknowledgement): string {
+  return [ack.by.label || ack.by.id, shortDate(ack.at.slice(0, 10)), (ack.note ?? '').split('\n')[0]!.trim()].filter(Boolean).join(' · ')
+}
+watch(() => activeRecord.value?.row.rowKey, () => { ackError.value = '' })
+async function acknowledgeRecord(recordId: string, note: string, remind: boolean): Promise<void> {
+  ackError.value = ''
+  try {
+    const response = await reconciliationFacade.acknowledgeRunRecord(savedRunId.value, recordId, note, remind)
+    if (response.acknowledgement) setRecordAcknowledgement(recordId, response.acknowledgement)
+  } catch (error) {
+    ackError.value = error instanceof ApiCallError ? error.message : 'That acknowledgement did not save. Try again.'
+  }
+}
+async function reopenRecord(recordId: string): Promise<void> {
+  ackError.value = ''
+  try {
+    await reconciliationFacade.deleteRunRecordAcknowledgement(savedRunId.value, recordId)
+    setRecordAcknowledgement(recordId, null)
+  } catch (error) {
+    ackError.value = error instanceof ApiCallError ? error.message : 'That record did not reopen. Try again.'
+  }
+}
+
+// As the mockup: column 1 folds to a rail whenever a record is drawn beside it.
+const rail = computed(() => activeRecord.value !== null)
+
+// DAR-UI-172. Run health's detail draws one step: the one picked, else the one the run stopped at (failed, running,
+// cancelled, no data), else the first read, as the mockup opens on it.
+const pickedStepIndex = ref<number | null>(null)
+const focusStepIndex = computed(() => {
+  const steps = displayedRunSteps.value
+  for (const status of ['AUT_STAT_FAILED', 'AUT_STAT_RUNNING', 'AUT_STAT_CANCELLED', 'AUT_STAT_NO_DATA']) {
+    const index = steps.findIndex((step) => step.statusEnumId === status)
+    if (index >= 0) return index
+  }
+  const firstRead = steps.findIndex((step) => step.stageCode === 'EXTRACT_FILE1')
+  return firstRead >= 0 ? firstRead : steps.length ? 0 : -1
+})
+const activeStepIndex = computed(() => {
+  const picked = pickedStepIndex.value
+  return picked != null && picked < displayedRunSteps.value.length ? picked : focusStepIndex.value
+})
+const activeStep = computed(() => displayedRunSteps.value[activeStepIndex.value] ?? null)
+// The run's own note, failure and retry belong to the step it stopped at (or stand alone when it recorded none).
+const showRunNotes = computed(() => !activeStep.value || activeStepIndex.value === focusStepIndex.value)
+const STEP_FILE_SIDES: Record<string, string> = { EXTRACT_FILE1: 'file1', EXTRACT_FILE2: 'file2' }
+// A read step offers the file it wrote; a run that recorded no steps (legacy) offers every file it compared.
+const activeStepFiles = computed(() => {
+  if (!activeStep.value) return runSourceFiles.value
+  const side = STEP_FILE_SIDES[activeStep.value.stageCode ?? '']
+  return side ? runSourceFiles.value.filter((file) => file.side === side) : []
+})
+
+// The facts strip under the name: when it ran, what it read, and each system's records as its read step counted them.
+function readCount(stageCode: string): string {
+  const step = displayedRunSteps.value.find((candidate) => candidate.stageCode === stageCode)
+  if (!step) return '—'
+  if (step.statusEnumId === 'AUT_STAT_RUNNING') return 'Reading…'
+  return step.recordCount != null ? `${step.recordCount.toLocaleString('en-US')} ${step.recordCount === 1 ? 'record' : 'records'}` : '—'
+}
+const runFacts = computed<StaticFact[]>(() => {
+  const ranAt = savedOutput.value?.createdDate ?? runStatus.value?.startedDate
+  if (!ranAt && !runStatus.value) return []
+  const facts: StaticFact[] = [
+    { key: 'ran', label: 'Ran', value: ranAt ? formatSavedResultDateTime(ranAt) : '—', testId: 'run-result-ran',
+      explain: 'runStartedAt', explainDetail: describeTimeZone(ranAt) },
+    // The value is only a calendar day in the viewer's zone; the label's answer carries the exact instants the run read.
+    { key: 'read', label: 'Read', value: runSourceDateRangeLabel.value || runSourceModeLabel.value || '—', testId: 'run-result-date-range',
+      explain: isApiRunSource.value ? 'apiDateRange' : 'sourceFiles', explainDetail: runSourceDateRangeDetail.value || undefined },
+    { key: 'file1', label: diffDetailsSystemNames.value.file1, value: readCount('EXTRACT_FILE1') },
   ]
+  if (!isSingleSidedResult.value) facts.push({ key: 'file2', label: diffDetailsSystemNames.value.file2, value: readCount('EXTRACT_FILE2') })
+  return facts
 })
 
 function openRunSettings(): Promise<void> {
@@ -1182,6 +1221,7 @@ async function loadSavedResult(): Promise<void> {
   // filters or page by then, the fresh first page must not replace what they asked for.
   const tableQuery = () => JSON.stringify([
     activeDiffBuckets.value, selectedRuleFilterKey.value, diffDetailsSearch.value, selectedConclusionCode.value, diffPageIndex.value,
+    selectedRecordState.value,
   ])
   let drawnTableQuery = ''
 
@@ -1270,573 +1310,424 @@ watch(savedRunRow, () => {
 </script>
 
 <style scoped>
-.run-result-hero {
-  display: grid;
-  gap: var(--space-2);
+/* DAR-UI-172. The audit board's measures (AuditReportPage.vue, AuditColumns.vue), one level down: the hero is the board's
+   head, the columns scroll on their own, a record open folds column 1 to a rail. */
+.run-page {
+  --static-frame-width: 100%;
 }
 
-.run-result-hero h1 {
-  margin: 0;
-}
-
-.run-result-page-shell {
-  position: relative;
-}
-
-.run-result-rule-selector {
-  position: fixed;
-  z-index: 45;
-  top: 50vh;
-  left: max(0.5rem, env(safe-area-inset-left));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  transform: translateY(-50%);
-}
-
-.run-result-rule-selector--collapsed {
+.run-page :deep(.static-page-panel) {
   gap: 0;
 }
 
-.run-result-rule-selector__panel {
-  display: grid;
-  gap: var(--space-1);
-  width: min(13.5rem, calc(100vw - 4rem));
-  padding: var(--space-1);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--surface) 94%, white);
-  box-shadow: 0 0.85rem 2rem rgb(15 23 42 / 8%);
+/* The hero and the board are one card, as the audit's. */
+.run-page :deep(.static-page-hero) {
+  padding-bottom: 0;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
-.run-result-rule-selector__toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.55rem;
-  min-height: 2.55rem;
-  padding: 0;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklab, var(--surface) 94%, white);
-  color: var(--text-muted);
-  box-shadow: 0 0.85rem 2rem rgb(15 23 42 / 8%);
+/* One even step between the facts, the search and the columns (Aditi: "still uneven"). */
+.run-page :deep(.static-page-board) {
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
-.run-result-rule-selector__toggle:hover {
-  border-color: color-mix(in oklab, var(--accent) 42%, var(--border));
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.run-result-rule-selector__toggle-icon {
-  width: 1.15rem;
-  height: 1.15rem;
-  flex: 0 0 auto;
-  transition: transform var(--motion-base) var(--ease-in-out);
-}
-
-.run-result-rule-selector__toggle-icon--collapsed {
-  transform: rotate(180deg);
-}
-
-.run-result-rule-selector__options {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.run-result-rule-selector__option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  /* Contains a value below --space-00 (0.2rem). Under 2.5px these are optical nudges rather than spacing, and the scale deliberately stops above them. */
-  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value */
-  gap: 0.15rem 0.5rem;
-  align-items: center;
-  min-height: 3.35rem;
-  padding: var(--space-1-5);
-  color: var(--text);
-  text-align: left;
-}
-
-.run-result-rule-selector__option:hover {
-  border-color: color-mix(in oklab, var(--accent) 38%, var(--border));
-}
-
-.run-result-rule-selector__option--active {
-  border-color: color-mix(in oklab, var(--accent) 60%, var(--border));
-  background: color-mix(in oklab, var(--surface-2) 78%, var(--accent));
-}
-
-.run-result-rule-selector__option-detail {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-size: var(--type-summary-label-size);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.run-result-rule-selector__option-count {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: var(--type-meta-size);
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.reconciliation-diff-details {
-  display: grid;
+.run-hero-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
-.run-result-source-details,
-.run-result-step-timeline {
-  padding: var(--space-2) var(--space-3);
+/* As the mockup: a long name wraps in its own space; the icons stay beside it. */
+.run-hero-title > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
-.run-result-source-details {
+.run-hero-actions {
+  flex: none;
+}
+
+.run-hero-facts {
+  margin-top: var(--space-3);
+}
+
+/* The bell while it notifies: the picked tint, not a second icon. */
+.run-hero-action--on {
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  color: var(--text);
+}
+
+.run-toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.run-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The audit's pills (AuditReportPage .audit-filter): the search box's height, so the row reads as one line. */
+.run-state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-height: 2.55rem;
+  transition: background var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
+}
+
+.run-state-count {
+  font-size: var(--type-tile-size);
+}
+
+.run-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.run-search {
+  width: 16rem;
+  max-width: 100%;
+  min-height: 2.55rem;
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.run-search::-webkit-search-cancel-button {
+  display: none;
+}
+
+.run-search-clear {
+  position: absolute;
+  right: var(--space-0);
+}
+
+.run-columns {
+  --run-col-head-height: 3.6rem;
+  display: grid;
+  /* The mockup's widths: 16rem of result, 19rem of records, the rest for the record. */
+  grid-template-columns: 16rem 19rem minmax(0, 1fr);
+  height: max(28rem, calc(100dvh - 18rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  transition: grid-template-columns var(--motion-base) var(--ease-in-out);
+}
+
+.run-columns--rail {
+  grid-template-columns: 5.5rem 19rem minmax(0, 1fr);
+}
+
+.run-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--border-soft);
+}
+
+.run-col:last-child {
+  border-right: 0;
+}
+
+.run-col--detail {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.run-col-head {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--run-col-head-height);
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.run-by {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.run-by-title {
+  margin: 0;
+}
+
+.run-by-choice {
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.run-by-choice:hover,
+.run-by-choice--on {
+  color: var(--text);
+}
+
+.run-row {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-label-size);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-base) var(--ease-out);
 }
 
-.run-result-cancel {
+button.run-row:hover {
+  background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+}
+
+.run-row--picked,
+button.run-row--picked:hover {
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+}
+
+.run-row--health {
+  border-bottom-color: var(--border);
+}
+
+.run-row--record {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+/* A step not yet reached reads quieter, as the mockup's pending rows. */
+.run-row--dim {
+  color: var(--text-muted);
+}
+
+.run-row-end {
+  flex: none;
+  margin-left: auto;
+}
+
+.run-row-main {
   display: grid;
-  justify-items: start;
-  gap: var(--space-2);
+  gap: var(--space-00);
+  min-width: 0;
 }
 
+.run-row-split {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
 
-.run-result-cancel__button {
-  min-height: 2.15rem;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+/* The order's name beside the record: full text, as the audit's records column names a finding by its order. */
+.run-record-order {
+  flex: none;
+  color: var(--text);
+}
+
+.run-row-sub {
   color: var(--text-muted);
   font-size: var(--type-meta-size);
-  font-weight: 400;
 }
 
-.run-result-cancel__button:hover:not(:disabled) {
-  border-color: color-mix(in oklab, var(--accent) 42%, var(--border));
-  background: var(--surface-2);
-  color: var(--text);
+.run-row-chevron {
+  color: var(--text-dim);
 }
 
-.run-result-cancel__button--danger {
-  color: var(--danger, #b3261e);
-}
-
-.run-result-cancel__button--danger:hover:not(:disabled) {
-  border-color: color-mix(in oklab, var(--danger, #b3261e) 48%, var(--border));
-  background: color-mix(in oklab, var(--surface-2) 88%, var(--danger, #b3261e));
-  color: var(--danger, #b3261e);
-}
-
-.run-result-cancel__button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.run-result-step-timeline {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.run-result-notify-me {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 1.9rem;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: var(--type-label-size);
-  font-weight: 400;
-}
-
-.run-result-notify-me:hover,
-.run-result-source-file__download:hover {
-  border-color: color-mix(in oklab, var(--accent) 42%, var(--border));
-  background: color-mix(in oklab, var(--surface-2) 84%, var(--accent));
-  color: var(--text);
-}
-
-.run-result-notify-me--active {
-  border-color: color-mix(in oklab, var(--accent) 58%, var(--border));
-  background: color-mix(in oklab, var(--surface-2) 80%, var(--accent));
-  color: var(--text);
-}
-
-.run-result-notify-me:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.run-result-step-timeline__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  color: inherit;
-  text-align: left;
-}
-
-/* Type comes from .micro-label in style.css — see the template. */
-
-.run-result-step-timeline__count {
-  font-size: var(--type-summary-label-size);
-  color: var(--text-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-.run-result-step-timeline__toggle-icon {
-  width: 0.9rem;
-  height: 0.9rem;
-  color: var(--text-soft);
-  transform: rotate(-90deg);
-  transition: transform var(--motion-base) var(--ease-in-out);
-}
-
-.run-result-step-timeline__toggle-icon--collapsed {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .run-result-step-timeline__toggle-icon {
-    transition: none;
-  }
-}
-
-.run-result-step-timeline__list {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-
-.run-result-step__stage {
-  font-weight: 400;
-}
-
-.run-result-step__meta {
-  color: var(--text-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-/* errorDetail is stored up to 12000 chars, so a stack-trace-shaped failure would otherwise push
-   the whole page down. Scroll it in place and keep the server's own line breaks. */
-.run-result-failure {
-  max-height: 12rem;
-  overflow-y: auto;
-  white-space: pre-wrap;
-}
-
-.run-result-step__error {
-  flex-basis: 100%;
-  color: var(--danger, #b3261e);
-  font-size: var(--type-muted-size);
-}
-
-.run-result-source-details__summary {
-  display: grid;
-  /* Contains a value below --space-00 (0.2rem). Under 2.5px these are optical nudges rather than spacing, and the scale deliberately stops above them. */
-  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value */
-  gap: 0.15rem;
-  min-width: min(100%, 11rem);
-}
-
-.run-result-source-details__eyebrow,
-.run-result-source-details__files-label,
-.run-result-source-file__label {
-  color: var(--text-muted);
-  font-size: var(--type-summary-label-size);
-  line-height: 1.3;
-}
-
-.run-result-source-details__summary strong {
-  font-size: var(--type-action-size);
-  line-height: 1.35;
-  font-weight: 400;
-}
-
-.run-result-source-details__files {
-  display: flex;
-  flex: 1 1 22rem;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1-5);
-}
-
-.run-result-source-file {
-  display: inline-grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: min(100%, 25rem);
-  min-height: 2.15rem;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-1-5);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-
-.run-result-source-file__name {
+.run-record-subject {
   min-width: 0;
   overflow: hidden;
-  color: var(--text);
-  font-size: var(--type-meta-size);
-  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.run-result-source-file__download {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.85rem;
-  min-height: 1.85rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.run-result-source-file__download svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.reconciliation-diff-details__bucket-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.reconciliation-diff-bucket {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--space-1);
-  min-height: 0;
-  padding: var(--space-3);
-  text-align: left;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-soft);
-  background: color-mix(in oklab, var(--surface-2) 95%, white);
-  transition:
-    border-color var(--motion-base) var(--ease-out),
-    background var(--motion-base) var(--ease-out);
-}
-
-.reconciliation-diff-bucket--active {
-  border-color: color-mix(in oklab, var(--accent) 58%, var(--border));
-  background: color-mix(in oklab, var(--surface-2) 80%, var(--accent));
-}
-
-.reconciliation-diff-bucket__label {
-  color: var(--text-muted);
-}
-
-.reconciliation-diff-bucket strong {
-  /* A display figure, sized for prominence rather than to a body role. */
-  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value */
-  font-size: 1.9rem;
-  line-height: 1;
-}
-
-.reconciliation-diff-details__bucket-grid--conclusions {
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-}
-
-/* Dashed = empty: a conclusion no finding reached, e.g. Unexplained at 0. */
-.reconciliation-diff-bucket--empty {
-  border-style: dashed;
-  background: transparent;
-}
-
-.run-result-expand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.95rem;
-  min-height: 1.95rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
-}
-
-.run-result-expand:hover,
-.run-result-expand--open {
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.run-result-expand svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.run-result-expand--open svg {
-  transform: rotate(180deg);
-}
-
-.run-result-record-cell {
-  display: grid;
-  gap: var(--space-00);
-  /* A long unbroken key (DUPLICATE:22139:M100880) wraps inside its 13rem column instead of running into the next. */
-  min-width: 0;
+.run-step-error {
   overflow-wrap: anywhere;
 }
 
-/* Quieter than the id it explains: the id is what the operator looks up, the brief is why the row is
-   here. Wrapping rather than truncating — a clipped reason is worse than a two-line cell. */
-.run-result-record-cell__brief {
+.run-hot,
+.run-rail-count--hot {
+  color: var(--text);
+}
+
+.run-rail-label {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-soft);
+  font-size: var(--type-eyebrow-size);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: uppercase;
+}
+
+.run-columns--rail .run-col--1 .run-row {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-00);
+  padding: var(--space-2) var(--space-0);
+}
+
+.run-rail-count {
+  color: var(--text-dim);
+}
+
+.run-empty {
+  margin: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: var(--type-note-size);
+}
+
+.run-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.run-pager-next :deep(svg) {
+  transform: rotate(180deg);
+}
+
+/* Run health's detail: the picked step (mockup S-Done). */
+.run-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.run-step-title {
+  margin: 0;
+  font-size: var(--type-page-title-size, 1.5rem);
   line-height: 1.3;
 }
 
-.run-result-record-cell__pulse {
-  text-decoration: none;
-}
-
-.run-result-record-cell__pulse:hover,
-.run-result-record-cell__pulse:focus-visible {
-  color: var(--text);
-  text-decoration: underline;
-}
-
-.reconciliation-diff-details__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.reconciliation-diff-details__search {
-  width: 100%;
-  min-width: 0;
-}
-
-.reconciliation-diff-details__search-field {
-  position: relative;
-}
-
-.reconciliation-diff-details__search-input {
-  width: 100%;
-  min-height: 3rem;
-  /* Contains a large layout value with no step near it; the scale jumps 2.3rem -> 3.2rem here. */
-  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value */
-  padding: 0.8rem 2.9rem 0.8rem 0.95rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.reconciliation-diff-details__search-clear {
-  position: absolute;
-  top: 50%;
-  right: 0.55rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.9rem;
-  min-height: 1.9rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-muted);
-  transform: translateY(-50%);
-}
-
-.reconciliation-diff-details__search-clear svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.reconciliation-diff-details__search-clear:hover {
-  background: color-mix(in oklab, var(--surface-2) 84%, var(--accent));
-  color: var(--text);
-}
-
-.run-result-table__json {
+.run-step-facts {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
   font-size: var(--type-label-size);
-  line-height: 1.55;
-  color: var(--text);
 }
 
-.reconciliation-diff-details__pagination {
+.run-step-facts > div {
+  display: contents;
+}
+
+.run-step-facts dt {
+  color: var(--text-muted);
+}
+
+.run-step-facts dd {
+  margin: 0;
+}
+
+.run-step-file {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--type-meta-size);
 }
 
-.reconciliation-diff-details__pagination p {
+.run-step-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-step-file .app-icon-action {
+  margin-left: auto;
+}
+
+.run-step-error {
   margin: 0;
-  color: var(--text-muted);
-  text-align: center;
+  padding: var(--space-3);
+  border: 1px solid var(--text-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--type-meta-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+.run-step-note {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+}
+
+.run-step-retry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A phone: one column at a time, each at its own height. */
 @media (max-width: 760px) {
-  .run-result-rule-selector {
-    position: static;
-    width: auto;
-    margin: 0 var(--space-3) var(--space-3);
-    transform: none;
-  }
-
-  .run-result-rule-selector__panel {
-    width: auto;
-    flex: 1 1 auto;
-  }
-
-  .run-result-source-details,
-  .run-result-source-details__files {
-    align-items: stretch;
-    justify-content: stretch;
-  }
-
-  .run-result-source-details {
-    display: grid;
-  }
-
-  .run-result-source-file {
-    width: 100%;
-    max-width: none;
-  }
-
-  .reconciliation-diff-details__pagination {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .reconciliation-diff-details__bucket-grid {
+  .run-columns,
+  .run-columns--rail {
     grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .run-col {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .run-columns--rail .run-col--1 {
+    display: none;
   }
 }
 </style>

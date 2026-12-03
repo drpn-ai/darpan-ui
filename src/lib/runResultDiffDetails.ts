@@ -1,5 +1,4 @@
-import type { GeneratedOutputDifferenceRow, GeneratedOutputDifferencesRuleOption, RunConclusion, RunConclusionCount } from './api/types'
-import { DEFAULT_LIST_PAGE_SIZE } from './listPagination'
+import type { GeneratedOutputDifferenceRow, GeneratedOutputDifferencesRuleOption, RunConclusion, RunConclusionCount, RunRecordAcknowledgement } from './api/types'
 import { normalizeDisplayText } from './reconciliationDisplay'
 
 /**
@@ -9,7 +8,8 @@ import { normalizeDisplayText } from './reconciliationDisplay'
  */
 export type DiffBucketKey = 'file-1' | 'file-2' | 'rule' | 'duplicate'
 
-export const DIFF_DETAILS_PAGE_SIZE = DEFAULT_LIST_PAGE_SIZE
+/** DAR-UI-172. The run page's records column scrolls like the audit's findings column: a column's worth per page. */
+export const DIFF_DETAILS_PAGE_SIZE = 25
 export const DIFF_BUCKET_ORDER: DiffBucketKey[] = ['file-1', 'file-2', 'rule', 'duplicate']
 export const ALL_RULE_FILTER_KEY = 'all'
 export const BASE_RULE_FILTER_KEY = 'base-diff'
@@ -65,6 +65,8 @@ export interface NormalizedDiffDetailRow {
   orderName?: string
   /** DAR-BE-157: a product row's SKU, shown in place of its key (a NetSuite id, or DUPLICATE:id:product). */
   recordLabel?: string
+  /** DAR-BE-450: a person acknowledged this record on the saved run; its note, by and when. */
+  acknowledgement?: RunRecordAcknowledgement | null
 }
 
 export interface RuleSelectorOption {
@@ -228,6 +230,7 @@ export function buildPageRow(serverRow: GeneratedOutputDifferenceRow, labels: Di
     ...conclusionFromRecord(record as Record<string, unknown>),
     ...orderNameFromData(parsedData),
     ...skuLabelFromData(record, parsedData),
+    ...(serverRow.acknowledged && serverRow.acknowledgement ? { acknowledgement: serverRow.acknowledgement } : {}),
   }
 }
 

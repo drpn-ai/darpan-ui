@@ -26,9 +26,6 @@ describe('soft panel', () => {
   it('is worn by each run-page panel', () => {
     const PANELS: readonly (readonly [string, string, number])[] = [
       ['src/pages/reconciliation/ReconciliationRunStartingPage.vue', 'run-starting-steps', 1],
-      ['src/pages/reconciliation/ReconciliationRunResultPage.vue', 'run-result-rule-selector__option', 2],
-      ['src/pages/reconciliation/ReconciliationRunResultPage.vue', 'run-result-source-details', 1],
-      ['src/pages/reconciliation/ReconciliationRunResultPage.vue', 'run-result-step-timeline', 1],
       ['src/pages/reconciliation/ReconciliationDiffPage.vue', 'reconciliation-run-history-card', 1],
     ]
     for (const [file, panel, count] of PANELS) {

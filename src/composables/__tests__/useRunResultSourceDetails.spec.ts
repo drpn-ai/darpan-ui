@@ -13,15 +13,13 @@ function buildSourceDetails() {
 }
 
 describe('useRunResultSourceDetails', () => {
-  it('is empty and hidden until source details arrive', () => {
+  it('is empty until source details arrive', () => {
     const source = buildSourceDetails()
 
     expect(source.runSourceFiles.value).toEqual([])
     expect(source.isApiRunSource.value).toBe(false)
     expect(source.runSourceModeLabel.value).toBe('Source files')
-    expect(source.runSourceFilesLabel.value).toBe('Source files')
     expect(source.runSourceDateRangeLabel.value).toBe('')
-    expect(source.showRunSourceDetails.value).toBe(false)
   })
 
   it('normalizes file entries with side labels, formats, and download flags', () => {
@@ -55,6 +53,7 @@ describe('useRunResultSourceDetails', () => {
     // label resolves to the name the rest of the screen uses.
     expect(file1).toEqual({
       key: 'file1-runs/RS/file1/orders-1.csv',
+      side: 'file1',
       label: 'HotWax',
       fileName: 'orders-1.csv',
       filePath: 'runs/RS/file1/orders-1.csv',
@@ -65,7 +64,6 @@ describe('useRunResultSourceDetails', () => {
     expect(file2?.label).toBe('Shopify')
     // No file path means the entry renders but cannot be downloaded.
     expect(file2?.canDownload).toBe(false)
-    expect(source.showRunSourceDetails.value).toBe(true)
   })
 
   it('shows the resolved system label rather than the raw enum token the backend sends', () => {
@@ -149,7 +147,6 @@ describe('useRunResultSourceDetails', () => {
     } as never
 
     expect(source.runSourceFiles.value).toEqual([])
-    expect(source.showRunSourceDetails.value).toBe(false)
   })
 
   it('detects API runs from the mode token or a date range and formats the range', () => {
@@ -162,9 +159,7 @@ describe('useRunResultSourceDetails', () => {
 
     expect(source.isApiRunSource.value).toBe(true)
     expect(source.runSourceModeLabel.value).toBe('API date range')
-    expect(source.runSourceFilesLabel.value).toBe('Files compared')
     expect(source.runSourceDateRangeLabel.value).toBe('May 1, 2026 to May 3, 2026')
-    expect(source.showRunSourceDetails.value).toBe(true)
   })
 
   it('collapses a same-day range to a single date and passes through non-ISO values', () => {

@@ -29,6 +29,8 @@ const listTenantChatSpaces = vi.hoisted(() => vi.fn())
 const saveUserNotificationDefault = vi.hoisted(() => vi.fn())
 const cancelReconciliationRun = vi.hoisted(() => vi.fn())
 const getRunPulseFlags = vi.hoisted(() => vi.fn())
+const acknowledgeRunRecord = vi.hoisted(() => vi.fn())
+const deleteRunRecordAcknowledgement = vi.hoisted(() => vi.fn())
 const routerPush = vi.hoisted(() => vi.fn())
 const routerReplace = vi.hoisted(() => vi.fn())
 const authState = vi.hoisted(() => ({
@@ -72,6 +74,8 @@ vi.mock('../../../lib/api/facade', () => ({
     subscribeRunNotification,
     unsubscribeRunNotification,
     cancelReconciliationRun,
+    acknowledgeRunRecord,
+    deleteRunRecordAcknowledgement,
   },
   pulseFacade: { getRunPulseFlags },
   settingsFacade: {
@@ -659,7 +663,7 @@ describe('ReconciliationRunResultPage', () => {
 
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
-    await wrapper.get('.static-page-actions [data-testid="run-result-open-settings"]').trigger('click')
+    await wrapper.get('.run-hero-actions [data-testid="run-result-open-settings"]').trigger('click')
     await flushPromises()
 
     expect(listSavedRuns).not.toHaveBeenCalled()
@@ -671,12 +675,93 @@ describe('ReconciliationRunResultPage', () => {
 
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
-    await wrapper.get('.static-page-actions [data-testid="run-result-open-settings"]').trigger('click')
+    await wrapper.get('.run-hero-actions [data-testid="run-result-open-settings"]').trigger('click')
     await flushPromises()
 
     expect(routerPush).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Saved runs are unavailable.')
-    expect(wrapper.get('.static-page-actions [data-testid="run-result-open-settings"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('.run-hero-actions [data-testid="run-result-open-settings"]').attributes('disabled')).toBeUndefined()
+  })
+
+  // DAR-BE-450 (Aditi 2026-12-03: "bring back acknowledged, open and all filters").
+  describe('acknowledged records', () => {
+    /** The default run as a backend that keeps acknowledgements answers it: open, acknowledged and all, and rows marked. */
+    function withAcknowledged(held: Map<string, Rec>) {
+      const base = simulateDifferences(defaultDiffDetails, { sourceDetails: defaultSourceDetails })
+      getGeneratedOutputDifferences.mockImplementation(async (payload: DifferencesQuery & { state?: string }) => {
+        const all = await base({ ...payload, pageSize: 500, pageIndex: 0 })
+        const rows = (all.differences as Rec[]).map((row) => held.has(row.recordId as string)
+          ? { ...row, acknowledged: true, acknowledgement: held.get(row.recordId as string) }
+          : { ...row, acknowledged: false })
+        const listed = rows.filter((row) => payload.state === 'acknowledged' ? row.acknowledged : payload.state === 'open' ? !row.acknowledged : true)
+        const counts = { open: all.totalDifferences - held.size, acknowledged: held.size, all: all.totalDifferences }
+        return { ...all, differences: listed, totalFiltered: listed.length,
+          ...(payload.includeFacets !== false ? { stateCounts: counts, remindDays: 5 } : {}) }
+      })
+    }
+    const ack = { note: 'known', by: { id: 'U1', label: 'Minji Park' }, at: '2026-12-03T10:00:00-08:00', remindOn: '2026-12-08', reminded: false }
+
+    it('opens on the open records, counts each state, and lists the acknowledged ones under their pill', async () => {
+      withAcknowledged(new Map([['1003', ack]]))
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(getGeneratedOutputDifferences).toHaveBeenCalledWith(expect.objectContaining({ state: 'open', includeFacets: true }), expect.any(AbortSignal))
+      expect(wrapper.get('[data-testid="run-state-open"]').attributes('aria-pressed')).toBe('true')
+      expect(['open', 'acknowledged', 'all'].map((state) => wrapper.get(`[data-testid="run-state-${state}"]`).text()))
+        .toEqual(['1 open', '1 acknowledged', '2 all'])
+
+      await wrapper.get('[data-testid="run-state-all"]').trigger('click')
+      await flushPromises()
+      expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'all', pageIndex: 0 }), expect.any(AbortSignal))
+      wrapper.unmount()
+    })
+
+    it('acknowledges the record on screen for its saved run, and reopens it', async () => {
+      withAcknowledged(new Map())
+      acknowledgeRunRecord.mockResolvedValue({ ok: true, messages: [], errors: [], acknowledgement: ack })
+      deleteRunRecordAcknowledgement.mockResolvedValue({ ok: true, messages: [], errors: [] })
+      const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
+      await flushPromises()
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Open')
+
+      await wrapper.get('[data-testid="run-record-acknowledge"]').trigger('click')
+      await wrapper.get('[data-testid="audit-ack-note-input"]').setValue('known')
+      await wrapper.get('[data-testid="audit-ack-popover"] form').trigger('submit')
+      await flushPromises()
+      const recordId = acknowledgeRunRecord.mock.calls[0]![1] as string
+      expect(acknowledgeRunRecord).toHaveBeenCalledWith('RS_ORDER_CSV', recordId, 'known', true)
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Acknowledged')
+      expect(wrapper.get('[data-testid="diff-details-ack-mark"]').text()).toBe('Minji Park · Dec 3 · known')
+      expect(wrapper.get('[data-testid="run-state-acknowledged"]').text()).toBe('1 acknowledged')
+
+      await wrapper.get('[data-testid="run-record-ack-reopen"]').trigger('click')
+      await flushPromises()
+      expect(deleteRunRecordAcknowledgement).toHaveBeenCalledWith('RS_ORDER_CSV', recordId)
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Open')
+      expect(wrapper.get('[data-testid="run-state-acknowledged"]').text()).toBe('0 acknowledged')
+      wrapper.unmount()
+    })
+
+    it('says why a save was refused, and keeps the record open', async () => {
+      withAcknowledged(new Map())
+      acknowledgeRunRecord.mockRejectedValue(new ApiCallError('Saved run RS_ORDER_CSV was not found'))
+      const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
+      await flushPromises()
+      await wrapper.get('[data-testid="run-record-acknowledge"]').trigger('click')
+      await wrapper.get('[data-testid="audit-ack-popover"] form').trigger('submit')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="run-record-ack-error"]').text()).toContain('Saved run RS_ORDER_CSV was not found')
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Open')
+      wrapper.unmount()
+    })
+
+    it('shows no pills and no acknowledge against a backend that keeps no acknowledgements', async () => {
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="run-state-open"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-state"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-acknowledge"]').exists()).toBe(false)
+    })
   })
 
   it('loads saved result details on the static surface and links back to history and workflow', async () => {
@@ -699,38 +784,36 @@ describe('ReconciliationRunResultPage', () => {
     expect(editableTitle.attributes('contenteditable')).toBe('plaintext-only')
     expect(editableTitle.attributes('aria-label')).toBe('Run name')
     expect(editableTitle.classes()).toContain('static-page-inline-edit-title')
-    const sourceDetails = wrapper.get('[data-testid="run-result-source-details"]')
-    expect(sourceDetails.text()).toContain('Source files')
-    // The chip names the SYSTEM, not the raw enum id the backend stamped into the run.
-    expect(sourceDetails.text()).toContain('HotWax')
-    expect(sourceDetails.text()).toContain('orders-1.csv')
-    expect(sourceDetails.text()).toContain('Shopify')
-    expect(sourceDetails.text()).toContain('orders-2.csv')
-    expect(sourceDetails.findAll('[data-testid="run-result-source-download"]')).toHaveLength(2)
-    // The stamped labels on this fixture are the raw enum ids ('OMS'/'SHOPIFY'), as every run
-    // recorded before the 2026-08-13 seed correction has. Difference counts are per system, so the
-    // bucket cards resolve them to system names; the source-files section above keeps what was
-    // stamped, because it names the extract that was compared.
-    expect(wrapper.text()).toContain('Missing from HotWax')
-    expect(wrapper.text()).toContain('Missing from Shopify')
+    // DAR-UI-172: the bucket rows head column 1 (a rail beside the first record, as the mockup; each row names itself), by system name (the stamped labels on this fixture are the raw enum ids
+    // 'OMS'/'SHOPIFY', as runs recorded before the 2026-08-13 seed correction have); the first with records opens.
+    expect(wrapper.get('[data-testid="diff-bucket-file-1"]').attributes('aria-label')).toBe('Missing from HotWax, 1 record')
+    expect(wrapper.get('[data-testid="diff-bucket-file-2"]').attributes('aria-label')).toBe('Missing from Shopify, 1 record')
     expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Rule differences')
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="diff-bucket-file-1"]').attributes('aria-current')).toBe('true')
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Order not in HotWax')
     expect(wrapper.text()).toContain('{ ... }')
     expect(wrapper.text()).toContain('1 key')
     expect(wrapper.get('[data-testid="run-result-download"]').attributes('aria-label')).toBe('Download saved result')
-    const tableColumns = wrapper.findAll('.app-table colgroup col')
-    expect(tableColumns).toHaveLength(3)
-    expect(tableColumns[0]?.attributes('style')).toContain('width: 13rem;')
-    expect(tableColumns[2]?.classes()).toContain('app-table__action-column')
+    // A run with no recorded steps offers every compared file on Run health.
+    await wrapper.get('[data-testid="run-result-health"]').trigger('click')
+    const detail = wrapper.get('.run-col--detail')
+    // The file names the SYSTEM, not the raw enum id the backend stamped into the run.
+    expect(detail.text()).toContain('HotWax')
+    expect(detail.text()).toContain('orders-1.csv')
+    expect(detail.text()).toContain('Shopify')
+    expect(detail.text()).toContain('orders-2.csv')
+    expect(detail.findAll('[data-testid="run-result-source-download"]')).toHaveLength(2)
     expect(wrapper.find('.static-page-board [data-testid="run-result-view-history"]').exists()).toBe(false)
-    const footerActions = wrapper.findAll('.static-page-actions .action-row > *')
+    const footerActions = wrapper.findAll('.run-hero-actions > *')
     expect(footerActions.map((action) => action.attributes('data-testid'))).toEqual([
       'run-result-open-workflow',
+      'run-result-download',
       'run-result-view-history',
       'run-result-open-settings',
     ])
-    const viewHistoryAction = wrapper.get('.static-page-actions [data-testid="run-result-view-history"]')
+    const viewHistoryAction = wrapper.get('.run-hero-actions [data-testid="run-result-view-history"]')
     expect(viewHistoryAction.classes()).toContain('app-icon-action')
     expect(viewHistoryAction.classes()).toContain('app-icon-action--large')
     expect(viewHistoryAction.attributes('aria-label')).toBe('View previous runs')
@@ -748,7 +831,7 @@ describe('ReconciliationRunResultPage', () => {
       },
     })
     expect(wrapper.find('.static-page-board [data-testid="run-result-open-workflow"]').exists()).toBe(false)
-    const openWorkflowAction = wrapper.get('.static-page-actions [data-testid="run-result-open-workflow"]')
+    const openWorkflowAction = wrapper.get('.run-hero-actions [data-testid="run-result-open-workflow"]')
     expect(openWorkflowAction.classes()).toContain('app-icon-action')
     expect(openWorkflowAction.classes()).toContain('app-icon-action--large')
     expect(openWorkflowAction.attributes('aria-label')).toBe('Open run')
@@ -764,7 +847,7 @@ describe('ReconciliationRunResultPage', () => {
       }
     })
     expect(wrapper.find('.static-page-board [data-testid="run-result-open-settings"]').exists()).toBe(false)
-    const openSettingsAction = wrapper.get('.static-page-actions [data-testid="run-result-open-settings"]')
+    const openSettingsAction = wrapper.get('.run-hero-actions [data-testid="run-result-open-settings"]')
     expect(openSettingsAction.classes()).toContain('app-icon-action')
     expect(openSettingsAction.classes()).toContain('app-icon-action--large')
     expect(openSettingsAction.attributes('aria-label')).toBe('Run settings')
@@ -811,7 +894,7 @@ describe('ReconciliationRunResultPage', () => {
     try {
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      const actions = wrapper.findAll('.static-page-actions .action-row > *')
+      const actions = wrapper.findAll('.run-hero-actions > *')
       expect(actions.map((a) => a.attributes('data-testid'))).toEqual(['run-result-back-to-lifecycle'])
       expect(JSON.parse(actions[0]!.attributes('data-to') ?? '{}')).toEqual(
         { name: 'reconciliation-run-flowchart', params: { reconciliationId: '100153', reconciliationExecutionId: 'E7' } })
@@ -913,13 +996,12 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    const sourceDetails = wrapper.get('[data-testid="run-result-source-details"]')
-    expect(sourceDetails.text()).toContain('API date range')
     // Single-day API run: dateRange.end is an exclusive next-day boundary (start=May 1, end=May 2),
     // so the label collapses to the one covered date instead of reading as a two-day range.
-    expect(sourceDetails.text()).toContain('May 1, 2026')
-    expect(sourceDetails.text()).not.toContain('May 1, 2026 to May 2, 2026')
-    expect(sourceDetails.text()).toContain('Files compared')
+    const read = wrapper.get('[data-testid="run-result-date-range"] .static-fact__value')
+    expect(read.text()).toBe('May 1, 2026')
+    await wrapper.get('[data-testid="run-result-health"]').trigger('click')
+    const sourceDetails = wrapper.get('.run-col--detail')
     expect(sourceDetails.text()).toContain('HotWax')
     expect(sourceDetails.text()).toContain('HotWax-orders-api.json')
     expect(sourceDetails.text()).toContain('SHOPIFY-orders-api.json')
@@ -953,19 +1035,14 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    const range = wrapper.get('[data-testid="run-result-date-range"]')
-    expect(range.text()).toBe('May 1, 2026')
+    expect(wrapper.get('[data-testid="run-result-date-range"] .static-fact__value').text()).toBe('May 1, 2026')
 
-    await range.trigger('focus')
+    await wrapper.get('[data-testid="run-result-date-range"] .static-page-summary-label').trigger('focus')
     const mascot = useMascotStore()
     expect(mascot.entry?.title).toBe('API date range')
     expect(mascot.entry?.body).toContain('May 1, 2026, 9:30 AM to May 2, 2026, 9:30 AM IST')
     expect(mascot.entry?.body).not.toContain('{detail}')
 
-    // The eyebrow beside it answers the same question, so either half of the line works.
-    mascot.clear()
-    await wrapper.get('[data-testid="run-result-source-mode"]').trigger('focus')
-    expect(mascot.entry?.body).toContain('May 1, 2026, 9:30 AM to May 2, 2026, 9:30 AM IST')
     setDefaultDisplayTimeZone(undefined)
   })
 
@@ -985,7 +1062,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    await wrapper.get('[data-testid="run-result-date-range"]').trigger('focus')
+    await wrapper.get('[data-testid="run-result-date-range"] .static-page-summary-label').trigger('focus')
     const mascot = useMascotStore()
 
     expect(mascot.entry?.body).toBe('the window this run pulled: Sep 1, 2026, 12:00 AM to Sep 2, 2026, 12:00 AM.')
@@ -1094,7 +1171,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(5)
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(6)
     const eagerDetailStringifyCalls = stringifySpy.mock.calls.filter(([value, , space]) =>
       space === 2 &&
       value !== null &&
@@ -1106,59 +1183,56 @@ describe('ReconciliationRunResultPage', () => {
     stringifySpy.mockRestore()
   })
 
+  // DAR-UI-172: column 1 picks the bucket, column 2 lists its records a column's worth (25) at a time.
   it('filters and paginates saved diff details', async () => {
+    const shopifyOnly = Array.from({ length: 27 }, (_item, index) => String(3001 + index))
     getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
       metadata: defaultDiffDetails.metadata,
-      summary: {
-        totalDifferences: 7,
-        onlyInFile1Count: 4,
-        onlyInFile2Count: 3,
-      },
+      summary: { totalDifferences: 30, onlyInFile1Count: 27, onlyInFile2Count: 3 },
       differences: [
-        { type: 'missing_in_OMS', id: '2001', presentIn: 'SHOPIFY', missingIn: 'OMS', data: '{"order_id":"2001"}' },
-        { type: 'missing_in_OMS', id: '2002', presentIn: 'SHOPIFY', missingIn: 'OMS', data: '{"order_id":"2002"}' },
-        { type: 'missing_in_OMS', id: '2003', presentIn: 'SHOPIFY', missingIn: 'OMS', data: '{"order_id":"2003"}' },
-        { type: 'missing_in_SHOPIFY', id: '3001', presentIn: 'OMS', missingIn: 'SHOPIFY', data: '{"order_id":"3001"}' },
-        { type: 'missing_in_SHOPIFY', id: '3002', presentIn: 'OMS', missingIn: 'SHOPIFY', data: '{"order_id":"3002"}' },
-        { type: 'missing_in_SHOPIFY', id: '3003', presentIn: 'OMS', missingIn: 'SHOPIFY', data: '{"order_id":"3003"}' },
-        { type: 'missing_in_SHOPIFY', id: '3004', presentIn: 'OMS', missingIn: 'SHOPIFY', data: '{"order_id":"3004"}' },
+        ...['2001', '2002', '2003'].map((id) => ({ type: 'missing_in_OMS', id, presentIn: 'SHOPIFY', missingIn: 'OMS', data: `{"order_id":"${id}"}` })),
+        ...shopifyOnly.map((id) => ({ type: 'missing_in_SHOPIFY', id, presentIn: 'OMS', missingIn: 'SHOPIFY', data: `{"order_id":"${id}"}` })),
       ],
     }))
 
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(5)
-    expect(wrapper.text()).toContain('Page 1 of 2')
-    expect(wrapper.text()).not.toContain('3004')
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(3)
+    expect(wrapper.find('[data-testid="diff-details-pagination"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="diff-bucket-file-2"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(25)
+    expect(wrapper.get('[data-testid="diff-details-pagination"]').text()).toBe('1 of 2')
+    expect(wrapper.get('[data-testid="run-records-count"]').text()).toBe('27')
+    expect(wrapper.text()).not.toContain('3027')
 
     await wrapper.get('[data-testid="diff-page-next"]').trigger('click')
     await flushPromises()
+    expect(wrapper.get('[data-testid="diff-details-pagination"]').text()).toBe('2 of 2')
+    expect(wrapper.text()).toContain('3027')
 
-    expect(wrapper.text()).toContain('Page 2 of 2')
-    expect(wrapper.text()).toContain('3004')
-
-    await wrapper.get('[data-testid="diff-details-search"]').setValue('2002')
+    await wrapper.get('[data-testid="diff-details-search"]').setValue('3002')
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_WAIT))
     await flushPromises()
 
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
-    expect(wrapper.text()).toContain('2002')
-    expect(wrapper.text()).toContain('Page 1 of 1')
-    expect(wrapper.find('[data-testid="diff-details-search-clear"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="diff-details-row"]').text()).toContain('3002')
+    expect(wrapper.find('[data-testid="diff-details-pagination"]').exists()).toBe(false)
     // The close icon, named and drawn once in icons.ts, never a typed ×.
     const clear = wrapper.get('[data-testid="diff-details-search-clear"]')
     expect(clear.find('svg').exists()).toBe(true)
     expect(clear.text()).not.toContain('×')
     expect(clear.attributes('aria-label')).toBe('Clear record search')
 
-    await wrapper.get('[data-testid="diff-details-search-clear"]').trigger('click')
+    await clear.trigger('click')
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_WAIT))
     await flushPromises()
 
     expect((wrapper.get('[data-testid="diff-details-search"]').element as HTMLInputElement).value).toBe('')
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(5)
-    expect(wrapper.text()).toContain('Page 1 of 2')
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(25)
+    expect(wrapper.get('[data-testid="diff-details-pagination"]').text()).toBe('1 of 2')
   })
 
   it('a revisit draws the last visit\'s result before the network answers (DAR-UI-051)', async () => {
@@ -1178,9 +1252,9 @@ describe('ReconciliationRunResultPage', () => {
   it('a revisit\'s late first page does not undo a page the user already moved to (DAR-UI-051)', async () => {
     const simulate = simulateDifferences({
       metadata: defaultDiffDetails.metadata,
-      summary: { totalDifferences: 7, onlyInFile1Count: 4, onlyInFile2Count: 3 },
-      differences: ['2001', '2002', '2003', '3001', '3002', '3003', '3004'].map((id) => ({
-        type: id.startsWith('2') ? 'missing_in_OMS' : 'missing_in_SHOPIFY', id, data: `{"order_id":"${id}"}`,
+      summary: { totalDifferences: 30, onlyInFile1Count: 0, onlyInFile2Count: 30 },
+      differences: Array.from({ length: 30 }, (_item, index) => String(2001 + index)).map((id) => ({
+        type: 'missing_in_OMS', id, data: `{"order_id":"${id}"}`,
       })),
     })
     getGeneratedOutputDifferences.mockImplementation(simulate)
@@ -1195,12 +1269,12 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
     await revisit.get('[data-testid="diff-page-next"]').trigger('click')
     await flushPromises()
-    expect(revisit.text()).toContain('Page 2 of 2')
+    expect(revisit.get('[data-testid="diff-details-pagination"]').text()).toBe('2 of 2')
 
     firstPageArrives()
     await flushPromises()
-    expect(revisit.text()).toContain('Page 2 of 2')
-    expect(revisit.text()).toContain('3004')
+    expect(revisit.get('[data-testid="diff-details-pagination"]').text()).toBe('2 of 2')
+    expect(revisit.text()).toContain('2030')
   })
 
   it('a revisit\'s fresh answer keeps a rename already under way (DAR-UI-051)', async () => {
@@ -1254,16 +1328,16 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Rule differences')
-    expect(wrapper.text()).toContain('6678202450051')
-    expect(wrapper.text()).toContain('{ ... }')
-    expect(wrapper.text()).toContain('3 keys')
+    await wrapper.get('[data-testid="diff-bucket-rule"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="diff-bucket-rule"]').attributes('aria-label')).toBe('Rule differences, 1 record')
+    expect(wrapper.get('[data-testid="diff-details-row"]').text()).toContain('6678202450051')
+    expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Rule differences · Order 6678202450051')
+    const raw = wrapper.get('[data-testid="run-record-raw"]')
+    expect(raw.text()).toContain('{ ... }')
+    expect(raw.text()).toContain('3 keys')
 
-    const ruleDetailRow = wrapper.findAll('[data-testid="diff-details-row"]').find((row) => row.text().includes('6678202450051'))
-    const ruleDetailToggle = ruleDetailRow?.find('[data-testid="json-collapse-toggle"]')
-    expect(ruleDetailToggle).toBeTruthy()
-
-    await ruleDetailToggle!.trigger('click')
+    await raw.get('[data-testid="json-collapse-toggle"]').trigger('click')
 
     // DAR-BE-155: what differs, by system, then each system's record; no engine bookkeeping.
     expect(wrapper.text()).toContain('"grand_total = total_amount"')
@@ -1382,62 +1456,44 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    const selector = wrapper.get('[data-testid="run-result-rule-selector"]')
-    expect(selector.element.closest('.static-page-section')).toBeNull()
-    expect(selector.element.closest('.static-page-frame')).toBeNull()
-    expect(wrapper.get('[data-testid="run-result-rule-selector-toggle"]').text()).toBe('')
-    expect(wrapper.find('[data-testid="run-result-rule-list"]').exists()).toBe(true)
-    expect(selector.text()).not.toContain('Rule Selector')
-    expect(selector.text()).toContain('Rule 0')
-    expect(selector.text()).toContain('Base comparison')
-    expect(selector.text()).toContain('Rule 1')
-    expect(selector.text()).toContain('OMS order id = Shopify order id')
-    expect(selector.text()).toContain('Rule 2')
-    expect(selector.text()).toContain('Payment total = Shopify total')
+    // DAR-UI-172: column 1's head switches the run's result between its buckets and its rules, as the audit's "By".
+    // On the rail beside the first record only the Rule toggle shows, as the mockup's.
+    expect(wrapper.get('[data-testid="run-result-by"]').text()).toBe('Rule')
+    expect(wrapper.get('[data-testid="run-result-by-rule"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="run-result-by-rule"]').trigger('click')
+    await flushPromises()
+    // The rail's rows name themselves in full.
+    const column = { text: () => wrapper.get('.run-col--1').findAll('button.run-row').map((row) => row.attributes('aria-label')).join(' | ') }
+    expect(column.text()).toContain('Rule 0')
+    expect(column.text()).toContain('Base comparison')
+    expect(column.text()).toContain('Rule 1')
+    expect(column.text()).toContain('OMS order id = Shopify order id')
+    expect(column.text()).toContain('Rule 2')
+    expect(column.text()).toContain('Payment total = Shopify total')
+    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="run-result-rule-all"]').attributes('aria-current')).toBe('true')
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(4)
 
-    await selector.get('[data-rule-filter-key="order_id_match"]').trigger('click')
+    await wrapper.get('[data-testid="run-result-rule-order_id_match"]').trigger('click')
     await flushPromises()
-
-    const selectedRuleTotal = wrapper.get('[data-testid="diff-bucket-total-results"]')
-    expect(selectedRuleTotal.element.tagName).toBe('DIV')
-    expect(selectedRuleTotal.text()).toContain('Total results')
-    expect(selectedRuleTotal.text()).toContain('1')
-    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
-    expect(wrapper.text()).toContain('1002')
+    expect(wrapper.get('[data-testid="diff-details-row"]').text()).toContain('1002')
     expect(wrapper.text()).not.toContain('1004')
-    expect(wrapper.text()).not.toContain('"order_id": "1001"')
-    expect(selector.get('[data-rule-filter-key="order_id_match"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="run-result-rule-order_id_match"]').attributes('aria-current')).toBe('true')
 
-    await selector.get('[data-rule-filter-key="base-diff"]').trigger('click')
+    await wrapper.get('[data-testid="run-result-rule-base-diff"]').trigger('click')
     await flushPromises()
-
-    expect(wrapper.find('[data-testid="diff-bucket-total-results"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(2)
-    expect(wrapper.text()).toContain('{ ... }')
-    expect(wrapper.text()).toContain('1 key')
     expect(wrapper.text()).not.toContain('1002')
 
-    await selector.get('[data-rule-filter-key="all"]').trigger('click')
+    await wrapper.get('[data-testid="run-result-by-rule"]').trigger('click')
     await flushPromises()
-
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(4)
-
-    await wrapper.get('[data-testid="run-result-rule-selector-toggle"]').trigger('click')
-
-    expect(wrapper.get('[data-testid="run-result-rule-selector"]').classes()).toContain('run-result-rule-selector--collapsed')
-    expect(wrapper.get('[data-testid="run-result-rule-selector-toggle"]').text()).toBe('')
-    expect(wrapper.find('[data-testid="run-result-rule-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-rule-filter-key="order_id_match"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="run-result-rule-all"]').exists()).toBe(false)
   })
 
   // DAR-BE-299: a named rule's option is its name alone (label = name, detail = ''); an unnamed one keeps its formula.
@@ -1461,11 +1517,11 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    const named = wrapper.get('[data-rule-filter-key="order_id_match"]')
-    expect(named.get('.run-result-rule-selector__option-label').text()).toBe('Order Sync')
-    expect(named.find('.run-result-rule-selector__option-detail').exists()).toBe(false)
-    const unnamed = wrapper.get('[data-rule-filter-key="payment_total_match"]')
-    expect(unnamed.get('.run-result-rule-selector__option-detail').text()).toBe('Payment total = Shopify total')
+    await wrapper.get('[data-testid="run-result-by-rule"]').trigger('click')
+    const named = wrapper.get('[data-testid="run-result-rule-order_id_match"]')
+    expect(named.attributes('aria-label')).toBe('Order Sync, 1 record')
+    const unnamed = wrapper.get('[data-testid="run-result-rule-payment_total_match"]')
+    expect(unnamed.attributes('aria-label')).toBe('Rule 2, Payment total = Shopify total')
   })
 
   it('shows an inline error when the saved result cannot be loaded', async () => {
@@ -1494,32 +1550,16 @@ describe('ReconciliationRunResultPage', () => {
     expect(wrapper.text()).not.toContain('is not available in your active tenant')
   })
 
-  it('renders diff details through the shared app table frame instead of a page-local table shell', () => {
+  // DAR-UI-172: the run page is the audit board one level down, drawn with the shared parts, not a page-local table.
+  it('draws the run as audit columns with the shared facts strip and record card', () => {
     const source = readFileSync('src/pages/reconciliation/ReconciliationRunResultPage.vue', 'utf8')
 
-    expect(source).toContain('.reconciliation-diff-details__toolbar')
-    expect(source).toContain('justify-content: space-between;')
-    expect(source).toMatch(/\.reconciliation-diff-details__search \{[^}]*width: 100%;[^}]*\}/)
-    expect(source).toContain('.reconciliation-diff-details__pagination')
-    expect(source).toContain('justify-content: space-between;')
-    expect(source).toContain("import AppTableFrame from '../../components/ui/AppTableFrame.vue'")
-    expect(source).toContain('<AppTableFrame')
-    expect(source).toContain("label: 'Record ID'")
-    expect(source).toContain("label: 'Diff Detail'")
-    expect(source).toContain('run-result-rule-selector__panel')
-    expect(source).toContain('run-result-rule-selector__option-count')
-    expect(source).toContain('diff-bucket-total-results')
-    expect(source).not.toContain('translateY(-1px)')
-    expect(source).not.toContain('run-result-rule-selector__header')
-    expect(source).not.toContain('<strong>{{ option.count }}</strong>')
-    expect(source).not.toContain('<strong>{{ diffDetailRows.length }}</strong>')
-    expect(source).not.toContain('.run-result-rule-selector__option-label {\n  font-weight: 700;')
-    expect(source).toContain('position: fixed;')
-    expect(source).toContain('left: max(0.5rem, env(safe-area-inset-left));')
-    expect(source).toMatch(/\.run-result-rule-selector\s*\{[\s\S]*?align-items: center;/)
-    expect(source).not.toContain('padding-left: clamp')
-    expect(source).not.toContain('padding-left: 4rem')
-    expect(source).not.toContain('class="reconciliation-diff-table"')
+    expect(source).toContain('<StaticFactStrip')
+    expect(source).toContain('<RunRecordCard')
+    expect(source).toMatch(/\.run-columns--rail \{[^}]*grid-template-columns: 5\.5rem/)
+    expect(source).not.toContain('<AppTableFrame')
+    expect(source).not.toContain('run-result-rule-selector')
+    expect(source).not.toContain('font-weight')
   })
 
   describe('sync pulse flags (DAR-BE-328)', () => {
@@ -1535,6 +1575,10 @@ describe('ReconciliationRunResultPage', () => {
       await flushPromises()
       expect(getRunPulseFlags).toHaveBeenCalledTimes(1)
       expect(getRunPulseFlags).toHaveBeenCalledWith({ reconciliationRunResultId: 'RR_PULSE' })
+      // Order 1001 is missing from Shopify: its row says when, and its card links to the pair.
+      await wrapper.get('[data-testid="diff-bucket-file-2"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="diff-details-pulse-mark"]').text()).toBe('flagged by sync pulse 08:05')
       const flags = wrapper.findAll('[data-testid="diff-details-pulse-flag"]')
       expect(flags).toHaveLength(1)
       expect(flags[0]!.text()).toBe('flagged by sync pulse 08:05')
@@ -1578,24 +1622,29 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
 
     expect(getReconciliationRunStatus).toHaveBeenCalledWith({ reconciliationRunResultId: 'RR_TIMELINE' })
-    // Collapsed by default: the header shows the step count, the rows stay hidden until expanded.
-    let timeline = wrapper.get('[data-testid="run-result-step-timeline"]')
-    expect(timeline.text()).toContain('Run steps')
-    expect(timeline.text()).toContain('3')
-    expect(timeline.text()).not.toContain('Preparing run')
-    const toggle = wrapper.get('[data-testid="run-result-step-timeline-toggle"]')
-    expect(toggle.attributes('aria-expanded')).toBe('false')
-    await toggle.trigger('click')
+    // DAR-UI-172 (Aditi: "run steps should be in run health"): a finished run opens on its records; Run health lists the steps.
+    expect(wrapper.find('[data-testid="run-result-step-timeline"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="run-result-health"]').attributes('aria-label')).toBe('Run health, done · 3 steps')
+    await wrapper.get('[data-testid="run-result-health"]').trigger('click')
 
-    timeline = wrapper.get('[data-testid="run-result-step-timeline"]')
-    expect(wrapper.get('[data-testid="run-result-step-timeline-toggle"]').attributes('aria-expanded')).toBe('true')
-    expect(timeline.text()).toContain('Preparing run')
-    expect(timeline.text()).toContain('Extracting Shopify')
-    expect(timeline.text()).toContain(`${(4965).toLocaleString()} records`)
-    expect(timeline.text()).toContain('5m 12s')
-    expect(timeline.text()).toContain('Comparing records')
-    expect(timeline.text()).toContain('Spark compare failed: boom')
-    expect(timeline.text()).toContain('Failed')
+    // The mockup's Run health: each step a row with its time; the detail opens on the step the run stopped at.
+    const timeline = wrapper.get('[data-testid="run-result-step-timeline"]')
+    expect(timeline.get('.run-col-head').text()).toBe('Steps3')
+    const rows = timeline.findAll('[data-testid="run-result-step"]')
+    expect(rows.map((row) => row.text())).toEqual(['Preparing runDone1s', 'Extracting ShopifyDone5m 12s', 'Comparing recordsFailed12s'])
+    expect(rows[2]!.attributes('aria-current')).toBe('true')
+    const detail = wrapper.get('.run-col--detail')
+    expect(detail.get('[data-testid="run-step-title"]').text()).toBe('Comparing records')
+    expect(detail.get('[data-testid="run-step-status"]').text()).toBe('Failed')
+    expect(detail.get('[data-testid="run-step-error"]').text()).toBe('Spark compare failed: boom')
+
+    // Picking another step draws it: its time and its record count.
+    await rows[1]!.trigger('click')
+    expect(rows[1]!.attributes('aria-current')).toBe('true')
+    expect(detail.get('[data-testid="run-step-title"]').text()).toBe('Extracting Shopify')
+    expect(detail.text()).toContain('Took5m 12s')
+    expect(detail.text()).toContain(`Records${(4965).toLocaleString()}`)
+    expect(detail.find('[data-testid="run-step-error"]').exists()).toBe(false)
   })
 
   it('shows the legacy empty state when a run has no recorded steps', async () => {
@@ -1604,7 +1653,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    await wrapper.get('[data-testid="run-result-step-timeline-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="run-result-health"]').trigger('click')
     expect(wrapper.get('[data-testid="run-result-step-timeline-empty"]').text()).toContain('No step detail (legacy run)')
   })
 
@@ -1625,7 +1674,9 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
 
     const notifyButton = wrapper.get('[data-testid="run-result-notify-me"]')
-    expect(notifyButton.text()).toBe('Notify me')
+    // DAR-UI-172: a bell beside the run's name, its words in its name.
+    expect(notifyButton.attributes('aria-label')).toBe('Notify me')
+    expect(notifyButton.text()).toBe('')
 
     await notifyButton.trigger('click')
     await flushPromises()
@@ -1633,7 +1684,7 @@ describe('ReconciliationRunResultPage', () => {
     expect(subscribeRunNotification).toHaveBeenCalledTimes(1)
     expect(subscribeRunNotification).toHaveBeenCalledWith({ reconciliationRunResultId: 'RR_NOTIFY' })
     expect(getReconciliationRunStatus).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('[data-testid="run-result-notify-me"]').text()).toBe('Notifying — Ops Room')
+    expect(wrapper.get('[data-testid="run-result-notify-me"]').attributes('aria-label')).toBe('Notifying — Ops Room')
   })
 
   it('prompts for a default space when subscribe reports needsDefaultChatSpace, then retries after picking one', async () => {
@@ -1691,7 +1742,7 @@ describe('ReconciliationRunResultPage', () => {
     expect(subscribeRunNotification).toHaveBeenCalledTimes(2)
     expect(subscribeRunNotification).toHaveBeenLastCalledWith({ reconciliationRunResultId: 'RR_NEEDS_DEFAULT' })
     expect(wrapper.find('[data-testid="notify-space-choice-CS1"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="run-result-notify-me"]').text()).toBe('Notifying — Ops Room')
+    expect(wrapper.get('[data-testid="run-result-notify-me"]').attributes('aria-label')).toBe('Notifying — Ops Room')
   })
 
   it('shows an empty-state line when a tenant has no active chat spaces to pick from', async () => {
@@ -1741,7 +1792,7 @@ describe('ReconciliationRunResultPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Google Chat webhook rejected the request.')
-    expect(wrapper.get('[data-testid="run-result-notify-me"]').text()).toBe('Notify me')
+    expect(wrapper.get('[data-testid="run-result-notify-me"]').attributes('aria-label')).toBe('Notify me')
   })
 
   it('surfaces a save-default failure inside the picker instead of hiding it behind the popup', async () => {
@@ -1828,13 +1879,18 @@ describe('ReconciliationRunResultPage', () => {
     // No saved result exists yet, so the page must not try to fetch differences.
     expect(getGeneratedOutputDifferences).not.toHaveBeenCalled()
 
-    // Expanded by default in live mode: step progress is the primary content here.
+    // DAR-UI-172: a run with nothing to list opens on Run health, its steps the column beside it.
+    expect(wrapper.get('[data-testid="run-result-health"]').attributes('aria-current')).toBe('true')
+    expect(wrapper.get('[data-testid="run-result-health"]').text()).toContain('running · Extracting Shopify')
+    // The facts strip counts each system's read as its step finishes.
+    expect(wrapper.get('[data-testid="run-result-facts"]').text()).toContain(`HotWax${(4063).toLocaleString()} records`)
+    expect(wrapper.get('[data-testid="run-result-facts"]').text()).toContain('ShopifyReading…')
     const timeline = wrapper.get('[data-testid="run-result-step-timeline"]')
-    expect(wrapper.get('[data-testid="run-result-step-timeline-toggle"]').attributes('aria-expanded')).toBe('true')
     expect(timeline.text()).toContain('Preparing run')
     expect(timeline.text()).toContain('Extracting HotWax')
-    expect(timeline.text()).toContain(`${(4063).toLocaleString()} records`)
     expect(timeline.text()).toContain('Extracting Shopify')
+    // The detail opens on the running step.
+    expect(wrapper.get('[data-testid="run-step-title"]').text()).toBe('Extracting Shopify')
     expect(timeline.text()).toContain('Running')
     // Remaining stages are synthesized from the canonical order so the operator sees what is left.
     expect(timeline.text()).toContain('Comparing records')
@@ -1886,8 +1942,9 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="run-result-step-timeline"]').text())
-      .toContain(`${(8450).toLocaleString()} records`)
+    // The detail opens on the running step, and draws its count so far.
+    expect(wrapper.get('[data-testid="run-step-title"]').text()).toBe('Extracting HotWax')
+    expect(wrapper.get('.run-col--detail').text()).toContain(`Records${(8450).toLocaleString()}`)
   })
 
   // The longest stage of a run (a paged API extract) reports no record count until it ends, so
@@ -1948,11 +2005,11 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    const sourceDetails = wrapper.get('[data-testid="run-result-source-details"]')
+    const sourceDetails = wrapper.get('.run-col--detail')
     expect(sourceDetails.text()).toContain('RS_LIVE_file1.json')
     expect(sourceDetails.text()).toContain('HotWax')
-    expect(sourceDetails.text()).toContain('Jul 30, 2026')
     expect(sourceDetails.text()).not.toContain('file2')
+    expect(wrapper.get('[data-testid="run-result-date-range"]').text()).toContain('Jul 30, 2026')
   })
 
   // DAR-UI-157 (Aditi: make the run-result URL short). The run's address does not change when it finishes: the
@@ -2169,7 +2226,7 @@ describe('ReconciliationRunResultPage', () => {
 
     expect(cancelReconciliationRun).toHaveBeenCalledWith({ reconciliationRunResultId: 'RR_LIVE_CANCEL' })
     // Cooperative cancel: still running, so the page says stopping instead of claiming it stopped.
-    expect(wrapper.get('[data-testid="run-result-cancel"]').text()).toContain('Stopping run')
+    expect(wrapper.get('[data-testid="run-result-cancel"]').attributes('aria-label')).toBe('Stopping run…')
     expect(wrapper.get('[data-testid="run-result-live-note"]').text()).toContain('Stopping this run')
 
     getReconciliationRunStatus.mockResolvedValue({
@@ -2203,7 +2260,7 @@ describe('ReconciliationRunResultPage', () => {
     expect(cancelReconciliationRun).toHaveBeenCalledWith({ reconciliationRunResultId: 'RR_LIVE_CANCEL_NOW' })
     expect(wrapper.find('[data-testid="run-result-cancel-confirm"]').exists()).toBe(false)
     const cancel = wrapper.get('[data-testid="run-result-cancel"]')
-    expect(cancel.text()).toContain('Stopping run')
+    expect(cancel.attributes('aria-label')).toBe('Stopping run…')
     expect(cancel.attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="run-result-live-note"]').text()).toContain('Stopping this run')
     // The poll confirms it; the click asks for no status read of its own.
@@ -2221,15 +2278,16 @@ describe('ReconciliationRunResultPage', () => {
 
     await wrapper.get('[data-testid="run-result-cancel"]').trigger('click')
     await wrapper.get('[data-testid="run-result-cancel-confirm-yes"]').trigger('click')
-    expect(wrapper.get('[data-testid="run-result-cancel"]').text()).toContain('Stopping run')
+    expect(wrapper.get('[data-testid="run-result-cancel"]').attributes('aria-label')).toBe('Stopping run…')
 
     refuse(new ApiCallError('This run already finished.'))
     await flushPromises()
 
+    // DAR-UI-172: the app's cancel X beside the run's name, back with the reason on Run health.
     const cancel = wrapper.get('[data-testid="run-result-cancel"]')
-    expect(cancel.text()).toContain('Cancel run')
+    expect(cancel.attributes('aria-label')).toBe('Cancel run')
     expect(cancel.attributes('disabled')).toBeUndefined()
-    expect(wrapper.get('.run-result-cancel').text()).toContain('This run already finished.')
+    expect(wrapper.get('.run-col--detail').text()).toContain('This run already finished.')
     expect(wrapper.get('[data-testid="run-result-live-note"]').text()).not.toContain('Stopping this run')
   })
 
@@ -2387,13 +2445,13 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-rule"]').text()).toBe('Rule differences1')
-    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').text()).toBe('Duplicated1')
+    expect(wrapper.get('[data-testid="diff-bucket-rule"]').attributes('aria-label')).toBe('Rule differences, 1 record')
+    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').attributes('aria-label')).toBe('Duplicated, 1 record')
     expect(wrapper.get('[data-testid="diff-bucket-file-1"]').text()).toContain('1')
     expect(wrapper.get('[data-testid="diff-bucket-file-2"]').text()).toContain('1')
 
-    // The tile filters to exactly the rows it counts.
-    for (const bucket of ['file-1', 'file-2', 'rule']) await wrapper.get(`[data-testid="diff-bucket-${bucket}"]`).trigger('click')
+    // A pick lists exactly the rows it counts.
+    await wrapper.get('[data-testid="diff-bucket-duplicate"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="diff-details-row"]').map((row) => row.text())).toEqual([expect.stringContaining('1007')])
   })
@@ -2406,9 +2464,11 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-rule"]').text()).toBe('Rule differences2')
+    expect(wrapper.get('[data-testid="diff-bucket-rule"]').attributes('aria-label')).toBe('Rule differences, 2 records')
     expect(wrapper.find('[data-testid="diff-bucket-duplicate"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(4)
+    await wrapper.get('[data-testid="diff-bucket-rule"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(2)
   })
 
   // DAR-BE-404 OC-3. A backend with the counts record sends it beside the summary; the tiles read it as-is, even where
@@ -2429,14 +2489,14 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-file-1"]').text()).toMatch(/5$/)
-    expect(wrapper.get('[data-testid="diff-bucket-file-2"]').text()).toMatch(/7$/)
-    expect(wrapper.get('[data-testid="diff-bucket-rule"]').text()).toBe('Rule differences3')
-    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').text()).toBe('Duplicated2')
+    expect(wrapper.get('[data-testid="diff-bucket-file-1"]').attributes('aria-label')).toBe('Missing from HotWax, 5 records')
+    expect(wrapper.get('[data-testid="diff-bucket-file-2"]').attributes('aria-label')).toBe('Missing from Shopify, 7 records')
+    expect(wrapper.get('[data-testid="diff-bucket-rule"]').attributes('aria-label')).toBe('Rule differences, 3 records')
+    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').attributes('aria-label')).toBe('Duplicated, 2 records')
     // hidden is offered, not shown: no tile carries it.
     expect(wrapper.text()).not.toContain('Hidden')
 
-    for (const bucket of ['file-1', 'file-2', 'duplicate']) await wrapper.get(`[data-testid="diff-bucket-${bucket}"]`).trigger('click')
+    await wrapper.get('[data-testid="diff-bucket-rule"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="diff-details-row"]').map((row) => row.text())).toEqual([expect.stringContaining('1005')])
   })
@@ -2464,7 +2524,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-findings"]').text()).toBe('Findings9')
+    expect(wrapper.get('[data-testid="diff-bucket-findings"]').attributes('aria-label')).toBe('Findings, 9 records')
     expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
@@ -2480,7 +2540,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-findings"]').text()).toBe('Findings4')
+    expect(wrapper.get('[data-testid="diff-bucket-findings"]').attributes('aria-label')).toBe('Findings, 4 records')
     expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
   })
 
@@ -2497,7 +2557,7 @@ describe('ReconciliationRunResultPage', () => {
     const wrapper = mount(ReconciliationRunResultPage)
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').text()).toBe('Duplicated1')
+    expect(wrapper.get('[data-testid="diff-bucket-duplicate"]').attributes('aria-label')).toBe('Duplicated, 1 record')
     expect(wrapper.find('[data-testid="diff-bucket-rule"]').exists()).toBe(false)
   })
 
@@ -2519,64 +2579,78 @@ describe('ReconciliationRunResultPage', () => {
       expect(wrapper.find('[data-testid="diff-bucket-file-1"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(false)
       const tiles = wrapper.findAll('[data-testid^="conclusion-tile-"]')
-      expect(tiles.map((t) => [t.get('.reconciliation-diff-bucket__label').text(), t.get('strong').text()])).toEqual([
-        ['Backordered in NetSuite', '4'],
-        ['Unexplained', '1'],
+      expect(tiles.map((t) => t.attributes('aria-label'))).toEqual([
+        'Backordered in NetSuite, 4 records',
+        'Unexplained, 1 record',
       ])
     })
 
-    it('a collapsed row is the id, the order name and the badge only', async () => {
+    // DAR-UI-172: what is still open is what opens, as the audit opens on its open findings.
+    it('opens on Unexplained', async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
+      expect(wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').attributes('aria-current')).toBe('true')
+      expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(1)
+      expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Unexplained · Order M9 · 01 · #GOR9')
+    })
+
+    it('a record row is the id and the order name only: its group already names the conclusion', async () => {
+      useConclusionDocument()
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
+      await flushPromises()
       const row = wrapper.get('[data-testid="diff-details-row"]')
-      expect(row.text()).toContain('#GOR197263793')
-      expect(row.get('.status-badge').text()).toBe('Backordered in NetSuite')
+      expect(row.get('.run-record-subject').text()).toBe('Order M1017565 · 01')
+      expect(row.get('[data-testid="diff-details-order-name"]').text()).toBe('#GOR197263793')
       expect(row.find('[data-testid="diff-details-brief"]').exists()).toBe(false)
       expect(row.find('.json-collapse-viewer').exists()).toBe(false)
     })
 
-    it('Unexplained renders as an empty (dashed) badge', async () => {
+    it('selecting a tile filters the records and marks the tile current', async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      const rows = wrapper.findAll('[data-testid="diff-details-row"]')
-      expect(rows.at(-1)?.get('.status-badge').classes()).toContain('status-badge--empty')
+      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid="diff-details-row"]').length).toBe(4)
+      expect(wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').attributes('aria-current')).toBe('true')
+      expect(wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').attributes('aria-current')).toBeUndefined()
     })
 
-    it('selecting a tile filters the table and marks the tile active', async () => {
+    it("shows a record's systems in the basics and its checks in the card's Evidence fold", async () => {
       useConclusionDocument()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      await wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').trigger('click')
+      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
       await flushPromises()
-      expect(wrapper.findAll('[data-testid="diff-details-row"]').length).toBe(1)
-      expect(wrapper.get('[data-testid="conclusion-tile-UNEXPLAINED"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-testid="run-record-headline"]').text()).toBe('Backordered in NetSuite')
+      // Each system's state is the conclusion's, said once in the basics; the fold holds only the checks.
+      expect(wrapper.get('[data-testid="run-record-basics"]').text()).toContain('Pending Fulfillment')
+      const evidence = wrapper.get('[data-testid="run-record-evidence"]')
+      expect(evidence.get('summary').text()).toMatch(/^Evidence \d+\/\d+$/)
+      expect(evidence.find('[data-testid="conclusion-system"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-raw"]').exists()).toBe(true)
     })
 
-    it('expands a row in place with systems, checks and the raw record', async () => {
-      useConclusionDocument()
+    it('a pick shows its record and folds the groups to a rail, and a page change shows that page\'s first record', async () => {
+      useConclusionDocument({ rows: 30 })
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      const toggle = wrapper.get('[data-testid="diff-details-expand-0"]')
-      expect(toggle.attributes('aria-expanded')).toBe('false')
-      await toggle.trigger('click')
-      const detail = wrapper.get('.app-table__detail-row')
-      expect(detail.text()).toContain('How Darpan concluded')
-      expect(detail.findAll('[data-testid="conclusion-system"]').length).toBe(2)
-      expect(wrapper.get('[data-testid="diff-details-expand-0"]').attributes('aria-expanded')).toBe('true')
-    })
+      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
+      await flushPromises()
+      // As the mockup: a record drawn beside the groups folds them to a rail, before any pick.
+      expect(wrapper.get('[data-testid="run-columns"]').classes()).toContain('run-columns--rail')
 
-    it('only one row is open at a time, and a page change closes it', async () => {
-      useConclusionDocument({ rows: 6 })
-      const wrapper = mount(ReconciliationRunResultPage)
-      await flushPromises()
-      await wrapper.get('[data-testid="diff-details-expand-0"]').trigger('click')
-      await wrapper.get('[data-testid="diff-details-expand-1"]').trigger('click')
-      expect(wrapper.findAll('.app-table__detail-row').length).toBe(1)
+      await wrapper.findAll('[data-testid="diff-details-row"]')[1]!.trigger('click')
+      expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 02 · #GOR197263793')
+      expect(wrapper.findAll('[data-testid="diff-details-row"]')[1]!.attributes('aria-current')).toBe('true')
+      expect(wrapper.get('[data-testid="run-columns"]').classes()).toContain('run-columns--rail')
+
       await wrapper.get('[data-testid="diff-page-next"]').trigger('click')
       await flushPromises()
-      expect(wrapper.find('.app-table__detail-row').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="run-record-eyebrow"]').text()).toBe('Order M1017565 · 26 · #GOR197263793')
     })
 
     it('Stop flagging opens the rules board with the suggested filter pending', async () => {
@@ -2584,19 +2658,21 @@ describe('ReconciliationRunResultPage', () => {
       setPendingExclusion.mockReset()
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
-      await wrapper.get('[data-testid="diff-details-expand-0"]').trigger('click')
+      await wrapper.get('[data-testid="conclusion-tile-CONC_NS_BACKORDERED"]').trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="conclusion-stop-flagging"]').trigger('click')
       await flushPromises()
       expect(setPendingExclusion).toHaveBeenCalledWith({ fileSide: 'FILE_1', fieldExpression: 'facilityId', operator: 'EXCLUDE_IN', values: ['_NA_'] })
       expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ name: 'reconciliation-ruleset-editor' }))
     })
 
-    it('a document without conclusions renders the legacy page unchanged', async () => {
+    it('a document without conclusions keeps its buckets and shows the raw record, not evidence', async () => {
       const wrapper = mount(ReconciliationRunResultPage)
       await flushPromises()
       expect(wrapper.find('[data-testid="diff-bucket-file-2"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid^="conclusion-tile-"]').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="diff-details-expand-0"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-evidence"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-raw"]').exists()).toBe(true)
     })
   })
 })

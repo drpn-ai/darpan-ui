@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import RunRecordCard from '../RunRecordCard.vue'
+import type { RunConclusion } from '../../../lib/api/types'
+import type { RunRecordCard as Card } from '../../../lib/runRecordCard'
+
+const card: Card = {
+  subject: 'Order EX-3305',
+  eyebrow: 'Exchange not created in NetSuite · Order EX-3305',
+  lead: 'Exchange not created in NetSuite',
+  basics: [{ key: 'system0', label: 'Shopify', value: 'Exchange created' }, { key: 'system1', label: 'NetSuite', value: 'Missing' }],
+  kind: 'Order',
+  details: [{ key: 'customer', label: 'Customer', value: 'Minji Park', status: '' }],
+}
+
+const exchange: RunConclusion = {
+  code: 'CONC_100466',
+  label: 'Exchange not created in NetSuite',
+  systems: [
+    { side: 'FILE_1', system: 'Shopify', presence: 'KEPT', state: 'Exchange created', facts: [] },
+    { side: 'FILE_2', system: 'NetSuite', presence: 'ABSENT', state: null, facts: [] },
+  ],
+  checks: [{ label: 'Shopify exchange is created', value: 'exchanged', passed: true }],
+  question: null,
+}
+
+describe('RunRecordCard', () => {
+  // DAR-UI-172 (Aditi: "the evidence tab needs work... it look messy"): the audit card's Evidence fold, no boxes, and the
+  // systems' states said once, in the basics.
+  it('folds the evidence as the audit card does: passed out of total, one row a check', () => {
+    const wrapper = mount(RunRecordCard, { props: { card, rawValue: { a: 1 }, conclusion: exchange } })
+    const evidence = wrapper.get('[data-testid="run-record-evidence"]')
+    expect(evidence.get('summary').text()).toBe('Evidence 1/1')
+    expect(evidence.attributes('open')).toBeUndefined()
+    expect(evidence.findAll('[data-testid="conclusion-check"]').map((check) => check.text())).toEqual(['✓Shopify exchange is created passedexchanged'])
+    expect(wrapper.find('[data-testid="conclusion-system"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('How Darpan concluded')
+    // The raw record is its own fold after the evidence, as the mockup's.
+    const folds = wrapper.findAll('details').map((fold) => fold.attributes('data-testid'))
+    expect(folds).toEqual(['run-record-evidence', 'run-record-raw'])
+    expect(wrapper.get('[data-testid="run-record-raw"]').text()).toContain('1 key')
+  })
+
+  it('opens the evidence when a check failed, and marks it', () => {
+    const failed = { ...exchange, checks: [...exchange.checks, { label: 'NetSuite has the exchange', value: null, passed: false }] }
+    const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, conclusion: failed } })
+    const evidence = wrapper.get('[data-testid="run-record-evidence"]')
+    expect(evidence.get('summary').text()).toBe('Evidence 1/2')
+    expect(evidence.attributes('open')).toBeDefined()
+    expect(evidence.findAll('[data-testid="conclusion-check"]')[1]!.text()).toBe('✗NetSuite has the exchange failed')
+  })
+
+  it('has no evidence fold without a conclusion, only the raw record', () => {
+    const wrapper = mount(RunRecordCard, { props: { card, rawValue: { a: 1 } } })
+    expect(wrapper.findAll('details').map((fold) => fold.attributes('data-testid'))).toEqual(['run-record-raw'])
+  })
+
+  it('asks the open question where the mockup says Do this; stop flagging emits the filter, keep flagging only hides it', async () => {
+    const suggestedFilter = { fileSide: 'FILE_1' as const, fieldExpression: 'facilityId', operator: 'EXCLUDE_IN' as const, values: ['_NA_'] }
+    const wrapper = mount(RunRecordCard, {
+      props: { card, rawValue: null, conclusion: { ...exchange, question: { text: 'Should gift-card-only orders reach NetSuite?', count: 37, suggestedFilter } } },
+    })
+    const decide = wrapper.get('[data-testid="conclusion-decision"]')
+    expect(decide.text()).toContain('Decide')
+    expect(decide.text()).toContain('Should gift-card-only orders reach NetSuite? 37 in this run.')
+    await wrapper.get('[data-testid="conclusion-stop-flagging"]').trigger('click')
+    expect(wrapper.emitted('stopFlagging')?.[0]?.[0]).toMatchObject({ suggestedFilter })
+    await wrapper.get('[data-testid="conclusion-keep-flagging"]').trigger('click')
+    expect(wrapper.find('[data-testid="conclusion-decision"]').exists()).toBe(false)
+  })
+
+  // DAR-BE-450 (Aditi 2026-12-03: "bring back acknowledged, open and all filters"): the audit's state and Acknowledge icon.
+  describe('acknowledgement', () => {
+    const ack = { note: 'known: import paused\nsecond line', by: { id: 'U1', label: 'Minji Park' }, at: '2026-12-03T10:00:00-08:00', remindOn: '2026-12-08', reminded: false }
+
+    it('says Open and offers the Acknowledge icon, which hands the note and reminder up', async () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, canAcknowledge: true, acknowledgement: null, remindDays: 9 }, attachTo: document.body })
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Open')
+      expect(wrapper.find('[data-testid="run-record-ack-card"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="run-record-acknowledge"]').trigger('click')
+      expect(wrapper.text()).toContain('Remind me in 9 days if still open')
+      await wrapper.get('[data-testid="audit-ack-note-input"]').setValue('  known  ')
+      await wrapper.get('form').trigger('submit')
+      expect(wrapper.emitted('acknowledge')).toEqual([['known', true]])
+      wrapper.unmount()
+    })
+
+    it('says Acknowledged with who, when and until when, the note, the pencil and Reopen', async () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, canAcknowledge: true, acknowledgement: ack } })
+      expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Acknowledged')
+      expect(wrapper.find('[data-testid="run-record-acknowledge"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="run-record-ack-line"]').text()).toBe('Minji Park · Dec 3 · until Dec 8')
+      expect(wrapper.get('[data-testid="run-record-ack-note"]').text()).toBe('known: import paused\nsecond line')
+      expect(wrapper.find('[data-testid="run-record-ack-edit"]').exists()).toBe(true)
+      await wrapper.get('[data-testid="run-record-ack-reopen"]').trigger('click')
+      expect(wrapper.emitted('reopen')).toHaveLength(1)
+    })
+
+    it('shows no state, icon or note against a backend that keeps no acknowledgements', () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, acknowledgement: ack } })
+      expect(wrapper.find('[data-testid="run-record-state"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-ack-card"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="run-record-acknowledge"]').exists()).toBe(false)
+    })
+
+    it('says a refused save in the backend\'s words', () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, canAcknowledge: true, ackError: 'Saved run RS_1 was not found' } })
+      expect(wrapper.get('[data-testid="run-record-ack-error"]').text()).toContain('Saved run RS_1 was not found')
+    })
+  })
+})

@@ -103,6 +103,8 @@ export function runResultFirstPage(fileName: string) {
     ruleFilterKey: ALL_RULE_FILTER_KEY,
     search: '',
     includeFacets: true,
+    // DAR-BE-450: the records open, as the state pills start.
+    state: 'open',
   }
   return {
     key: `runResult.differences:${JSON.stringify(request)}`,

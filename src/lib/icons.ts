@@ -86,6 +86,8 @@ export const ICONS = {
   acknowledge: stroked(24, 1.8, ['M2.5 12C4.5 8 8 6 12 6s7.5 2 9.5 6c-2 4-5.5 6-9.5 6s-7.5-2-9.5-6ZM9.25 12.25l1.75 1.75 3.75-3.75']),
   // Speech bubble: the feedback trigger on a finding (DAR-UI-144).
   feedback: stroked(24, 1.8, ['M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z']),
+  // A bell: tell me when this run finishes (DAR-UI-172).
+  bell: stroked(24, 1.8, ['M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z', 'M10 20.5a2 2 0 0 0 4 0']),
 
   // Stroked, 24-unit box, 1.4: the run types (DAR-UI-049, DAR-UI-058), drawn small beside their word.
   sync: stroked(24, 1.4, ['M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4']),

@@ -6,6 +6,8 @@ import { addDays, displayCalendarDayOf, formatDateTime, getDefaultDisplayTimeZon
 
 export interface RunSourceFileView {
   key: string
+  /** file1 or file2: which side's extract wrote it, so Run health can offer it on that step. */
+  side: string
   label: string
   fileName: string
   filePath: string
@@ -26,8 +28,6 @@ export interface UseRunResultSourceDetails {
   runSourceModeLabel: ComputedRef<string>
   runSourceDateRangeLabel: ComputedRef<string>
   runSourceDateRangeDetail: ComputedRef<string>
-  runSourceFilesLabel: ComputedRef<string>
-  showRunSourceDetails: ComputedRef<boolean>
   resetRunSourceDetails: () => void
 }
 
@@ -234,6 +234,7 @@ export function useRunResultSourceDetails(deps: UseRunResultSourceDetailsDeps): 
     const sourceFormat = normalizeDisplayText(sourceFile.sourceFormat) || fileNameFromPath(fileName).split('.').pop()?.toLowerCase() || 'json'
     return {
       key: `${sourceFile.side || index}-${filePath || fileName}`,
+      side: normalizeDisplayText(sourceFile.side) || (index === 0 ? 'file1' : 'file2'),
       label,
       fileName: fileName || filePath,
       filePath,
@@ -281,10 +282,6 @@ export function useRunResultSourceDetails(deps: UseRunResultSourceDetailsDeps): 
     runSourceDateRangeLabel.value,
     runSourceWindowTimeZone.value,
   ))
-  const runSourceFilesLabel = computed(() => isApiRunSource.value ? 'Files compared' : 'Source files')
-  const showRunSourceDetails = computed(() =>
-    runSourceFiles.value.length > 0 || Boolean(runSourceDateRangeLabel.value),
-  )
 
   function resetRunSourceDetails(): void {
     runSourceDetails.value = null
@@ -297,8 +294,6 @@ export function useRunResultSourceDetails(deps: UseRunResultSourceDetailsDeps): 
     runSourceModeLabel,
     runSourceDateRangeLabel,
     runSourceDateRangeDetail,
-    runSourceFilesLabel,
-    showRunSourceDetails,
     resetRunSourceDetails,
   }
 }

@@ -270,6 +270,30 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     title: 'Run steps',
     body: 'each stage this run went through and how it ended. A step that failed explains a count below it better than the count does.',
   },
+  // DAR-UI-172: the run record card's Evidence fold; unlike an audit finding's, it shows under a named conclusion too.
+  runEvidence: {
+    title: 'Evidence',
+    body: 'the tests the conclusion ran on this one record, passed out of total. When the headline looks wrong, the test that failed is where to look.',
+  },
+  // DAR-UI-172: the record card's open question, where an audit finding says what to do.
+  runDecide: {
+    title: 'Decide',
+    body: 'a question this run cannot settle for you: whether records like this one should be flagged at all. Your answer only changes future runs.',
+  },
+  // DAR-UI-172: the picked step on Run health.
+  stepTook: {
+    title: 'Took',
+    body: 'how long this step ran, start to finish. A read far slower than yesterday usually means the source was slow, not that its data is wrong.',
+  },
+  stepRecords: {
+    title: 'Records',
+    body: 'how many records this step handled. A read with far fewer than yesterday is worth checking before you trust the counts it fed.',
+  },
+  // DAR-UI-172: the run record card's last fold, when no conclusion carries evidence.
+  rawRecord: {
+    title: 'Raw record',
+    body: 'the record exactly as the run read it, before any rule touched it. When the card above looks wrong, check it against this.',
+  },
   diffDetail: {
     title: 'Diff detail',
     body: 'what actually differs on this record \u2014 the fields, and what each side holds. The counts say how many; this says what.',

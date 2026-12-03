@@ -205,16 +205,24 @@ export function recordKind(category: string, rows: RecordRow[]): RecordKind {
 const BASIC_LABELS = ['Order date', 'Return date', 'Order total', 'Return total']
 /** DAR-UI-151 (Aditi: "can we standardize this info across all finding detail cards"). The rows every finding of a kind
  *  shows, in this order, a dash when its reads gave none; anything else known (a deposit) follows. */
+/*  DAR-UI-172 (Aditi: "order id name, customer name, order date"): a return names its order and that order's day, which
+ *  its basics (the return's own total and day) do not say. A kind's listed row is shown even when the basics hold it. */
 const KIND_DETAILS: Record<RecordKind, string[]> = {
   Order: ['Customer', 'Sales channel', 'Ship method'],
-  Return: ['Customer', 'Sales channel', 'Channel'],
+  Return: ['Order', 'Customer', 'Order date', 'Sales channel', 'Channel'],
   Exchange: ['Customer', 'Sales channel', 'Warranty ID'],
 }
 export function typeDetails(rows: RecordRow[], kind: RecordKind): RecordFact[] {
-  const known = recordDetails(rows).filter((fact) => !BASIC_LABELS.includes(fact.label))
-  const standard = KIND_DETAILS[kind].map((label) =>
+  const listed = KIND_DETAILS[kind]
+  const order = orderNameOf(rows)
+  const known = [
+    ...(order ? [{ key: 'order', label: 'Order', value: order, status: '' }] : []),
+    ...recordDetails(rows),
+  ]
+  const standard = listed.map((label) =>
     known.find((fact) => fact.label === label) ?? { key: `standard|${label}`, label, value: '—', status: '' })
-  return [...standard, ...known.filter((fact) => !KIND_DETAILS[kind].includes(fact.label))]
+  // The order's name leads an order's own card, so it is never an extra row.
+  return [...standard, ...known.filter((fact) => !listed.includes(fact.label) && fact.label !== 'Order' && !BASIC_LABELS.includes(fact.label))]
 }
 
 /** DAR-BE-368. One line of the order across its systems: what it is, how many, and each system's word for it. */

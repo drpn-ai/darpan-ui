@@ -59,7 +59,6 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   'stop-run': {
     names: ['stop run'],
-    controls: ['run-result-cancel-confirm-yes'],
     title: 'Stop run',
     body: 'confirms it. Everything the run has done so far is discarded and there is no resume — the next attempt starts over.',
   },
@@ -71,7 +70,6 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   'keep-running': {
     names: ['keep running'],
-    controls: ['run-result-cancel-confirm-no'],
     title: 'Keep running',
     body: 'backs out of the cancel. Nothing was stopped and the run carries on.',
   },
@@ -93,6 +91,13 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     controls: ['run-result-retry-button'],
     title: 'Retrying',
     body: 'the retry is already on its way. The page catches up when the run lands, so there is nothing more to press.',
+  },
+  // DAR-UI-172: column 1's head on the run page.
+  'list-run-by-rule': {
+    names: ['rule'],
+    controls: ['run-result-by-rule'],
+    title: 'Rule',
+    body: 'lists this run by the rule each record broke instead of by what it means. Press it again to go back.',
   },
   'clear-record-search': {
     names: ['clear record search'],
@@ -126,7 +131,6 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   'raw-record': {
     names: ['raw record ›'],
-    controls: ['conclusion-raw-toggle'],
     title: 'Raw record',
     body: 'the record exactly as the run extracted it — the ground truth under the conclusion, useful when the conclusion itself looks wrong.',
   },
@@ -137,25 +141,21 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   'expand-run-steps': {
     names: ['expand run steps'],
-    controls: ['run-result-step-timeline-toggle'],
     title: 'Expand run steps',
     body: 'shows each stage of the run and how it ended. A failed step explains a count below it better than the count does.',
   },
   'collapse-run-steps': {
     names: ['collapse run steps'],
-    controls: ['run-result-step-timeline-toggle'],
     title: 'Collapse run steps',
     body: 'folds the timeline away. It keeps updating underneath while a run is still going.',
   },
   'expand-rule-selector': {
     names: ['expand rule selector'],
-    controls: ['run-result-rule-selector-toggle'],
     title: 'Expand rule selector',
     body: 'lists the rules that found differences, so the table can be narrowed to one of them.',
   },
   'collapse-rule-selector': {
     names: ['collapse rule selector'],
-    controls: ['run-result-rule-selector-toggle'],
     title: 'Collapse rule selector',
     body: 'folds the list away. Whichever rule filter is on stays on.',
   },
@@ -778,7 +778,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   },
   reopen: {
     names: ['reopen'],
-    controls: ['audit-ack-reopen'],
+    controls: ['audit-ack-reopen', 'run-record-ack-reopen'],
     title: 'Reopen',
     body: 'takes the acknowledgement off, so the row is back under Open now and its note goes with it.',
   },
@@ -1377,13 +1377,13 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'dismisses this without keeping anything typed in it.',
   },
   next: {
-    names: ['next'],
+    names: ['next', 'next records'],
     controls: ['diff-page-next'],
     title: 'Next',
     body: 'the next page of this list. It changes what you are looking at, never the records themselves.',
   },
   previous: {
-    names: ['previous'],
+    names: ['previous', 'previous records'],
     controls: ['diff-page-previous'],
     title: 'Previous',
     body: 'the page before this one. It changes what you are looking at, never the records themselves.',

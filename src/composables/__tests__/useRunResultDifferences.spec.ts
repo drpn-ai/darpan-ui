@@ -110,6 +110,66 @@ describe('useRunResultDifferences', () => {
     expect(differences.ruleSelectorOptions.value).toHaveLength(1)
   })
 
+  // DAR-BE-450 (Aditi 2026-12-03: "bring back acknowledged, open and all filters").
+  it('reads the state pills from the facets and asks for the state picked, open first', async () => {
+    getGeneratedOutputDifferences.mockResolvedValue(serverResponse())
+    const { differences } = mountDifferences()
+    differences.applyDifferencesResponse(serverResponse({ stateCounts: { open: 3, acknowledged: 1, all: 4 }, remindDays: 9 }), true)
+    differences.diffControlsReady.value = true
+
+    expect(differences.selectedRecordState.value).toBe('open')
+    expect(differences.recordStateCounts.value).toEqual({ open: 3, acknowledged: 1, all: 4 })
+    expect(differences.remindDays.value).toBe(9)
+
+    differences.selectedRecordState.value = 'acknowledged'
+    await nextTick()
+    await flushPromises()
+    expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageIndex: 0, state: 'acknowledged', includeFacets: false }),
+      expect.any(AbortSignal),
+    )
+    // A page without facets keeps the counts it has.
+    expect(differences.recordStateCounts.value).toEqual({ open: 3, acknowledged: 1, all: 4 })
+  })
+
+  it('shows no state pills against a backend that keeps no acknowledgements', () => {
+    const { differences } = mountDifferences()
+    differences.applyDifferencesResponse(serverResponse(), true)
+    expect(differences.recordStateCounts.value).toBeNull()
+    expect(differences.remindDays.value).toBe(5)
+  })
+
+  it('moves a saved acknowledgement onto its row and the pills at once, and back on reopen; the row stays listed', () => {
+    const { differences } = mountDifferences()
+    differences.applyDifferencesResponse(serverResponse({
+      differences: [serverRow('1001', 'file-1'), serverRow('1002', 'file-1')],
+      stateCounts: { open: 2, acknowledged: 0, all: 2 },
+    }), true)
+    const ack = { note: 'known', by: { id: 'U1', label: 'Minji Park' }, at: '2026-12-03T10:00:00-08:00', remindOn: '2026-12-08', reminded: false }
+
+    differences.setRecordAcknowledgement('1001', ack)
+    expect(differences.diffDetailRows.value.map((row) => row.acknowledgement ?? null)).toEqual([ack, null])
+    expect(differences.recordStateCounts.value).toEqual({ open: 1, acknowledged: 1, all: 2 })
+
+    // Changing the note does not count it twice.
+    differences.setRecordAcknowledgement('1001', { ...ack, note: 'changed' })
+    expect(differences.recordStateCounts.value).toEqual({ open: 1, acknowledged: 1, all: 2 })
+
+    differences.setRecordAcknowledgement('1001', null)
+    expect(differences.diffDetailRows.value).toHaveLength(2)
+    expect(differences.diffDetailRows.value[0]?.acknowledgement).toBeUndefined()
+    expect(differences.recordStateCounts.value).toEqual({ open: 2, acknowledged: 0, all: 2 })
+  })
+
+  it('carries an acknowledged row\'s acknowledgement from the server, and none on a row that is not', () => {
+    const { differences } = mountDifferences()
+    const ack = { note: null, by: { id: 'U1', label: null }, at: '2026-12-01T09:00:00Z', remindOn: null, reminded: false }
+    differences.applyDifferencesResponse(serverResponse({
+      differences: [{ ...serverRow('1001', 'file-1'), acknowledged: true, acknowledgement: ack }, { ...serverRow('1002', 'file-1'), acknowledged: false }],
+    }), true)
+    expect(differences.diffDetailRows.value.map((row) => row.acknowledgement ?? null)).toEqual([ack, null])
+  })
+
   it('loadDifferencesPage fetches the requested page with the active filters', async () => {
     getGeneratedOutputDifferences.mockResolvedValue(serverResponse({ pageIndex: 1, pageCount: 2 }))
     const { differences } = mountDifferences()
@@ -125,6 +185,7 @@ describe('useRunResultDifferences', () => {
         ruleFilterKey: 'all',
         search: '',
         includeFacets: false,
+        state: 'open',
       },
       expect.any(AbortSignal),
     )
@@ -176,13 +237,13 @@ describe('useRunResultDifferences', () => {
     differences.applyDifferencesResponse(serverResponse(), true)
     differences.diffControlsReady.value = true
 
-    differences.toggleDiffBucket('rule')
+    differences.selectedDiffBuckets.value = ['rule']
     await nextTick()
     await flushPromises()
 
-    expect(differences.activeDiffBuckets.value).toEqual(['file-1', 'file-2', 'duplicate'])
+    expect(differences.activeDiffBuckets.value).toEqual(['rule'])
     expect(getGeneratedOutputDifferences).toHaveBeenCalledWith(
-      expect.objectContaining({ pageIndex: 0, buckets: 'file-1,file-2,duplicate' }),
+      expect.objectContaining({ pageIndex: 0, buckets: 'rule' }),
       expect.any(AbortSignal),
     )
   })
@@ -190,7 +251,7 @@ describe('useRunResultDifferences', () => {
   it('does not fetch on selection changes before the initial load marks controls ready', async () => {
     const { differences } = mountDifferences()
 
-    differences.toggleDiffBucket('rule')
+    differences.selectedDiffBuckets.value = ['rule']
     await nextTick()
     await flushPromises()
 
@@ -211,7 +272,6 @@ describe('useRunResultDifferences', () => {
     differences.selectRuleFilter('order_id_match')
     expect(differences.selectedRuleFilterKey.value).toBe('order_id_match')
     expect(differences.activeDiffBuckets.value).toEqual(['rule'])
-    expect(differences.selectedRuleSelectorOption.value?.key).toBe('order_id_match')
 
     differences.selectRuleFilter('all')
     expect(differences.activeDiffBuckets.value).toEqual(['file-1', 'file-2', 'rule', 'duplicate'])
@@ -282,29 +342,10 @@ describe('useRunResultDifferences', () => {
     expect(differences.diffDetailsEmptyMessage.value).toBe('No records match the current diff detail filters.')
   })
 
-  it('pagedDiffDetailRowsAsRows stringifies only non-object detail values', () => {
-    const { differences } = mountDifferences()
-    differences.applyDifferencesResponse(
-      serverResponse({
-        differences: [
-          serverRow('1001', 'file-1'),
-          { ...serverRow('1002', 'file-2'), record: { id: '1002', data: 'plain text detail' } },
-        ],
-      }),
-      true,
-    )
-
-    const [objectRow, textRow] = differences.pagedDiffDetailRowsAsRows.value
-    expect(objectRow?.detailText).toBe('')
-    expect(objectRow?.detailValue).toEqual({ order_id: '1001' })
-    expect(textRow?.detailText).toBe('plain text detail')
-  })
-
   it('resetDifferencesState restores the initial filters, facets, and paging', () => {
     const { differences } = mountDifferences()
     differences.applyDifferencesResponse(serverResponse({ pageIndex: 1, pageCount: 3 }), true)
     differences.selectedRuleFilterKey.value = 'order_id_match'
-    differences.ruleSelectorCollapsed.value = true
     differences.diffDetailsSearch.value = '2002'
     differences.diffControlsReady.value = true
 
@@ -313,7 +354,6 @@ describe('useRunResultDifferences', () => {
     expect(differences.diffDetailRows.value).toEqual([])
     expect(differences.activeDiffBuckets.value).toEqual(['file-1', 'file-2', 'rule', 'duplicate'])
     expect(differences.selectedRuleFilterKey.value).toBe('all')
-    expect(differences.ruleSelectorCollapsed.value).toBe(false)
     expect(differences.diffDetailsSearch.value).toBe('')
     expect(differences.diffTotalCount.value).toBe(0)
     expect(differences.diffFilteredCount.value).toBe(0)
@@ -340,13 +380,13 @@ describe('useRunResultDifferences', () => {
   })
 
   // DAR-UI-044
-  it('selecting a conclusion refetches page 0 filtered by it, and reselecting clears it', async () => {
+  it('picking a conclusion refetches page 0 filtered by it, and clearing it drops the filter', async () => {
     getGeneratedOutputDifferences.mockResolvedValue(serverResponse())
     const { differences } = mountDifferences()
     differences.applyDifferencesResponse(serverResponse(), true)
     differences.diffControlsReady.value = true
 
-    differences.selectConclusion('CONC_NS_BACKORDERED')
+    differences.selectedConclusionCode.value = 'CONC_NS_BACKORDERED'
     await nextTick()
     await flushPromises()
     expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(
@@ -354,17 +394,16 @@ describe('useRunResultDifferences', () => {
       expect.any(AbortSignal),
     )
 
-    differences.selectConclusion('CONC_NS_BACKORDERED')
+    differences.selectedConclusionCode.value = null
     await nextTick()
     await flushPromises()
-    expect(differences.selectedConclusionCode.value).toBeNull()
     expect(getGeneratedOutputDifferences.mock.calls.at(-1)?.[0]).not.toHaveProperty('conclusionCode')
   })
 
   it('resetDifferencesState clears the conclusion selection', () => {
     const { differences } = mountDifferences()
     differences.applyDifferencesResponse(serverResponse(), true)
-    differences.selectConclusion('A')
+    differences.selectedConclusionCode.value = 'A'
     differences.resetDifferencesState()
     expect(differences.selectedConclusionCode.value).toBeNull()
   })
