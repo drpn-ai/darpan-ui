@@ -285,4 +285,25 @@ describe('runRecordCard', () => {
     // A read without lines lists none.
     expect(runRecordCard(row({ recordId: '1', bucket: 'file-2', detailValue: { name: '#1' } }), SYSTEMS, '').lines).toEqual([])
   })
+
+  // DAR-BE-454 (Aditi 2026-12-04: "if we are able to get the item type... digital goods.. automaticlly completed in HW"):
+  // each line says what it is, as AuditRecordFacts.orderLines does: Shopify's isGiftCard, else requiresShipping; HotWax's
+  // productTypeId in words. A line whose read gave neither says nothing.
+  it('names each line\'s item type: gift card, digital or physical in Shopify, the product type in HotWax', () => {
+    const shopify = runRecordCard(row({ recordId: '7551514902785', bucket: 'file-2', detailValue: {
+      name: 'DK5207986', lineItems: [
+        { id: 'L1', sku: 'BOOT-9', quantity: 1, currentQuantity: 1, unfulfilledQuantity: 0, requiresShipping: true, isGiftCard: false },
+        { id: 'L2', sku: 'EGC-50', quantity: 1, currentQuantity: 1, unfulfilledQuantity: 1, requiresShipping: false, isGiftCard: true },
+        { id: 'L3', sku: 'ONWARDINS01', quantity: 1, currentQuantity: 1, unfulfilledQuantity: 1, requiresShipping: false, isGiftCard: false },
+        { id: 'L4', sku: 'OLD-READ', quantity: 1, currentQuantity: 1, unfulfilledQuantity: 1 },
+      ],
+    } }), { file1: 'Shopify', file2: 'HotWax', singleSided: false }, '')
+    expect(shopify.lines.map((line) => [line.label, line.itemType])).toEqual([
+      ['BOOT-9', 'Physical good'], ['EGC-50', 'Gift card'], ['ONWARDINS01', 'Digital good'], ['OLD-READ', undefined],
+    ])
+    const hotwax = runRecordCard(row({ recordId: '372290', bucket: 'file-2', detailValue: {
+      orderId: '372290', orderItems: [{ orderItemSeqId: '00101', externalId: 'L3', sku: 'ONWARDINS01', productTypeId: 'DIGITAL_GOOD', quantity: 1, statusId: 'ITEM_COMPLETED' }],
+    } }), { file1: 'HotWax', file2: 'Shopify', singleSided: false }, '')
+    expect(hotwax.lines[0]?.itemType).toBe('Digital good')
+  })
 })

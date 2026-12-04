@@ -65,6 +65,8 @@ export interface AuditRecordLine {
   name: string | null
   quantity: number | string | null
   status: string | null
+  /** DAR-BE-454. What the line is ("Gift card", "Digital good", "Physical good", HotWax's product type in words); absent when the read gave none. */
+  itemType?: string | null
 }
 export type AuditRecords = Record<string, Record<string, AuditRecord[]>>
 

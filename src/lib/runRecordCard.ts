@@ -190,6 +190,13 @@ function shopifyLineStatus(unfulfilled: unknown, current: unknown): string | nul
   return u >= q ? 'Unfulfilled' : `${u} of ${q} unfulfilled`
 }
 
+/** DAR-BE-454. A Shopify line's kind (backend AuditRecordFacts.orderLines): a gift card, else whether it ships. */
+function shopifyLineType(isGiftCard: unknown, requiresShipping: unknown): string | null {
+  if (isGiftCard === true) return 'Gift card'
+  if (requiresShipping === false) return 'Digital good'
+  return requiresShipping === true ? 'Physical good' : null
+}
+
 /**
  * An order's lines as its read gave them (backend AuditRecordFacts.orderLines, DAR-BE-368): Shopify's lineItems (the read
  * asked withLineItems), HotWax's orderItems with the Shopify line id it keeps (externalId), so one line pairs across both.
@@ -203,12 +210,14 @@ function orderLines(data: RawData): AuditRecordLine[] {
       id: text(line, 'id') || null, sku: text(line, 'sku') || null, name: text(line, 'name') || null,
       quantity: (line.quantity as number | string | null | undefined) ?? null,
       status: shopifyLineStatus(line.unfulfilledQuantity, line.currentQuantity ?? line.quantity),
+      itemType: shopifyLineType(line.isGiftCard, line.requiresShipping),
     }))
   }
   const hotwax = list('orderItems')
   return (hotwax ?? []).map((item) => ({
     id: text(item, 'externalId') || text(item, 'orderItemSeqId') || null, sku: text(item, 'sku') || null, name: null,
     quantity: (item.quantity as number | string | null | undefined) ?? null, status: statusWords(text(item, 'statusId')) || null,
+    itemType: words(text(item, 'productTypeId')) || null,
   }))
 }
 

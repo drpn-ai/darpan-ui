@@ -77,7 +77,7 @@
       <h3 class="micro-label run-record-kind">Lines <span class="run-record-fold-count">{{ card.lines.length }}</span></h3>
       <ul class="run-record-lines" data-testid="run-record-lines">
         <li v-for="line in card.lines" :key="line.key" class="run-record-line" data-testid="run-record-line">
-          <span>{{ line.label }}</span>
+          <span>{{ line.label }}<span v-if="line.itemType" class="run-record-sub" data-testid="run-record-line-type"> · {{ line.itemType }}</span></span>
           <span class="run-record-sub">{{ line.statuses.map((said) => `${said.system} ${said.status}`).join(' · ') }}</span>
           <span class="run-record-sub">{{ line.quantity ? `× ${line.quantity}` : '' }}</span>
         </li>

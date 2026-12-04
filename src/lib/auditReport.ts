@@ -231,6 +231,8 @@ export interface OrderLineRow {
   label: string
   quantity: string
   statuses: { system: string; status: string }[]
+  /** DAR-BE-454. What the line is, from the first system that says. */
+  itemType?: string
 }
 
 /**
@@ -249,6 +251,7 @@ export function orderLineRows(rows: RecordRow[], compared: string[] = []): Order
     at.sku ||= line.sku ?? ''
     at.name ||= line.name ?? ''
     at.quantity ||= line.quantity == null ? '' : String(line.quantity)
+    at.itemType ||= line.itemType || undefined
     if (line.status) at.statuses.push({ system: row.system, status: line.status })
     byKey.set(key, at)
   }))

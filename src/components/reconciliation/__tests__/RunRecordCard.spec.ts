@@ -58,7 +58,15 @@ describe('RunRecordCard', () => {
     const wrapper = mount(RunRecordCard, { props: { card: { ...card, lines }, rawValue: null } })
     expect(wrapper.findAll('[data-testid="run-record-line"]').map((line) => line.findAll('span').map((part) => part.text())))
       .toEqual([['M1001-BLK-M', 'Shopify Fulfilled · HotWax Completed', '× 2']])
+    expect(wrapper.find('[data-testid="run-record-line-type"]').exists()).toBe(false)
     expect(mount(RunRecordCard, { props: { card, rawValue: null } }).find('[data-testid="run-record-lines"]').exists()).toBe(false)
+  })
+
+  // DAR-BE-454: a line whose read named its kind says it after the SKU (a digital good HotWax completes on its own).
+  it("says a line's item type after its SKU", () => {
+    const lines = [{ key: 'l3', label: 'ONWARDINS01', quantity: '1', itemType: 'Digital good', statuses: [{ system: 'Shopify', status: 'Unfulfilled' }] }]
+    const wrapper = mount(RunRecordCard, { props: { card: { ...card, lines }, rawValue: null } })
+    expect(wrapper.get('[data-testid="run-record-line-type"]').text()).toBe('· Digital good')
   })
 
   it('has no evidence fold without a conclusion, only the raw record', () => {

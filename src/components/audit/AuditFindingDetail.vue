@@ -77,7 +77,7 @@
       <h3 class="micro-label">Lines <span class="audit-fold-count">{{ recordLines.length }}</span></h3>
       <ul class="audit-lines audit-lines--grid">
         <li v-for="line in recordLines" :key="line.key" class="audit-line" data-testid="audit-record-line">
-          <span>{{ line.label }}</span>
+          <span>{{ line.label }}<span v-if="line.itemType" class="audit-row-sub" data-testid="audit-record-line-type"> · {{ line.itemType }}</span></span>
           <span class="audit-row-sub">{{ line.statuses.map((said) => `${said.system} ${said.status}`).join(' · ') }}</span>
           <span class="audit-row-sub">{{ line.quantity ? `× ${line.quantity}` : '' }}</span>
         </li>
