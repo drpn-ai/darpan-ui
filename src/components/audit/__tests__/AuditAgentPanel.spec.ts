@@ -24,7 +24,7 @@ vi.mock('../../../lib/api/facade', () => ({
   },
 }))
 
-import AuditAgentPanel, { agentConversationKey, clearAgentConversations } from '../AuditAgentPanel.vue'
+import AuditAgentPanel, { agentConversationKey, agentRunConversationKey, clearAgentConversations } from '../AuditAgentPanel.vue'
 import ProposalCard from '../ProposalCard.vue'
 
 function turn(overrides: Partial<SendAgentTurnResponse> = {}): SendAgentTurnResponse {
@@ -304,5 +304,40 @@ describe('AuditAgentPanel', () => {
     clearAgentConversations()
     expect(window.localStorage.length).toBe(1)
     expect(window.localStorage.getItem('darpan-ui-theme')).toBe('dark')
+  })
+
+  // DAR-UI-176 (Aditi 2026-12-04: "lets add agent to the run results page too", on every run): on a run results page the
+  // panel speaks of the run and its open record, keeps one conversation per run, and names no audit.
+  describe('on a run', () => {
+    const run = { savedRunId: 'RS_1', runResultId: '104035', recordKey: 'M295303', runName: 'Returns - NetSuite' }
+
+    it('sends the run, its result and the open record in place of an audit, and keeps one conversation per run', async () => {
+      sendAgentTurn.mockResolvedValue(turn())
+      const wrapper = mountPanel({ auditCode: undefined, findingId: undefined, run })
+      await flushPromises()
+      expect(getAgentConversation).not.toHaveBeenCalled()
+      expect(wrapper.get('[data-testid="agent-about"]').text()).toBe('About M295303 · Returns - NetSuite')
+      await send(wrapper, 'Why is this one here?')
+      expect(sendAgentTurn).toHaveBeenCalledWith(
+        { savedRunId: 'RS_1', runResultId: '104035', recordKey: 'M295303', text: 'Why is this one here?' }, expect.any(AbortSignal))
+      expect(window.localStorage.getItem(agentRunConversationKey('TEN_A', 'RS_1'))).toBe('C1')
+      expect(window.localStorage.getItem(agentConversationKey('TEN_A', ''))).toBeNull()
+
+      await wrapper.setProps({ run: { ...run, recordKey: '' } })
+      expect(wrapper.get('[data-testid="agent-about"]').text()).toBe('About Returns - NetSuite')
+      await send(wrapper, 'And the run as a whole?')
+      expect(sendAgentTurn).toHaveBeenLastCalledWith(
+        { conversationId: 'C1', savedRunId: 'RS_1', runResultId: '104035', text: 'And the run as a whole?' }, expect.any(AbortSignal))
+    })
+
+    it("reloads this run's conversation", async () => {
+      window.localStorage.setItem(agentRunConversationKey('TEN_A', 'RS_1'), 'C9')
+      getAgentConversation.mockResolvedValueOnce({ savedRunId: 'RS_1', proposals: [],
+        messages: [{ messageId: 'm1', kind: 'USER', text: 'Why is this one here?', question: null }] })
+      const wrapper = mountPanel({ auditCode: undefined, findingId: undefined, run })
+      await flushPromises()
+      expect(getAgentConversation).toHaveBeenCalledWith({ conversationId: 'C9' }, expect.any(AbortSignal))
+      expect(wrapper.findAll('[data-testid="agent-message"]').map((m) => m.text())).toEqual(['Why is this one here?'])
+    })
   })
 })

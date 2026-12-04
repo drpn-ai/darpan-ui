@@ -1518,18 +1518,18 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'checks the read and script and keeps them, with the schedule, for the whole tenant. The schedule runs the saved version; an unsaved edit never runs on schedule.',
   },
 
-  /* ── The audit's agent (DAR-UI-104/105) ─────────────────────────────────────── */
+  /* ── The agent, on an audit and on a run's results (DAR-UI-104/105, DAR-UI-176) ─────────────────────────────────────── */
   agent: {
     names: ['agent'],
-    controls: ['audit-agent-toggle', 'audit-tab-agent'],
+    controls: ['audit-agent-toggle', 'audit-tab-agent', 'run-agent-toggle', 'run-tab-agent'],
     title: 'Agent',
-    body: 'opens the conversation about what is picked on the board: the finding, else the audit. Changes it drafts wait as cards until someone with edit access approves them.',
+    body: 'opens the conversation about what is picked: the finding or record, else the audit or run. Changes it drafts wait as cards until someone with edit access approves them.',
   },
   'send-to-agent': {
     names: ['send to agent'],
     controls: ['agent-submit'],
     title: 'Send to agent',
-    body: 'your words go to the agent with the finding open here. Keys, emails and phones are masked first; a message alone never changes the audit.',
+    body: 'your words go to the agent with the finding or record open here. Keys, emails and phones are masked first; a message alone never changes anything.',
   },
   'approve-change': {
     names: ['approve change'],

@@ -1149,7 +1149,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   // DAR-UI-104/105. The audit's agent and the changes it drafts.
   agentMessage: {
     title: 'Ask the agent',
-    body: 'why a finding is open, or what to change. It answers and can draft a change, but only someone approving a card changes the audit.',
+    body: 'why a finding or record is open, or what to change. It answers and can draft a change, but only someone approving a card changes anything.',
   },
   changeBefore: {
     title: 'Before the change',

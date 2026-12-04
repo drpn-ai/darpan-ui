@@ -31,6 +31,7 @@ const cancelReconciliationRun = vi.hoisted(() => vi.fn())
 const getRunPulseFlags = vi.hoisted(() => vi.fn())
 const acknowledgeRunRecord = vi.hoisted(() => vi.fn())
 const deleteRunRecordAcknowledgement = vi.hoisted(() => vi.fn())
+const getAgentStatus = vi.hoisted(() => vi.fn())
 const routerPush = vi.hoisted(() => vi.fn())
 const routerReplace = vi.hoisted(() => vi.fn())
 const authState = vi.hoisted(() => ({
@@ -78,6 +79,8 @@ vi.mock('../../../lib/api/facade', () => ({
     deleteRunRecordAcknowledgement,
   },
   pulseFacade: { getRunPulseFlags },
+  // DAR-UI-176: the agent's gate; off unless a test turns it on. The panel's own reads are AuditAgentPanel.spec's.
+  agentFacade: { getAgentStatus, getAgentConversation: vi.fn(), sendAgentTurn: vi.fn(), planAuditChange: vi.fn() },
   settingsFacade: {
     listTenantChatSpaces,
     saveUserNotificationDefault,
@@ -130,6 +133,8 @@ vi.mock('../../../stores/reconciliationDraft', () => ({
 }))
 
 import ReconciliationRunResultPage from '../ReconciliationRunResultPage.vue'
+import AuditAgentPanel from '../../../components/audit/AuditAgentPanel.vue'
+import RunRecordCard from '../../../components/reconciliation/RunRecordCard.vue'
 import { isModalOpen } from '../../../lib/dialogLayer'
 import { useRunResultsStore } from '../../../stores/runResults'
 import { homeSavedRuns } from '../../../lib/api/queries'
@@ -605,6 +610,9 @@ describe('ReconciliationRunResultPage', () => {
     route.params.outputFileName = 'CSV-Order-Compare-diff-20260331-063304.json'
     delete (route.params as Record<string, unknown>).runResultId
     route.query.runName = 'CSV Order Compare'
+    for (const key of ['tab', 'record', 'group']) delete (route.query as Record<string, unknown>)[key]
+    getAgentStatus.mockReset()
+    getAgentStatus.mockResolvedValue({ state: 'AGENT_OFF', grantState: 'NOT_GRANTED', canApprove: false })
     route.query.file1SystemLabel = 'OMS'
     route.query.file2SystemLabel = 'SHOPIFY'
     route.fullPath =
@@ -687,6 +695,89 @@ describe('ReconciliationRunResultPage', () => {
     expect(routerPush).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Saved runs are unavailable.')
     expect(wrapper.get('.run-hero-actions [data-testid="run-result-open-settings"]').attributes('disabled')).toBeUndefined()
+  })
+
+  // DAR-UI-176 (Aditi 2026-12-04: "lets add agent to the run results page too", on every run): the audit page's agent, gated
+  // the same way (on for the person, a live grant, may approve), on the run, its result and the open record.
+  describe('the agent', () => {
+    const on = { state: 'ON', grantState: 'LIVE', canApprove: true }
+    function windowWide(matches: boolean): void {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true,
+        value: (query: string) => ({ matches, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
+    }
+    beforeEach(() => {
+      windowWide(false)
+      Object.assign(route.params, { runResultId: '104035' })
+    })
+
+    it('is not offered while the agent is off for the person, or they may not approve', async () => {
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      await openRecord(wrapper)
+      expect(getAgentStatus).toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="run-detail-tabs"]').exists()).toBe(false)
+      expect(wrapper.findComponent(AuditAgentPanel).exists()).toBe(false)
+
+      getAgentStatus.mockResolvedValue({ ...on, canApprove: false })
+      const viewer = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      await openRecord(viewer)
+      expect(viewer.find('[data-testid="run-detail-tabs"]').exists()).toBe(false)
+    })
+
+    it('opens on a narrow window in place of the record, on the run, its result and the open record, pinned above', async () => {
+      getAgentStatus.mockResolvedValue(on)
+      const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
+      await flushPromises()
+      await openRecord(wrapper)
+      const recordId = wrapper.getComponent(RunRecordCard).props('card').subject
+      await wrapper.get('[data-testid="run-tab-agent"]').trigger('click')
+      await flushPromises()
+      expect(routerReplace).toHaveBeenLastCalledWith(expect.objectContaining({ query: expect.objectContaining({ tab: 'agent' }) }))
+      const panel = wrapper.getComponent(AuditAgentPanel)
+      expect(panel.isVisible()).toBe(true)
+      const run = panel.props('run') as { savedRunId: string; runResultId: string; recordKey: string; runName: string }
+      expect([run.savedRunId, run.runResultId, run.runName]).toEqual(['RS_ORDER_CSV', '104035', 'CSV Order Compare'])
+      expect(recordId).toContain(run.recordKey)
+      expect(panel.props('card')).not.toBeNull()
+      expect(wrapper.findComponent(RunRecordCard).exists()).toBe(false)
+
+      await wrapper.get('[data-testid="run-tab-detail"]').trigger('click')
+      expect(wrapper.findComponent(RunRecordCard).exists()).toBe(true)
+      expect(wrapper.getComponent(AuditAgentPanel).isVisible()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('opens beside the record on a wide window, the record kept in view', async () => {
+      windowWide(true)
+      getAgentStatus.mockResolvedValue(on)
+      Object.assign(route.query, { tab: 'agent' })
+      const wrapper = mount(ReconciliationRunResultPage, { attachTo: document.body })
+      await flushPromises()
+      await openRecord(wrapper)
+      expect(wrapper.get('[data-testid="run-agent-toggle"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-testid="run-agent-column"]').isVisible()).toBe(true)
+      expect(wrapper.findComponent(RunRecordCard).exists()).toBe(true)
+      expect(wrapper.getComponent(AuditAgentPanel).props('card')).toBeNull()
+      expect(wrapper.find('[data-testid="run-tab-agent"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+  })
+
+  // DAR-UI-176: the agent speaks of the open record, so the record (and its group) stays in the address for a reload.
+  it('keeps the picked group and record in the address, and opens them again from there', async () => {
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    await openRecord(wrapper)
+    const call = routerReplace.mock.calls.at(-1)?.[0] as { query: Record<string, string> }
+    expect(call.query.record).toBeTruthy()
+    expect(call.query.group).toBeTruthy()
+    const subject = wrapper.getComponent(RunRecordCard).props('card').subject
+
+    Object.assign(route.query, { record: call.query.record, group: call.query.group })
+    const again = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    expect(again.getComponent(RunRecordCard).props('card').subject).toBe(subject)
   })
 
   // DAR-BE-450 (Aditi 2026-12-03: "bring back acknowledged, open and all filters").

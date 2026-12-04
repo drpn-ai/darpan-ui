@@ -197,6 +197,9 @@ describe('every button in the app has an answer', () => {
     'pages/reconciliation/ReconciliationRunResultPage.vue': 'a result row is named by its bucket, conclusion or rule, a record row by its record and a step row by its stage (data); the icon actions are entered',
     'pages/reconciliation/ReconciliationDiffPage.vue': 'a calendar cell is a date',
     'components/reconciliation/RunFlowchartBoard.vue': 'a question box and an openable finding are named by their question and finding, which are data; the + buttons are entered',
+    // DAR-UI-175: a folded acknowledgement opens from its own who · date line, which is data (a person and a day).
+    'components/audit/AuditFindingDetail.vue': 'the acknowledgement fold toggle is named by who acknowledged it and when (data)',
+    'components/reconciliation/RunRecordCard.vue': 'the acknowledgement fold toggle is named by who acknowledged it and when (data)',
     'components/audit/AuditColumns.vue': 'the drill-down rows, breadcrumb steps and cause-group toggles are named by the audit\'s own categories, statements, checks, findings and causes; its icon actions and retries are entered',
     'components/workflow/WorkflowDateRangeCalendar.vue': 'the start and end fields and each day cell are named by a date; the month arrows are entered',
     'pages/reconciliation/AuditReportPage.vue': 'a filter pill is named by its live count and its status label; Export report is entered',

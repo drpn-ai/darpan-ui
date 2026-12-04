@@ -162,7 +162,7 @@
         </div>
       </div>
 
-      <div class="run-columns" :class="{ 'run-columns--rail': rail }" data-testid="run-columns">
+      <div class="run-columns" :class="{ 'run-columns--rail': rail, 'run-columns--agent': agentBeside }" data-testid="run-columns">
         <!-- Column 1: Run health, then what the run concluded. A rail while a record is open, as the audit's. -->
         <section class="run-col run-col--1" aria-label="Result">
           <!-- The mockup's head: "Result", and a Rule toggle that lists the run by its rules instead (kept on the rail). -->
@@ -242,7 +242,7 @@
             :class="{ 'run-row--picked': record.row.rowKey === activeRecord?.row.rowKey }"
             :aria-current="record.row.rowKey === activeRecord?.row.rowKey ? 'true' : undefined"
             data-testid="diff-details-row"
-            @click="pickedRecordKey = record.row.rowKey"
+            @click="pickRecord(record.row.rowKey)"
           >
             <span class="run-row-split">
               <span class="run-record-subject">{{ record.card.subject }}</span>
@@ -285,112 +285,131 @@
 
         <!-- Column 3: the run's health, or the picked record as the audit draws a finding. -->
         <section class="run-col run-col--detail" aria-label="Detail">
-          <!-- Run health: the picked step, as the mockup draws it — its name and status, time and records, the file its
+          <!-- DAR-UI-176. The agent, as on the audit board: on a narrow window a tab in place of this column's own content,
+               the open record pinned above the thread; on a wide one a switch for a column of its own beside this one. -->
+          <div v-if="agentOn && !wide" class="run-detail-tabs" role="tablist" aria-label="Show" data-testid="run-detail-tabs">
+            <button type="button" role="tab" class="app-pill-tab" :aria-selected="agentShown ? 'false' : 'true'" data-testid="run-tab-detail" @click="setAgentTab(false)">{{ detailTabLabel }}</button>
+            <button type="button" role="tab" class="app-pill-tab" :aria-selected="agentShown ? 'true' : 'false'" data-testid="run-tab-agent" @click="setAgentTab(true)">Agent</button>
+          </div>
+          <div v-if="agentOn && wide" class="run-detail-tabs">
+            <button type="button" class="app-pill-tab" :aria-pressed="agentOpen ? 'true' : 'false'" data-testid="run-agent-toggle" @click="setAgentTab(!agentOpen)">Agent</button>
+          </div>
+          <div v-if="agentOn && !wide" v-show="agentShown" class="run-agent-slot">
+            <AuditAgentPanel :key="agentKey" :tenant-id="tenantId" :run="agentRun" :can-approve="true" :card="agentCard" />
+          </div>
+          <template v-if="!agentShown">
+            <!-- Run health: the picked step, as the mockup draws it — its name and status, time and records, the file its
                read wrote, its full error, and the run's note or retry on the step the run stopped at. -->
-          <template v-if="activeGroup === HEALTH_GROUP">
-            <template v-if="activeStep">
-              <div class="run-step-head">
-                <p class="run-step-title" data-testid="run-step-title">{{ stepStageLabel(activeStep) }}</p>
-                <StatusBadge
-                  :label="stepStatusLabel(activeStep)"
-                  tone="neutral"
-                  :class="{ 'status-badge--empty': activeStep.statusEnumId !== 'AUT_STAT_SUCCESS' }"
-                  data-testid="run-step-status"
-                />
-              </div>
-              <dl class="run-step-facts">
-                <div><dt v-explain="'stepTook'">Took</dt><dd>{{ stepDurationLabel(activeStep) || '—' }}</dd></div>
-                <div><dt v-explain="'stepRecords'">Records</dt><dd>{{ activeStep.recordCount != null ? activeStep.recordCount.toLocaleString('en-US') : '—' }}</dd></div>
-              </dl>
-              <pre v-if="activeStep.errorMessage && !(showRunNotes && runFailed && !savedOutput)" class="run-step-error" data-testid="run-step-error">{{ activeStep.errorMessage }}</pre>
-            </template>
-            <div v-for="file in activeStepFiles" :key="file.key" class="run-step-file">
-              <span v-if="!activeStep" class="run-row-sub">{{ file.label }}</span>
-              <span class="run-step-file-name">{{ file.fileName }}</span>
-              <button
-                v-if="file.canDownload"
-                type="button"
-                class="app-icon-action"
-                data-testid="run-result-source-download"
-                :aria-label="`Download ${file.fileName}`"
-                :title="`Download ${file.fileName}`"
-                :disabled="downloadingSourceFilePath === file.filePath"
-                @click="downloadRunSourceFile(file)"
-              >
-                <AppIcon name="download" />
-              </button>
-            </div>
-            <template v-if="showRunNotes">
-              <pre v-if="runFailed && !savedOutput" class="run-step-error" data-testid="run-result-live-failed">{{ runFailureText }}</pre>
-              <div v-if="showRetryRun" class="run-step-retry" data-testid="run-result-retry">
-                <button
-                  type="button"
-                  class="app-icon-action app-icon-action--large"
-                  data-testid="run-result-retry-button"
-                  :aria-label="retrying ? 'Retrying…' : retryLabel"
-                  :title="retrying ? 'Retrying…' : retryLabel"
-                  :disabled="retrying"
-                  @click="void retry(reconciliationRunRouteContext, liveRunResultId)"
-                >
-                  <AppIcon name="recheck" />
-                </button>
-                <span class="run-row-sub">{{ retrying ? 'Retrying…' : retryLabel }}</span>
-              </div>
-              <p v-else-if="runNote" class="run-step-note" data-testid="run-result-live-note">{{ runNote }}</p>
-            </template>
-            <InlineValidation v-if="cancelError" tone="error" :message="cancelError" />
-            <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
-          </template>
-
-          <RunRecordCard
-            v-else-if="activeRecord"
-            :card="activeRecord.card"
-            :raw-value="activeRecord.row.detailValue"
-            :conclusion="activeRecord.row.conclusion"
-            :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
-            :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
-            :can-acknowledge="recordStateCounts !== null && Boolean(savedRunId)"
-            :acknowledgement="activeRecord.row.acknowledgement ?? null"
-            :remind-days="remindDays"
-            :ack-error="ackError"
-            @acknowledge="(note: string, remind: boolean) => void acknowledgeRecord(activeRecord!.row.recordId, note, remind)"
-            @reopen="void reopenRecord(activeRecord!.row.recordId)"
-          />
-
-          <!-- Aditi 2026-12-03 ("there is no rule detail page first before see individual finding"): a group opens on its
-               own detail, as an audit statement opens on its check (AuditColumns), and a record only once one is picked. -->
-          <article v-else class="run-group" data-testid="run-group-detail">
-            <p class="run-group-title" data-testid="run-group-title">{{ activeGroupLabel }}</p>
-            <p v-if="activeGroupMeaning" class="section-note" data-testid="run-group-meaning">{{ activeGroupMeaning }}</p>
-            <div class="run-group-check">
-              <h3 class="micro-label">Check</h3>
-              <p class="run-group-check-name">{{ runName }}</p>
-              <div v-if="groupBars.length" class="run-group-bars">
-                <div v-for="bar in groupBars" :key="bar.side" class="run-group-bar" data-testid="run-group-bar">
-                  <span class="run-row-sub">{{ bar.system }}</span>
-                  <span class="run-group-bar-track"><span class="run-group-bar-fill" :style="{ width: bar.share }" /></span>
-                  <span>{{ bar.count }}</span>
-                  <button
-                    v-if="bar.file"
-                    type="button"
-                    class="app-icon-action"
-                    :data-testid="`run-group-download-${bar.side}`"
-                    :aria-label="`Download ${bar.file.fileName}`"
-                    :title="`Download ${bar.file.fileName}`"
-                    :disabled="downloadingSourceFilePath === bar.file.filePath"
-                    @click="downloadRunSourceFile(bar.file)"
-                  >
-                    <AppIcon name="download" />
-                  </button>
+            <template v-if="activeGroup === HEALTH_GROUP">
+              <template v-if="activeStep">
+                <div class="run-step-head">
+                  <p class="run-step-title" data-testid="run-step-title">{{ stepStageLabel(activeStep) }}</p>
+                  <StatusBadge
+                    :label="stepStatusLabel(activeStep)"
+                    tone="neutral"
+                    :class="{ 'status-badge--empty': activeStep.statusEnumId !== 'AUT_STAT_SUCCESS' }"
+                    data-testid="run-step-status"
+                  />
                 </div>
+                <dl class="run-step-facts">
+                  <div><dt v-explain="'stepTook'">Took</dt><dd>{{ stepDurationLabel(activeStep) || '—' }}</dd></div>
+                  <div><dt v-explain="'stepRecords'">Records</dt><dd>{{ activeStep.recordCount != null ? activeStep.recordCount.toLocaleString('en-US') : '—' }}</dd></div>
+                </dl>
+                <pre v-if="activeStep.errorMessage && !(showRunNotes && runFailed && !savedOutput)" class="run-step-error" data-testid="run-step-error">{{ activeStep.errorMessage }}</pre>
+              </template>
+              <div v-for="file in activeStepFiles" :key="file.key" class="run-step-file">
+                <span v-if="!activeStep" class="run-row-sub">{{ file.label }}</span>
+                <span class="run-step-file-name">{{ file.fileName }}</span>
+                <button
+                  v-if="file.canDownload"
+                  type="button"
+                  class="app-icon-action"
+                  data-testid="run-result-source-download"
+                  :aria-label="`Download ${file.fileName}`"
+                  :title="`Download ${file.fileName}`"
+                  :disabled="downloadingSourceFilePath === file.filePath"
+                  @click="downloadRunSourceFile(file)"
+                >
+                  <AppIcon name="download" />
+                </button>
               </div>
-              <dl v-if="runSourceDateRangeLabel" class="run-step-facts">
-                <div><dt v-explain="'apiDateRange'">Read</dt><dd>{{ runSourceDateRangeLabel }}</dd></div>
-              </dl>
-            </div>
-            <p class="run-row-sub" data-testid="run-group-count">{{ activeGroupSub }}</p>
-            <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
-          </article>
+              <template v-if="showRunNotes">
+                <pre v-if="runFailed && !savedOutput" class="run-step-error" data-testid="run-result-live-failed">{{ runFailureText }}</pre>
+                <div v-if="showRetryRun" class="run-step-retry" data-testid="run-result-retry">
+                  <button
+                    type="button"
+                    class="app-icon-action app-icon-action--large"
+                    data-testid="run-result-retry-button"
+                    :aria-label="retrying ? 'Retrying…' : retryLabel"
+                    :title="retrying ? 'Retrying…' : retryLabel"
+                    :disabled="retrying"
+                    @click="void retry(reconciliationRunRouteContext, liveRunResultId)"
+                  >
+                    <AppIcon name="recheck" />
+                  </button>
+                  <span class="run-row-sub">{{ retrying ? 'Retrying…' : retryLabel }}</span>
+                </div>
+                <p v-else-if="runNote" class="run-step-note" data-testid="run-result-live-note">{{ runNote }}</p>
+              </template>
+              <InlineValidation v-if="cancelError" tone="error" :message="cancelError" />
+              <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
+            </template>
+
+            <RunRecordCard
+              v-else-if="activeRecord"
+              :card="activeRecord.card"
+              :raw-value="activeRecord.row.detailValue"
+              :conclusion="activeRecord.row.conclusion"
+              :pulse-flag="pulseFlagFor(activeRecord.row.recordId)"
+              :pulse-route="{ name: 'pulse', params: { syncPairId: pulseSyncPairId } }"
+              :can-acknowledge="recordStateCounts !== null && Boolean(savedRunId)"
+              :acknowledgement="activeRecord.row.acknowledgement ?? null"
+              :remind-days="remindDays"
+              :ack-error="ackError"
+              @acknowledge="(note: string, remind: boolean) => void acknowledgeRecord(activeRecord!.row.recordId, note, remind)"
+              @reopen="void reopenRecord(activeRecord!.row.recordId)"
+            />
+
+            <!-- Aditi 2026-12-03 ("there is no rule detail page first before see individual finding"): a group opens on its
+               own detail, as an audit statement opens on its check (AuditColumns), and a record only once one is picked. -->
+            <article v-else class="run-group" data-testid="run-group-detail">
+              <p class="run-group-title" data-testid="run-group-title">{{ activeGroupLabel }}</p>
+              <p v-if="activeGroupMeaning" class="section-note" data-testid="run-group-meaning">{{ activeGroupMeaning }}</p>
+              <div class="run-group-check">
+                <h3 class="micro-label">Check</h3>
+                <p class="run-group-check-name">{{ runName }}</p>
+                <div v-if="groupBars.length" class="run-group-bars">
+                  <div v-for="bar in groupBars" :key="bar.side" class="run-group-bar" data-testid="run-group-bar">
+                    <span class="run-row-sub">{{ bar.system }}</span>
+                    <span class="run-group-bar-track"><span class="run-group-bar-fill" :style="{ width: bar.share }" /></span>
+                    <span>{{ bar.count }}</span>
+                    <button
+                      v-if="bar.file"
+                      type="button"
+                      class="app-icon-action"
+                      :data-testid="`run-group-download-${bar.side}`"
+                      :aria-label="`Download ${bar.file.fileName}`"
+                      :title="`Download ${bar.file.fileName}`"
+                      :disabled="downloadingSourceFilePath === bar.file.filePath"
+                      @click="downloadRunSourceFile(bar.file)"
+                    >
+                      <AppIcon name="download" />
+                    </button>
+                  </div>
+                </div>
+                <dl v-if="runSourceDateRangeLabel" class="run-step-facts">
+                  <div><dt v-explain="'apiDateRange'">Read</dt><dd>{{ runSourceDateRangeLabel }}</dd></div>
+                </dl>
+              </div>
+              <p class="run-row-sub" data-testid="run-group-count">{{ activeGroupSub }}</p>
+              <InlineValidation v-if="sourceDownloadError" tone="error" :message="sourceDownloadError" />
+            </article>
+          </template>
+        </section>
+
+        <!-- DAR-UI-176. Wide: the agent beside the detail. Hidden, not removed, when switched off, so the thread stays. -->
+        <section v-if="agentOn && wide" v-show="agentOpen" class="run-col run-col--detail run-col--agent" aria-label="Agent" data-testid="run-agent-column">
+          <AuditAgentPanel :key="agentKey" :tenant-id="tenantId" :run="agentRun" :can-approve="true" :card="null" />
         </section>
       </div>
     </template>
@@ -460,7 +479,7 @@ import { useSavedRunEditor } from '../../composables/useSavedRunEditor'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import AppActionLink from '../../components/ui/AppActionLink.vue'
 import AppDialog from '../../components/ui/AppDialog.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import StaticEditableTitle from '../../components/ui/StaticEditableTitle.vue'
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
@@ -469,13 +488,16 @@ import InlineValidation from '../../components/ui/InlineValidation.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import LoadingState from '../../components/ui/LoadingState.vue'
 import RunRecordCard from '../../components/reconciliation/RunRecordCard.vue'
+import AuditAgentPanel, { type AgentFindingCard, type AgentRunScope } from '../../components/audit/AuditAgentPanel.vue'
 import WorkflowShortcutChoiceCards from '../../components/workflow/WorkflowShortcutChoiceCards.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import { ApiCallError, isOtherTenantRecordError } from '../../lib/api/client'
 // Imported rather than relied on from main.ts's global registration: this page's own
 // tests mount it standalone, where a globally registered directive does not exist.
 import { vExplain } from '../../directives/vExplain'
-import { pulseFacade, reconciliationFacade } from '../../lib/api/facade'
+import { agentFacade, pulseFacade, reconciliationFacade } from '../../lib/api/facade'
+import type { GetAgentStatusResponse } from '../../lib/api/agentTypes'
+import { useAuthStore } from '../../stores/auth'
 import { cachedRead } from '../../lib/api/readCache'
 import { runResultFirstPage } from '../../lib/api/queries'
 import type {
@@ -1032,7 +1054,8 @@ const defaultGroup = computed(() => {
   const listed = resultGroups.value.filter((group) => group.key !== HEALTH_GROUP && group.count > 0)
   return listed[0]?.key ?? HEALTH_GROUP
 })
-const pickedGroup = ref<string | null>(null)
+// DAR-UI-176: the picked group and record live in the address too, so a reload (and the agent beside it) keeps them.
+const pickedGroup = ref<string | null>(queryString('group'))
 const activeGroup = computed(() =>
   pickedGroup.value && resultGroups.value.some((group) => group.key === pickedGroup.value) ? pickedGroup.value : defaultGroup.value)
 const activeGroupLabel = computed(() => resultGroups.value.find((group) => group.key === activeGroup.value)?.label ?? '')
@@ -1054,6 +1077,11 @@ const noFindings = computed(() => Boolean(savedOutput.value) && resultBy.value =
 function pickGroup(key: string): void {
   pickedGroup.value = key
   pickedRecordKey.value = null
+  writeQuery({ group: key, record: undefined })
+}
+function pickRecord(key: string): void {
+  pickedRecordKey.value = key
+  writeQuery({ group: activeGroup.value, record: key })
 }
 function chooseResultBy(by: ResultBy): void {
   if (by === resultBy.value) return
@@ -1110,7 +1138,7 @@ const recordRows = computed<RecordListRow[]>(() => {
 })
 // A record draws only once it is picked, and a pick holds while it is still listed; until then the detail is the group's.
 // A pick folds column 1 to its rail, as opening a finding does on the audit; picking the group again unfolds it.
-const pickedRecordKey = ref<string | null>(null)
+const pickedRecordKey = ref<string | null>(queryString('record'))
 const pickedRecord = computed(() => recordRows.value.find((record) => record.row.rowKey === pickedRecordKey.value) ?? null)
 const activeRecord = computed<RecordListRow | null>(() =>
   activeGroup.value === HEALTH_GROUP ? null : pickedRecord.value)
@@ -1141,8 +1169,69 @@ async function reopenRecord(recordId: string): Promise<void> {
   }
 }
 
-// As the mockup: column 1 folds to a rail whenever a record is drawn beside it.
-const rail = computed(() => activeRecord.value !== null)
+// As the mockup: column 1 folds to a rail whenever a record is drawn beside it, or (DAR-UI-176) the agent is.
+const rail = computed(() => activeRecord.value !== null || agentBeside.value)
+
+// ---------------------------------------------------------------- DAR-UI-176: the agent
+// Aditi 2026-12-04: "lets add agent to the run results page too", on every run, audit or not. Shown as the audit page shows
+// it: only when the agent is on for the person, their grant is live and they may approve (DAR-BE-292, get#AgentStatus).
+const authStore = useAuthStore()
+const tenantId = computed(() => authStore.sessionInfo?.activeTenantUserGroupId ?? '')
+const agentStatus = ref<GetAgentStatusResponse | null>(null)
+const agentOn = computed(() => agentStatus.value?.state === 'ON' && agentStatus.value.grantState === 'LIVE' &&
+  agentStatus.value.canApprove === true)
+// ?tab=agent opens it; kept here as well, so the switch does not wait on the router.
+const agentWanted = ref(queryString('tab') === 'agent')
+const agentOpen = computed(() => agentOn.value && agentWanted.value)
+// The audit board's breakpoint (AuditColumns, DAR-UI-145): wide enough, the agent gets a column of its own.
+const WIDE_QUERY = '(min-width: 1200px)'
+const wideMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(WIDE_QUERY) : null
+const wide = ref(wideMedia?.matches ?? false)
+const onWideChange = (event: MediaQueryListEvent) => { wide.value = event.matches }
+/** The agent in its own column beside the detail. */
+const agentBeside = computed(() => agentOpen.value && wide.value)
+/** The agent in the detail column's tab, in place of its own content. */
+const agentShown = computed(() => agentOpen.value && !wide.value)
+const detailTabLabel = computed(() => activeGroup.value === HEALTH_GROUP ? 'Health' : activeRecord.value ? 'Record' : 'Result')
+const agentKey = computed(() => `${tenantId.value}:${savedRunId.value}`)
+const agentRun = computed<AgentRunScope>(() => ({
+  savedRunId: savedRunId.value,
+  runResultId: timelineRunResultId.value,
+  recordKey: activeRecord.value ? String(activeRecord.value.row.recordId ?? '') : '',
+  runName: runName.value,
+}))
+// The open record, pinned above the thread when the agent takes the record's place.
+const agentCard = computed<AgentFindingCard | null>(() => {
+  const record = activeRecord.value
+  if (!record) return null
+  const state = recordStateCounts.value === null ? record.card.kind : record.row.acknowledgement ? 'Acknowledged' : 'Open'
+  return { findingId: record.card.subject, badge: { label: state, tone: 'neutral' }, lead: record.card.lead, facts: record.card.basics }
+})
+function setAgentTab(open: boolean): void {
+  agentWanted.value = open
+  writeQuery({ tab: open ? 'agent' : undefined })
+}
+onMounted(() => {
+  wideMedia?.addEventListener('change', onWideChange)
+  void agentFacade.getAgentStatus({}, pageAbortController.signal)
+    .then((status) => { agentStatus.value = status })
+    .catch(() => { agentStatus.value = null })
+})
+onBeforeUnmount(() => wideMedia?.removeEventListener('change', onWideChange))
+
+function queryString(key: string): string | null {
+  const value = route.query[key]
+  return typeof value === 'string' && value ? value : null
+}
+/** The address keeps the rest of its query; an undefined value drops that key. */
+function writeQuery(changes: Record<string, string | undefined>): void {
+  const query: Record<string, unknown> = { ...route.query }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) query[key] = value
+    else delete query[key]
+  }
+  void router.replace({ query } as RouteLocationRaw)
+}
 
 // DAR-UI-172. Run health's detail draws one step: the one picked, else the one the run stopped at (failed, running,
 // cancelled, no data), else the first read, as the mockup opens on it.
@@ -1495,6 +1584,29 @@ watch(savedRunRow, () => {
 
 .run-columns--rail {
   grid-template-columns: 5.5rem 19rem minmax(0, 1fr);
+}
+
+/* DAR-UI-176. The agent beside the record, as on the audit board (DAR-UI-145): the result is its rail, the records list
+   narrows, and the record and the agent share the rest. Only above the 1200px the page checks, so the minimums fit. */
+.run-columns--agent {
+  grid-template-columns: 5.5rem minmax(13rem, 0.9fr) minmax(18rem, 1.6fr) minmax(18rem, 1.3fr);
+}
+
+.run-detail-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1-5);
+}
+
+.run-detail-tabs .app-pill-tab {
+  min-height: 2.25rem;
+}
+
+.run-agent-slot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .run-col {

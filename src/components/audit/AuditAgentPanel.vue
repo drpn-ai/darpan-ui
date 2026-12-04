@@ -98,6 +98,20 @@ export function agentConversationKey(tenantId: string, auditCode: string): strin
   return `${CONVERSATION_KEY_PREFIX}${tenantId}:${auditCode}`
 }
 
+/** DAR-UI-176. The run of a run results page the agent is on, and the result and record open there. */
+export interface AgentRunScope {
+  savedRunId: string
+  runResultId: string
+  /** The record open in that result; empty when none is. */
+  recordKey: string
+  runName?: string
+}
+
+/** DAR-UI-176. One conversation per tenant and run, beside the audits' (cleared with them). */
+export function agentRunConversationKey(tenantId: string, savedRunId: string): string {
+  return `${CONVERSATION_KEY_PREFIX}${tenantId}:run:${savedRunId}`
+}
+
 export function clearAgentConversations(): void {
   try {
     const keys: string[] = []
@@ -128,10 +142,13 @@ import type { DraftPreview } from '../../lib/agentDrafts'
 // for the person and their grant is live. The page also says whether they may approve.
 
 const props = defineProps<{
-  auditCode: string
+  /** The audit the page is on; absent on a run results page (DAR-UI-176), where run says what the agent is on. */
+  auditCode?: string
   tenantId: string
-  /** The finding open on the page, sent with each message; empty when none is open. */
-  findingId: string
+  /** The finding open on the page, sent with each message; empty or absent when none is open. */
+  findingId?: string
+  /** DAR-UI-176. On a run results page: the run, the result and the record open there, sent in place of an audit. */
+  run?: AgentRunScope | null
   /** DAR-BE-252. The statement open on the page (e.g. R2), sent with each message; empty or absent when none is open. */
   statement?: string
   /** The audit's name, for the line saying what a message is about. */
@@ -179,15 +196,19 @@ onBeforeUnmount(() => abort.abort())
 // DAR-UI-117. The thread is plain text: a reply's markdown emphasis (**x**, __x__) shows as its words, not its markers.
 const shownMessages = computed(() => messages.value.filter((message) => message.text).map((message) =>
   message.kind === 'ASSISTANT' ? { ...message, text: message.text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1') } : message))
-// What goes with the next message: the open finding, and always the audit.
-const about = computed(() => ['About', [props.findingId, props.auditName || props.auditCode].filter(Boolean).join(' · ')].join(' '))
+// What goes with the next message: the open finding, and always the audit; on a run, the open record and always the run.
+const about = computed(() => ['About', (props.run
+  ? [props.run.recordKey, props.run.runName || props.run.savedRunId]
+  : [props.findingId, props.auditName || props.auditCode]).filter(Boolean).join(' · ')].join(' '))
 const previews = computed<DraftPreview[]>(() => proposals.value.flatMap((proposal) => {
   const plan = plans.value[proposal.proposalId]
   if (!plan || !OPEN_PROPOSAL_STATUSES.has(proposal.status)) return []
   return [{ proposalId: proposal.proposalId, kind: proposal.kind, before: plan.before, after: plan.after, backtest: plan.backtest ?? proposal.backtest }]
 }))
 watch(previews, (next) => emit('preview', next), { immediate: true })
-const storageKey = computed(() => agentConversationKey(props.tenantId, props.auditCode))
+const storageKey = computed(() => props.run
+  ? agentRunConversationKey(props.tenantId, props.run.savedRunId)
+  : agentConversationKey(props.tenantId, props.auditCode ?? ''))
 const openQuestion = computed(() => {
   const last = messages.value[messages.value.length - 1]
   return last?.kind === 'ASSISTANT' ? last.question : null
@@ -268,6 +289,23 @@ async function reload(): Promise<void> {
   }
 }
 
+/** What the next message is about: the audit (and its open finding or statement), or the run (and its open record). */
+function scope(): Record<string, string> {
+  const run = props.run
+  if (run) {
+    return {
+      savedRunId: run.savedRunId,
+      ...(run.runResultId ? { runResultId: run.runResultId } : {}),
+      ...(run.recordKey && run.runResultId ? { recordKey: run.recordKey } : {}),
+    }
+  }
+  return {
+    auditCode: props.auditCode ?? '',
+    ...(props.findingId ? { findingId: props.findingId } : {}),
+    ...(props.statement ? { statement: props.statement } : {}),
+  }
+}
+
 async function send(text: string, typed = false): Promise<void> {
   const words = text.trim()
   if (!words || sending.value) return
@@ -284,9 +322,7 @@ async function send(text: string, typed = false): Promise<void> {
   try {
     const response = await agentFacade.sendAgentTurn({
       ...(conversationId.value ? { conversationId: conversationId.value } : {}),
-      auditCode: props.auditCode,
-      ...(props.findingId ? { findingId: props.findingId } : {}),
-      ...(props.statement ? { statement: props.statement } : {}),
+      ...scope(),
       text: words,
     }, abort.signal)
     if (response.conversationId) {

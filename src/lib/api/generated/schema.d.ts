@@ -4358,6 +4358,10 @@ export interface components {
         GetAgentConversationResult: {
             auditId?: string;
             findingId?: string;
+            /** @description DAR-UI-176. The run of a conversation started on a run results page. */
+            savedRunId?: string;
+            runResultId?: string;
+            recordKey?: string;
             /** @description {messageId, kind (USER or ASSISTANT), text, question} */
             messages?: unknown[];
             /** @description {proposalId, kind, status, statusMessage, provenanceStatus, blockedIds, backtest} */
@@ -4461,7 +4465,8 @@ export interface components {
             result: components["schemas"]["SendAgentQueryTurnResult"];
         };
         /**
-         * @description One message from the person about an audit, optionally with a finding open. The router splits it into
+         * @description One message from the person about an audit, optionally with a finding open, or (DAR-UI-176) from a run
+         *                 results page, optionally with a record open. The router splits it into
          *                 items; read questions are grounded and answered; cause and rule comments become one draft change (for a person to
          *                 approve with apply#AuditChange) or a staff ticket. Keys, secrets, emails and phones are masked before anything is
          *                 stored or sent. outcome: AGENT_OFF, AGENT_UNAVAILABLE, RATE_LIMITED, OVER_BUDGET, DECLINED, QUESTION, DONE,
@@ -4478,6 +4483,15 @@ export interface components {
             findingId?: string;
             /** @description DAR-BE-252. The statement code (e.g. R2) the panel is open on; the turn then carries the statement and a sample of its open Unexplained findings. */
             statement?: string;
+            /**
+             * @description DAR-UI-176. The run whose results page the panel is on, in place of an audit (never with
+             *                     auditId, auditCode, findingId or statement). The turn then has no audit: it reads the run and drafts only the run's own changes.
+             */
+            savedRunId?: string;
+            /** @description DAR-UI-176. The run result open on that page (the active tenant's, of that run). */
+            runResultId?: string;
+            /** @description DAR-UI-176. The record open in that result, as acknowledge#RunRecord names it; needs runResultId. */
+            recordKey?: string;
             text: string;
         };
         SendAgentTurnResult: {
