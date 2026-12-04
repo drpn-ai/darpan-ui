@@ -213,6 +213,16 @@ function orderLines(data: RawData): AuditRecordLine[] {
       itemType: shopifyLineType(line.isGiftCard, line.requiresShipping),
     }))
   }
+  // DAR-UI-174. A HotWax return's own items (the returns read keeps them always): what comes back, and how.
+  const returned = list('items')
+  if (returned && text(data, 'returnId')) {
+    return returned.map((item) => ({
+      id: text(item, 'returnItemSeqId') || null, sku: text(item, 'sku') || text(item, 'productId') || null, name: null,
+      quantity: (item.returnQuantity as number | string | null | undefined) ?? null,
+      status: statusWords(text(item, 'returnItemStatusId')) || null,
+      itemType: words(text(item, 'returnTypeId').replace(/^RTN_/, '')) || null,
+    }))
+  }
   const hotwax = list('orderItems')
   return (hotwax ?? []).map((item) => ({
     id: text(item, 'externalId') || text(item, 'orderItemSeqId') || null, sku: text(item, 'sku') || null, name: null,
@@ -302,6 +312,26 @@ function sameText(a: string, b: string): boolean {
   return norm(a) === norm(b)
 }
 
+/**
+ * DAR-UI-174 (Aditi 2026-12-04: "if no order then return data should be present"). A HotWax return whose read names no
+ * order (its items carry none: a blind return, a Happiness Guarantee draft with no items) says "None" once for the order,
+ * says when it holds no items, and keeps only what the return itself knows: a row its read left empty is dropped, as the
+ * order's rows (date, sales channel) cannot exist and a dash would read as a gap in the read. A read that
+ * is not a HotWax return's (no items list), or that names an order, keeps the standard rows.
+ */
+function orderlessReturnDetails(reads: RawData[], standard: RecordFact[]): RecordFact[] {
+  const read = reads.find((candidate) => Array.isArray(candidate.items) && text(candidate, 'returnId'))
+  if (!read || ['orderId', 'orderName', 'omsOrderName', 'orderDate'].some((field) => text(read, field))) return standard
+  const empty = (read.items as unknown[]).length === 0
+  return standard.flatMap((fact) => {
+    if (fact.label === 'Order') {
+      const none = { ...fact, value: 'None' }
+      return empty ? [none, { key: 'items', label: 'Items', value: 'None', status: '' }] : [none]
+    }
+    return fact.value === '—' ? [] : [fact]
+  })
+}
+
 /** DAR-UI-172. The card for one run record, in the audit card's order. */
 export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSystems, groupLabel: string): RunRecordCard {
   const rows = recordRows(runRecordRecords(row, systems))
@@ -324,7 +354,8 @@ export function runRecordCard(row: NormalizedDiffDetailRow, systems: RunRecordSy
   const orderName = orderNameOf(rows)
   const ownName = orderName && orderName !== recordId ? orderName : ''
   // Aditi 2026-12-03 ("basic order details missing"): each system's id the read carries closes the record's rows.
-  const details = [...typeDetails(rows, kind), ...rowSystemIds([row], recordId)]
+  const kindDetails = kind === 'Return' && !orderName ? orderlessReturnDetails(readsOf(row), typeDetails(rows, kind)) : typeDetails(rows, kind)
+  const details = [...kindDetails, ...rowSystemIds([row], recordId)]
   return {
     subject,
     // Aditi: "this header area is very repetitive". The audit's rule (DAR-UI-066): what the headline says, the label

@@ -34,6 +34,34 @@ describe('runRecordCard', () => {
     expect(named.details.map((fact) => fact.label)).not.toContain('Order')
   })
 
+  // DAR-UI-174 (Aditi 2026-12-04: "the order data is missing... if no order then return data should be present"). Gorjana
+  // RS_100519, Dec 3: HotWax returns 642480 (Happiness Guarantee, requested, no items) and 642418 (a blind replacement:
+  // one item, no order) belong to no order. The card says so once and shows the return's own facts, not four dashes.
+  it("shows a return's own facts when it belongs to no order", () => {
+    const empty = runRecordCard(row({ recordId: '642480', detailValue: {
+      returnId: '642480', statusId: 'RETURN_REQUESTED', returnDate: '2026-12-03T22:07:53.101Z', returnTotal: '0', currencyUomId: 'USD',
+      fromPartyId: 'HAPPINESS_GUARANTEE', returnFromAccount: 'HAPPINESS_GUARANTEE', items: [],
+    } }), SYSTEMS, 'Unexplained')
+    expect(empty.details.map((fact) => [fact.label, fact.value])).toEqual([
+      ['Order', 'None'], ['Items', 'None'], ['Channel', 'HAPPINESS_GUARANTEE'],
+    ])
+    expect(empty.lines).toEqual([])
+
+    const blind = runRecordCard(row({ recordId: '642418', detailValue: {
+      returnId: '642418', statusId: 'RETURN_COMPLETED', returnDate: '2026-12-03T19:24:11.287Z', returnTotal: '78', currencyUomId: 'USD',
+      customerName: 'Ada Lovelace',
+      items: [{ returnItemSeqId: '00001', productId: '11428', sku: 'GOR-NK-01', returnQuantity: '1', returnPrice: '78',
+        lineAmount: '78', returnReasonId: 'RTN_DMG_PLT', returnTypeId: 'RTN_REPLACE_EXACT', returnItemStatusId: 'RETURN_COMPLETED' }],
+    } }), SYSTEMS, 'Unexplained')
+    expect(blind.details.map((fact) => [fact.label, fact.value])).toEqual([['Order', 'None'], ['Customer', 'Ada Lovelace']])
+    expect(blind.lines).toEqual([{ key: '00001', label: 'GOR-NK-01', quantity: '1', itemType: 'Replace exact',
+      statuses: [{ system: 'HotWax', status: 'Completed' }] }])
+
+    // A return read that names its order keeps the order's rows (control).
+    const ordered = runRecordCard(row({ detailValue: { ...RETURN_READ, items: [] } }), SYSTEMS, 'Unexplained')
+    expect(ordered.details.map((fact) => fact.label)).toEqual(['Order', 'Customer', 'Order date', 'Sales channel', 'Channel'])
+  })
+
   it('heads a record with the conclusion that names it', () => {
     const card = runRecordCard(row({ detailValue: RETURN_READ, conclusion: { code: 'DC_PULLBACK', label: 'DC pullback', systems: [], checks: [], question: null } }), SYSTEMS, 'DC pullback')
     expect(card.lead).toBe('DC pullback')
