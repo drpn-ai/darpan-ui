@@ -252,7 +252,7 @@
             <span v-if="conclusionsEnabled && record.row.conclusion" class="run-row-sub" data-testid="diff-details-conclusion">{{ record.row.conclusion.label }}</span>
             <span v-else-if="record.row.contradictionBrief" class="run-row-sub" data-testid="diff-details-brief">{{ record.row.contradictionBrief }}</span>
             <span v-if="pulseFlagFor(record.row.recordId)" class="run-row-sub" data-testid="diff-details-pulse-mark">{{ pulseMark(record.row.recordId) }}</span>
-            <!-- DAR-BE-450. As an acknowledged audit row: who, when and the note's first line. -->
+            <!-- DAR-BE-450. As an acknowledged audit row: who acknowledged it (DAR-UI-175). -->
             <span v-if="record.row.acknowledgement" class="run-row-sub" data-testid="diff-details-ack-mark">{{ ackRowLine(record.row.acknowledgement) }}</span>
           </button>
           <div v-if="recordRows.length === 0" data-testid="diff-details-empty" class="run-empty">{{ diffDetailsEmptyMessage }}</div>
@@ -486,7 +486,6 @@ import type {
   RunRecordAcknowledgement,
   SavedRunSummary,
 } from '../../lib/api/types'
-import { shortDate } from '../../lib/auditReport'
 import { usePermissionsStore } from '../../stores/permissions'
 import { isActiveRunStatus, useRunResultsStore } from '../../stores/runResults'
 import { formatRunStepDuration, normalizeDisplayText } from '../../lib/reconciliationDisplay'
@@ -1118,8 +1117,9 @@ const activeRecord = computed<RecordListRow | null>(() =>
 // DAR-BE-450. Acknowledge a record on the saved run, or reopen it. The row and the pills move when the save lands; the
 // list keeps the row until the next read, so the record on screen does not vanish from under the person.
 const ackError = ref('')
+// DAR-UI-175 (Aditi 2026-12-04: "just keep the name"): as the audit's row, who acknowledged it; the card has the rest.
 function ackRowLine(ack: RunRecordAcknowledgement): string {
-  return [ack.by.label || ack.by.id, shortDate(ack.at.slice(0, 10)), (ack.note ?? '').split('\n')[0]!.trim()].filter(Boolean).join(' · ')
+  return ack.by.label || ack.by.id
 }
 watch(() => activeRecord.value?.row.rowKey, () => { ackError.value = '' })
 async function acknowledgeRecord(recordId: string, note: string, remind: boolean): Promise<void> {
@@ -1567,6 +1567,8 @@ watch(savedRunRow, () => {
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--border-soft);
+  /* A list row is a ruled line, not a button: square, or the global button radius curves the picked fill and the rule. */
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   font: inherit;

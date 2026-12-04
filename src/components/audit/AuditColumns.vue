@@ -724,8 +724,9 @@ const agentCard = computed<AgentFindingCard | null>(() => {
 function rowAcknowledged(item: AuditFindingSummary): boolean {
   return item.state === 'open' && Boolean(item.acknowledgement && !item.acknowledgement.reminded)
 }
+// DAR-UI-175 (Aditi 2026-12-04: "just keep the name"): a list row names who acknowledged it; the card has when and the note.
 function ackRowLine(ack: AuditAcknowledgement): string {
-  return [ackWho(ack), shortDate(ack.at.slice(0, 10)), (ack.note ?? '').split('\n')[0]!.trim()].filter(Boolean).join(' · ')
+  return ackWho(ack)
 }
 function statementText(id: string): string {
   return findStatement(props.report, id)?.statement.text ?? ''
@@ -915,6 +916,8 @@ function statementText(id: string): string {
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--border-soft);
+  /* A list row is a ruled line, not a button: square, or the global button radius curves the picked fill and the rule. */
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -1006,6 +1009,7 @@ function statementText(id: string): string {
   width: 100%;
   border: 0;
   border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
   background: transparent;
   font-family: inherit;
   text-align: left;

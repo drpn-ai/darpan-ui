@@ -294,11 +294,11 @@ describe('AuditColumns acknowledgement', () => {
     expect(w.find('[data-testid="audit-ack-reopen"]').exists()).toBe(false)
   })
 
-  it('names who, when and the note\'s first line on an acknowledged list row', () => {
+  it('names only who acknowledged it on an acknowledged list row', () => {
     const w = mountColumns(ACK)
     const row = w.get('[data-testid="audit-finding-row"]')
     expect(row.text()).toContain('Acknowledged')
-    expect(row.get('[data-testid="audit-finding-ack"]').text()).toBe('Sam R. · Oct 3 · Refunded in Shopify')
+    expect(row.get('[data-testid="audit-finding-ack"]').text()).toBe('Sam R.')
   })
 
   // Review I1. Focus never falls to the page: Esc hands it back to the trigger, a save to the pencil, a reopen to the icon.

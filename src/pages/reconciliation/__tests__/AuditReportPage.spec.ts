@@ -1327,7 +1327,7 @@ describe('AuditReportPage', () => {
     await openCauses(w)
     expect(f.getAuditFindingsByOrder.mock.calls.length).toBe(reads + 1)
     expect(w.get('[data-testid="audit-finding-row"]').text()).toContain('Acknowledged')
-    expect(w.get('[data-testid="audit-finding-ack"]').text()).toBe('Sam R. · Oct 8 · Refunded')
+    expect(w.get('[data-testid="audit-finding-ack"]').text()).toBe('Sam R.')
   })
 
   // DAR-BE-292 (Aditi's permissions sheet): only editors and tenant admins talk to the agent, so no one else gets the tab.

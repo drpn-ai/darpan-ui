@@ -738,7 +738,7 @@ describe('ReconciliationRunResultPage', () => {
       const recordId = acknowledgeRunRecord.mock.calls[0]![1] as string
       expect(acknowledgeRunRecord).toHaveBeenCalledWith('RS_ORDER_CSV', recordId, 'known', true)
       expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Acknowledged')
-      expect(wrapper.get('[data-testid="diff-details-ack-mark"]').text()).toBe('Minji Park · Dec 3 · known')
+      expect(wrapper.get('[data-testid="diff-details-ack-mark"]').text()).toBe('Minji Park')
       expect(wrapper.get('[data-testid="run-state-acknowledged"]').text()).toBe('1 acknowledged')
 
       await wrapper.get('[data-testid="run-record-ack-reopen"]').trigger('click')
