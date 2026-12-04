@@ -172,7 +172,7 @@ Firebase uses the `darpan` project alias for project `darpan-fa2aa`. `firebase.j
 | Target | Site | App host | Predeploy build | Env file | API |
 | --- | --- | --- | --- | --- | --- |
 | `prod` | `hc-darpan` | `app.drpn.ai` | `npm run build` (type-check + build) | `.env.production` (gitignored) | `https://api.drpn.ai` |
-| `uat` | `hc-darpan-uat` | `app-uat.drpn.ai` | `npm run build:firebase` (no type-check) | `.env.firebase` (tracked) | `https://api-uat.drpn.ai` |
+| `uat` | `hc-darpan-uat` | `app-uat.drpn.ai` | `npm run build:firebase` (no type-check) | `.env.firebase` (tracked) | `https://uat-aws.drpn.ai` |
 | `sm-darpan` | `sm-darpan` | dedicated instance | `npm run build:sm-darpan` (no type-check) | `.env.sm-darpan` (tracked) | `https://sm-darpan-maarg.hotwax.io` |
 
 Deploy one target at a time:

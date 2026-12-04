@@ -49,7 +49,7 @@ form-action 'self';
 | Target | `connect-src` |
 | --- | --- |
 | `prod` | `'self' https://api.drpn.ai` |
-| `uat` | `'self' https://api-uat.drpn.ai` |
+| `uat` | `'self' https://uat-aws.drpn.ai` |
 | `sm-darpan` | `'self' https://sm-darpan-maarg.hotwax.io` |
 
 When a target changes its API host, update that target's

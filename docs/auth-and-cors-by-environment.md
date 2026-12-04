@@ -27,7 +27,7 @@ channel for non-browser callers (curl, integrations).
 | --- | --- | --- | --- | --- |
 | Local dev | `npm run dev` / `.env` (optional) | `localhost:8080` via the Vite proxy | header (default `false`) | no TLS, same-origin proxy |
 | Prod | `hosting:prod`, `npm run build`, `.env.production` (gitignored) | `https://api.drpn.ai` | cookie (`true`) | the prod backend allowlist is exact (no `*`), so credentialed CORS works |
-| UAT | `hosting:uat`, `npm run build:firebase`, `.env.firebase` | `https://api-uat.drpn.ai` | header (`false`) | the UAT ingress rewrites `Access-Control-Allow-Origin` to `*`, so credentialed requests cannot connect |
+| UAT | `hosting:uat`, `npm run build:firebase`, `.env.firebase` | `https://uat-aws.drpn.ai` | cookie (`true`) | Darpan's own AWS stack `darpan-uat` (since 2026-12-04); its ALB passes the per-origin `Access-Control-Allow-Origin` through |
 | sm-darpan | `hosting:sm-darpan`, `npm run build:sm-darpan`, `.env.sm-darpan` | `https://sm-darpan-maarg.hotwax.io` | header (`false`) | same ingress behaviour as UAT |
 | GitHub Pages | `deploy-pages.yml` | from repo/environment variables | header (unset) | preview only; not a supported user host |
 
@@ -39,8 +39,9 @@ channel for non-browser callers (curl, integrations).
 - The backend origin allowlist is `webapp_allow_origins` in `MoquiProductionConf.xml`, overridden at
   boot from `Moqui_WEBAPP_ALLOW_ORIGINS` by the container entrypoint (darpan-docker-config).
 - The prod image (`docker/prod/Dockerfile`) ships an exact list of app origins.
-- The UAT image (`docker/Dockerfile`) prepends `*` to that list. This is a temporary posture from
-  2026-07-02 that matches the UAT ingress behaviour above.
+- The UAT image (`docker/Dockerfile`) prepends `*` to that list, a 2026-07-02 posture for HotWax's old UAT
+  ingress. On the AWS UAT stack the `AllowOrigins` parameter replaces the image's list entirely (no `*`), so
+  cookie mode is safe there.
 - The `darpan_login_key` cookie is issued `SameSite=Lax`, and `SameSite=None; Secure` only when the
   request's `Origin` host differs from the API host over HTTPS (`AuthSessionSupport.resolveCookieSameSite`).
   Both Dockerfiles also switch the framework's own cookies to `SameSite=None` at build time.
