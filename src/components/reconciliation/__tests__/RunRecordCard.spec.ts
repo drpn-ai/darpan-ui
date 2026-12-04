@@ -97,7 +97,10 @@ describe('RunRecordCard', () => {
       expect(wrapper.get('[data-testid="run-record-state"]').text()).toBe('Acknowledged')
       expect(wrapper.find('[data-testid="run-record-acknowledge"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="run-record-ack-line"]').text()).toBe('Minji Park · Dec 3 · until Dec 8')
-      expect(wrapper.get('[data-testid="run-record-ack-note"]').text()).toBe('known: import paused\nsecond line')
+      // DAR-UI-175: a paragraph per line, a leading "Word:" lifted into its label.
+      const paras = wrapper.findAll('[data-testid="run-record-ack-para"]')
+      expect(paras.map((para) => para.find('.micro-label').exists() ? para.get('.micro-label').text() : null)).toEqual(['known', null])
+      expect(paras.map((para) => para.get('p').text())).toEqual(['Import paused', 'second line'])
       expect(wrapper.find('[data-testid="run-record-ack-edit"]').exists()).toBe(true)
       await wrapper.get('[data-testid="run-record-ack-reopen"]').trigger('click')
       expect(wrapper.emitted('reopen')).toHaveLength(1)

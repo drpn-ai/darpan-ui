@@ -31,7 +31,7 @@
          and when line; the line opens the note. -->
     <div v-if="canAcknowledge && acknowledgement" class="run-record-ack" data-testid="run-record-ack-card">
       <div class="run-record-head">
-        <button v-if="acknowledgement.note" type="button" class="run-record-ack-toggle run-record-sub" :aria-expanded="ackOpen" aria-controls="run-record-ack-note" data-testid="run-record-ack-toggle" @click="ackOpen = !ackOpen">
+        <button v-if="ackParagraphs.length" type="button" class="run-record-ack-toggle run-record-sub" :aria-expanded="ackOpen" aria-controls="run-record-ack-note" data-testid="run-record-ack-toggle" @click="ackOpen = !ackOpen">
           <AppIcon name="chevronDown" class="run-record-ack-chevron" />
           <span data-testid="run-record-ack-line">{{ ackLine }}</span>
         </button>
@@ -50,7 +50,12 @@
           <button type="button" class="run-record-text-action" data-testid="run-record-ack-reopen" @click="reopenAck">Reopen</button>
         </span>
       </div>
-      <p v-if="acknowledgement.note" v-show="ackOpen" id="run-record-ack-note" class="run-record-ack-note" data-testid="run-record-ack-note">{{ acknowledgement.note }}</p>
+      <div v-if="ackParagraphs.length" v-show="ackOpen" id="run-record-ack-note" class="run-record-ack-note" data-testid="run-record-ack-note">
+        <div v-for="(para, index) in ackParagraphs" :key="index" class="run-record-ack-para" data-testid="run-record-ack-para">
+          <span v-if="para.label" class="micro-label run-record-ack-label">{{ para.label }}</span>
+          <p>{{ para.text }}</p>
+        </div>
+      </div>
     </div>
     <InlineValidation v-if="ackError" tone="error" :message="ackError" data-testid="run-record-ack-error" />
     <p class="micro-label run-record-eyebrow" data-testid="run-record-eyebrow">{{ card.eyebrow }}</p>
@@ -110,7 +115,7 @@ import JsonCollapseViewer from '../ui/JsonCollapseViewer.vue'
 import StaticFactStrip from '../ui/StaticFactStrip.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
 import { vExplain } from '../../directives/vExplain'
-import { findingStateBadge, shortDate } from '../../lib/auditReport'
+import { ackNoteParagraphs, findingStateBadge, shortDate } from '../../lib/auditReport'
 import type { RunConclusion, RunRecordAcknowledgement } from '../../lib/api/types'
 import { isJsonCollapseValue, stringifyDiffJson } from '../../lib/runResultDiffDetails'
 import type { RunRecordCard } from '../../lib/runRecordCard'
@@ -140,6 +145,7 @@ const ackEditing = ref<'new' | 'edit' | null>(null)
 // DAR-UI-175. The acknowledgement's note, folded until its line is clicked; another record starts folded.
 const ackOpen = ref(false)
 watch(() => props.card, () => { ackEditing.value = null; ackOpen.value = false })
+const ackParagraphs = computed(() => ackNoteParagraphs(props.acknowledgement?.note))
 function toggleAck(kind: 'new' | 'edit'): void {
   ackEditing.value = ackEditing.value === kind ? null : kind
 }
@@ -229,10 +235,28 @@ const evidenceFailed = computed(() => (props.conclusion?.checks ?? []).some((che
   transform: rotate(-90deg);
 }
 
+/* DAR-UI-175 (Aditi 2026-12-04 picked D with C's colour): open, the note reads as paragraphs in the muted grey, each
+   leading "Word:" a micro label a step dimmer above its text, so a long note sits under the finding, not over it. */
 .run-record-ack-note {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.run-record-ack-para {
+  display: grid;
+  gap: var(--space-00);
+}
+
+.run-record-ack-para p {
   margin: 0;
-  white-space: pre-line;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.run-record-ack-label {
+  color: var(--text-dim);
 }
 
 .run-record-sub {

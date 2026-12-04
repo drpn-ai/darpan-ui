@@ -24,7 +24,7 @@
          DAR-UI-175: folded to that line; the line opens the note. -->
     <div v-if="acknowledgement && findingDoc.finding.status.state === 'open'" class="audit-ack-card" data-testid="audit-ack-card">
       <div class="audit-detail-head">
-        <button v-if="acknowledgement.note" type="button" class="audit-ack-toggle audit-row-sub" :aria-expanded="ackOpen" aria-controls="audit-ack-note" data-testid="audit-ack-toggle" @click="ackOpen = !ackOpen">
+        <button v-if="ackParagraphs.length" type="button" class="audit-ack-toggle audit-row-sub" :aria-expanded="ackOpen" aria-controls="audit-ack-note" data-testid="audit-ack-toggle" @click="ackOpen = !ackOpen">
           <AppIcon name="chevronDown" class="audit-ack-chevron" />
           <span>{{ ackCardLine }}</span>
         </button>
@@ -34,7 +34,12 @@
           <button v-if="!acknowledgement.reminded" type="button" class="audit-more" data-testid="audit-ack-reopen" @click="reopenAck">Reopen</button>
         </span>
       </div>
-      <p v-if="acknowledgement.note" v-show="ackOpen" id="audit-ack-note" class="audit-body audit-ack-note" data-testid="audit-ack-note">{{ acknowledgement.note }}</p>
+      <div v-if="ackParagraphs.length" v-show="ackOpen" id="audit-ack-note" class="audit-ack-note" data-testid="audit-ack-note">
+        <div v-for="(para, index) in ackParagraphs" :key="index" class="audit-ack-para" data-testid="audit-ack-para">
+          <span v-if="para.label" class="micro-label audit-ack-label">{{ para.label }}</span>
+          <p>{{ para.text }}</p>
+        </div>
+      </div>
     </div>
     <!-- DAR-UI-155. A save the backend refused: the row is back as it was, and this says why. -->
     <InlineValidation v-if="ackError" tone="error" :message="ackError" data-testid="audit-ack-error" />
@@ -205,7 +210,7 @@ import AuditAcknowledgePopover from './AuditAcknowledgePopover.vue'
 import AuditFeedbackBubble from './AuditFeedbackBubble.vue'
 import { lineFulfillments, lineLocation, lineWhy, useFindingDetail } from '../../composables/useFindingDetail'
 import type { AuditAcknowledgement, AuditFindingDocument, AuditFindingSummary, AuditStatement, AuditWaitingFinding } from '../../lib/api/auditTypes'
-import { eventLabel, shortDate } from '../../lib/auditReport'
+import { ackNoteParagraphs, eventLabel, shortDate } from '../../lib/auditReport'
 import { lineLabel, otherLineLabel, otherLineWhy } from '../../lib/auditColumns'
 
 // DAR-UI-065/081, split out of AuditColumns by DAR-UI-165 (the mascot now reads anchors from nested components). The
@@ -259,6 +264,7 @@ const ackEditing = ref<'new' | 'edit' | null>(null)
 // DAR-UI-175. The acknowledgement's note, folded until its line is clicked; another finding starts folded.
 const ackOpen = ref(false)
 watch(() => props.finding, () => { ackEditing.value = null; ackOpen.value = false })
+const ackParagraphs = computed(() => ackNoteParagraphs(props.acknowledgement?.note))
 function toggleAck(kind: 'new' | 'edit'): void {
   ackEditing.value = ackEditing.value === kind ? null : kind
 }
@@ -421,9 +427,28 @@ function reopenAck(): void {
   transform: rotate(-90deg);
 }
 
+/* DAR-UI-175 (Aditi 2026-12-04 picked D with C's colour): open, the note reads as paragraphs in the muted grey, each
+   leading "Word:" a micro label a step dimmer above its text, so a long note sits under the finding, not over it. */
 .audit-ack-note {
-  white-space: pre-line;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.audit-ack-para {
+  display: grid;
+  gap: var(--space-00);
+}
+
+.audit-ack-para p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.audit-ack-label {
+  color: var(--text-dim);
 }
 
 .audit-detail-head .micro-label {

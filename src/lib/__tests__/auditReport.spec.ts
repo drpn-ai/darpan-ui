@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basicFacts, checkStatusBadge, eventLabel, findingStateBadge, heldChain, orderLineRows, orderNameOf, periodOptions, recordDetails, recordKind, typeDetails, recordLabel, recordRows, recordTypeLabel, shortDate, shortRange, splitHeadline, systemLabel } from '../auditReport'
+import { ackNoteParagraphs, basicFacts, checkStatusBadge, eventLabel, findingStateBadge, heldChain, orderLineRows, orderNameOf, periodOptions, recordDetails, recordKind, typeDetails, recordLabel, recordRows, recordTypeLabel, shortDate, shortRange, splitHeadline, systemLabel } from '../auditReport'
 
 // DAR-UI-058. The audit view's words for the report JSON's codes, and rows for its keyed objects.
 describe('auditReport', () => {
@@ -266,5 +266,41 @@ describe('auditReport', () => {
     expect(orderLineRows(rows, ['OMS', 'NetSuite']).map((line) => [line.key, line.statuses.map((x) => x.system)])).toEqual([
       ['71', ['HotWax']], ['00103', ['HotWax']],
     ])
+  })
+})
+
+// DAR-UI-175 (Aditi 2026-12-04: "the note is very big and overwhelming", picked D with C's muted colour): an open
+// acknowledgement note reads as paragraphs, and a paragraph's leading "Word:" stands above it as a label.
+describe('ackNoteParagraphs', () => {
+  it('makes each line a paragraph and drops blank ones', () => {
+    expect(ackNoteParagraphs('Refunded in Shopify\n\n  NetSuite catches up on the 12th  \n')).toEqual([
+      { label: null, text: 'Refunded in Shopify' },
+      { label: null, text: 'NetSuite catches up on the 12th' },
+    ])
+  })
+
+  it('lifts a short leading word and colon into a label and capitalises what follows', () => {
+    expect(ackNoteParagraphs('Return M295303 is synced, checked 3 Dec.\nReason: the feed runs once a day.')).toEqual([
+      { label: null, text: 'Return M295303 is synced, checked 3 Dec.' },
+      { label: 'Reason', text: 'The feed runs once a day.' },
+    ])
+    expect(ackNoteParagraphs('next step: ask HotWax')).toEqual([{ label: 'next step', text: 'Ask HotWax' }])
+  })
+
+  it('keeps a colon that is not a leading label inside the text', () => {
+    // Mid-sentence, after an id or a number, in a link, or a label of more than three words.
+    for (const line of [
+      'NetSuite rejected the RMA ("invalid reference"; OMS log: "Unable to resolve")',
+      'SO1545178: shipped late',
+      'Checked at 3:24 AM PST',
+      'https://app.drpn.ai/audit',
+      'The order was not yet fulfilled: see the run',
+    ]) expect(ackNoteParagraphs(line)).toEqual([{ label: null, text: line }])
+  })
+
+  it('leaves a label with nothing after it as plain text, and an empty note as no paragraphs', () => {
+    expect(ackNoteParagraphs('Reason:')).toEqual([{ label: null, text: 'Reason:' }])
+    expect(ackNoteParagraphs('   \n ')).toEqual([])
+    expect(ackNoteParagraphs(null)).toEqual([])
   })
 })

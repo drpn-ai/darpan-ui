@@ -358,6 +358,24 @@ export function periodOptions(period: string | null | undefined, date?: string |
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** DAR-UI-066. "Oct 22" for a day, "Oct 22, 07:28" for an instant: the tenant's wall clock as written, no offset. */
+/** DAR-UI-175. One paragraph of an open acknowledgement note; a leading "Word:" stands above it as its label. */
+export interface AckNoteParagraph {
+  label: string | null
+  text: string
+}
+
+// One to three plain words, then a colon and a space: "Reason: ...". An id, a time or a link never matches.
+const ACK_NOTE_LABEL = /^([A-Za-z]+(?: [A-Za-z]+){0,2}):\s+(\S.*)$/
+
+/** DAR-UI-175. A note as paragraphs, one per non-blank line, each with its leading label lifted out. */
+export function ackNoteParagraphs(note: string | null | undefined): AckNoteParagraph[] {
+  return (note ?? '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [, label, rest] = ACK_NOTE_LABEL.exec(line) ?? []
+    if (!label || !rest || label.length > 24) return { label: null, text: line }
+    return { label, text: rest.charAt(0).toUpperCase() + rest.slice(1) }
+  })
+}
+
 export function shortDate(text: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(text ?? '')
   if (!match) return text ?? ''

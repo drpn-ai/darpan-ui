@@ -241,7 +241,7 @@ describe('AuditColumns acknowledgement', () => {
     const card = w.get('[data-testid="audit-ack-card"]')
     expect(card.text()).toContain('Sam R.')
     expect(card.text()).toContain('Oct 3')
-    expect(card.get('[data-testid="audit-ack-note"]').text()).toBe(ACK.note)
+    expect(card.findAll('[data-testid="audit-ack-para"]').map((para) => para.text())).toEqual((ACK.note ?? '').split('\n'))
 
     await card.get(PENCIL).trigger('click')
     expect((w.get('[data-testid="audit-ack-note-input"]').element as HTMLTextAreaElement).value).toBe(ACK.note)
@@ -270,6 +270,15 @@ describe('AuditColumns acknowledgement', () => {
     expect(w.get('[data-testid="audit-ack-note"]').isVisible()).toBe(false)
   })
 
+  // DAR-UI-175: open, a note reads as paragraphs and a leading "Reason:" stands above its text as a label.
+  it('shows an acknowledgement note as paragraphs with a leading label lifted out', async () => {
+    const w = mountColumns({ ...ACK, note: 'Synced to NetSuite on Dec 3\n\nReason: the feed runs once a day' })
+    await w.get('[data-testid="audit-ack-toggle"]').trigger('click')
+    const paras = w.findAll('[data-testid="audit-ack-para"]')
+    expect(paras.map((para) => para.find('.micro-label').exists() ? para.get('.micro-label').text() : null)).toEqual([null, 'Reason'])
+    expect(paras.map((para) => para.get('p').text())).toEqual(['Synced to NetSuite on Dec 3', 'The feed runs once a day'])
+  })
+
   // T10-M1. Days count to the tenant's today: 03:00 UTC on Oct 10 is Oct 9 in Los Angeles, 6 days after Oct 3 (the
   // report's morning, Oct 8, would say 5; UTC would say 7).
   it('keeps a reminded finding open, says how long ago and offers Acknowledge again', async () => {
@@ -279,7 +288,7 @@ describe('AuditColumns acknowledgement', () => {
     vi.useRealTimers()
     expect(w.get('.audit-col--detail .status-badge').text()).toBe('Open')
     expect(w.get('[data-testid="audit-ack-card"]').text()).toContain('Acknowledged 6 days ago by Sam R., still open')
-    expect(w.get('[data-testid="audit-ack-note"]').text()).toBe(ACK.note)
+    expect(w.findAll('[data-testid="audit-ack-para"]').map((para) => para.text())).toEqual((ACK.note ?? '').split('\n'))
     expect(w.find(ICON).exists()).toBe(true)
     expect(w.find(PENCIL).exists()).toBe(true)
     expect(w.find('[data-testid="audit-ack-reopen"]').exists()).toBe(false)
