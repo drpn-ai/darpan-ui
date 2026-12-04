@@ -27,10 +27,15 @@
         />
       </span>
     </div>
-    <!-- Who acknowledged it and when, the pencil that changes it, Reopen, and the note. -->
+    <!-- Who acknowledged it and when, the pencil that changes it, Reopen, and the note. DAR-UI-175: folded to the who
+         and when line; the line opens the note. -->
     <div v-if="canAcknowledge && acknowledgement" class="run-record-ack" data-testid="run-record-ack-card">
       <div class="run-record-head">
-        <span class="run-record-sub" data-testid="run-record-ack-line">{{ ackLine }}</span>
+        <button v-if="acknowledgement.note" type="button" class="run-record-ack-toggle run-record-sub" :aria-expanded="ackOpen" aria-controls="run-record-ack-note" data-testid="run-record-ack-toggle" @click="ackOpen = !ackOpen">
+          <AppIcon name="chevronDown" class="run-record-ack-chevron" />
+          <span data-testid="run-record-ack-line">{{ ackLine }}</span>
+        </button>
+        <span v-else class="run-record-sub" data-testid="run-record-ack-line">{{ ackLine }}</span>
         <span class="run-record-head-end">
           <AuditAcknowledgePopover
             ref="ackEdit"
@@ -45,7 +50,7 @@
           <button type="button" class="run-record-text-action" data-testid="run-record-ack-reopen" @click="reopenAck">Reopen</button>
         </span>
       </div>
-      <p v-if="acknowledgement.note" class="run-record-ack-note" data-testid="run-record-ack-note">{{ acknowledgement.note }}</p>
+      <p v-if="acknowledgement.note" v-show="ackOpen" id="run-record-ack-note" class="run-record-ack-note" data-testid="run-record-ack-note">{{ acknowledgement.note }}</p>
     </div>
     <InlineValidation v-if="ackError" tone="error" :message="ackError" data-testid="run-record-ack-error" />
     <p class="micro-label run-record-eyebrow" data-testid="run-record-eyebrow">{{ card.eyebrow }}</p>
@@ -99,6 +104,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import AuditAcknowledgePopover from '../audit/AuditAcknowledgePopover.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import InlineValidation from '../ui/InlineValidation.vue'
 import JsonCollapseViewer from '../ui/JsonCollapseViewer.vue'
 import StaticFactStrip from '../ui/StaticFactStrip.vue'
@@ -131,7 +137,9 @@ const emit = defineEmits<{
 
 // The audit's popover, opened from the Acknowledge icon or the pencil; one open at a time, closed on another record.
 const ackEditing = ref<'new' | 'edit' | null>(null)
-watch(() => props.card, () => { ackEditing.value = null })
+// DAR-UI-175. The acknowledgement's note, folded until its line is clicked; another record starts folded.
+const ackOpen = ref(false)
+watch(() => props.card, () => { ackEditing.value = null; ackOpen.value = false })
 function toggleAck(kind: 'new' | 'edit'): void {
   ackEditing.value = ackEditing.value === kind ? null : kind
 }
@@ -192,6 +200,33 @@ const evidenceFailed = computed(() => (props.conclusion?.checks ?? []).some((che
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+
+/* DAR-UI-175. As the audit card's fold (AuditFindingDetail .audit-ack-toggle). */
+.run-record-ack-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-record-ack-toggle:hover {
+  color: var(--text-soft);
+}
+
+.run-record-ack-chevron {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.run-record-ack-toggle[aria-expanded='false'] .run-record-ack-chevron {
+  transform: rotate(-90deg);
 }
 
 .run-record-ack-note {

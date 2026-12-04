@@ -20,16 +20,21 @@
       </span>
     </div>
 
-    <!-- DAR-UI-144. The row's acknowledgement: who and when, or how long ago once its reminder brought it back. -->
+    <!-- DAR-UI-144. The row's acknowledgement: who and when, or how long ago once its reminder brought it back.
+         DAR-UI-175: folded to that line; the line opens the note. -->
     <div v-if="acknowledgement && findingDoc.finding.status.state === 'open'" class="audit-ack-card" data-testid="audit-ack-card">
       <div class="audit-detail-head">
-        <span class="audit-row-sub">{{ ackCardLine }}</span>
+        <button v-if="acknowledgement.note" type="button" class="audit-ack-toggle audit-row-sub" :aria-expanded="ackOpen" aria-controls="audit-ack-note" data-testid="audit-ack-toggle" @click="ackOpen = !ackOpen">
+          <AppIcon name="chevronDown" class="audit-ack-chevron" />
+          <span>{{ ackCardLine }}</span>
+        </button>
+        <span v-else class="audit-row-sub">{{ ackCardLine }}</span>
         <span class="audit-col-head-end">
           <AuditAcknowledgePopover ref="ackEdit" test-id="audit-ack-edit" :initial="acknowledgement" :remind-days="remindDays" :open="ackEditing === 'edit'" @toggle="toggleAck('edit')" @submit="(note: string, remind: boolean) => submitAck('edit', note, remind)" @close="ackEditing = null" />
           <button v-if="!acknowledgement.reminded" type="button" class="audit-more" data-testid="audit-ack-reopen" @click="reopenAck">Reopen</button>
         </span>
       </div>
-      <p v-if="acknowledgement.note" class="audit-body audit-ack-note" data-testid="audit-ack-note">{{ acknowledgement.note }}</p>
+      <p v-if="acknowledgement.note" v-show="ackOpen" id="audit-ack-note" class="audit-body audit-ack-note" data-testid="audit-ack-note">{{ acknowledgement.note }}</p>
     </div>
     <!-- DAR-UI-155. A save the backend refused: the row is back as it was, and this says why. -->
     <InlineValidation v-if="ackError" tone="error" :message="ackError" data-testid="audit-ack-error" />
@@ -251,7 +256,9 @@ const {
 })
 
 const ackEditing = ref<'new' | 'edit' | null>(null)
-watch(() => props.finding, () => { ackEditing.value = null })
+// DAR-UI-175. The acknowledgement's note, folded until its line is clicked; another finding starts folded.
+const ackOpen = ref(false)
+watch(() => props.finding, () => { ackEditing.value = null; ackOpen.value = false })
 function toggleAck(kind: 'new' | 'edit'): void {
   ackEditing.value = ackEditing.value === kind ? null : kind
 }
@@ -385,6 +392,33 @@ function reopenAck(): void {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+
+/* DAR-UI-175. The who-and-when line opens the note: the group toggle's look (AuditColumns .audit-group-toggle), no tween. */
+.audit-ack-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit-ack-toggle:hover {
+  color: var(--text-soft);
+}
+
+.audit-ack-chevron {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.audit-ack-toggle[aria-expanded='false'] .audit-ack-chevron {
+  transform: rotate(-90deg);
 }
 
 .audit-ack-note {

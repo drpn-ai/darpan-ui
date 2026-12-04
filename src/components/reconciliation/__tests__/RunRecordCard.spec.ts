@@ -103,6 +103,27 @@ describe('RunRecordCard', () => {
       expect(wrapper.emitted('reopen')).toHaveLength(1)
     })
 
+    // DAR-UI-175 (Aditi 2026-12-04: "make the acknowledgements box collapsable.. show only name and date"): folded to its
+    // line; the line opens the note and closes it again, and another record starts folded.
+    it('folds the note under the who and when line until the line is clicked', async () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, canAcknowledge: true, acknowledgement: ack }, attachTo: document.body })
+      const toggle = wrapper.get('[data-testid="run-record-ack-toggle"]')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(wrapper.get('[data-testid="run-record-ack-note"]').isVisible()).toBe(false)
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get('[data-testid="run-record-ack-note"]').isVisible()).toBe(true)
+      await wrapper.setProps({ card: { ...card, subject: 'Order EX-3306' } })
+      expect(wrapper.get('[data-testid="run-record-ack-note"]').isVisible()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('has nothing to fold when the acknowledgement carries no note', () => {
+      const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, canAcknowledge: true, acknowledgement: { ...ack, note: null } } })
+      expect(wrapper.get('[data-testid="run-record-ack-line"]').text()).toBe('Minji Park · Dec 3 · until Dec 8')
+      expect(wrapper.find('[data-testid="run-record-ack-toggle"]').exists()).toBe(false)
+    })
+
     it('shows no state, icon or note against a backend that keeps no acknowledgements', () => {
       const wrapper = mount(RunRecordCard, { props: { card, rawValue: null, acknowledgement: ack } })
       expect(wrapper.find('[data-testid="run-record-state"]').exists()).toBe(false)

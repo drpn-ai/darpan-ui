@@ -255,6 +255,21 @@ describe('AuditColumns acknowledgement', () => {
     expect(w.emitted('acknowledged')).toEqual([['F-1', 1]])
   })
 
+  // DAR-UI-175 (Aditi 2026-12-04: "make the acknowledgements box collapsable.. show only name and date"): folded to its
+  // line; the line opens the note and closes it again.
+  it('folds the acknowledgement note under the who and when line until the line is clicked', async () => {
+    const w = mountColumns(ACK)
+    const toggle = w.get('[data-testid="audit-ack-toggle"]')
+    expect(toggle.text()).toContain('Sam R.')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(w.get('[data-testid="audit-ack-note"]').isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(w.get('[data-testid="audit-ack-note"]').isVisible()).toBe(true)
+    await toggle.trigger('click')
+    expect(w.get('[data-testid="audit-ack-note"]').isVisible()).toBe(false)
+  })
+
   // T10-M1. Days count to the tenant's today: 03:00 UTC on Oct 10 is Oct 9 in Los Angeles, 6 days after Oct 3 (the
   // report's morning, Oct 8, would say 5; UTC would say 7).
   it('keeps a reminded finding open, says how long ago and offers Acknowledge again', async () => {
