@@ -486,7 +486,7 @@ function normalizeEnvelope(result: unknown): Pick<ApiEnvelope, 'ok' | 'errors'> 
   }
 }
 
-function isAuthRequiredMessage(message: string | null | undefined): boolean {
+export function isAuthRequiredMessage(message: string | null | undefined): boolean {
   if (!message) return false
   const normalized = message.toLowerCase()
   return (

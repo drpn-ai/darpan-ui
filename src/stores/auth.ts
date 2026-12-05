@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { RouteLocationRaw } from 'vue-router'
-import { ApiCallError, clearAuthToken, setAuthTokenContract } from '../lib/api/client'
+import { ApiCallError, AUTH_REQUIRED_MESSAGE, clearAuthToken, isAuthRequiredMessage, setAuthTokenContract } from '../lib/api/client'
 import { authFacade, clearApiResponseCache, settingsFacade } from '../lib/api/facade'
 import type { SaveTenantSettingsPayload } from '../lib/api/facadeTypes'
 import { setReadCacheScope } from '../lib/api/readCache'
@@ -208,6 +208,14 @@ export function buildAuthRedirect(redirectTarget: unknown): RouteLocationRaw {
 }
 
 /** What a failed auth call says: the backend's own sentence, or why the reply broke the auth contract. */
+// The client's own line for a check that found no session at all (a first visit); sign-in hides it.
+const NO_SESSION_MESSAGE = 'No active authenticated session detected.'
+
+/** DRP-157 (OC90): the backend's words for a session it ended ("Login key not valid") read as the ended-session notice. */
+function signedOutText(error: string | null): string | null {
+  return error && error !== NO_SESSION_MESSAGE && isAuthRequiredMessage(error) ? AUTH_REQUIRED_MESSAGE : error
+}
+
 function errorTextOf(err: unknown): string {
   if (err instanceof ApiCallError) return err.message
   return `Unable to verify authentication. ${err instanceof Error ? err.message : 'Invalid auth contract'}`
@@ -372,7 +380,7 @@ export const useAuthStore = defineStore('auth', () => {
   function _endSession(error: string | null = null): void {
     clearAuthToken()
     clearApiResponseCache()
-    _applyAuthState({ status: 'unauthenticated', error })
+    _applyAuthState({ status: 'unauthenticated', error: signedOutText(error) })
   }
 
   /** A signed-in account call that threw: a 401 ends the session; anything else keeps the current
@@ -448,7 +456,7 @@ export const useAuthStore = defineStore('auth', () => {
     const inFlight = (async () => {
       try {
         const response = await authFacade.getSessionInfo()
-        const isAuthenticated = _applyAuthResponse(response, 'No active authenticated session detected.')
+        const isAuthenticated = _applyAuthResponse(response, NO_SESSION_MESSAGE)
         if (isAuthenticated) _hydrateReferenceData()
         return isAuthenticated
       } catch (err) {

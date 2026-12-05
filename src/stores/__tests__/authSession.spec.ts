@@ -582,7 +582,7 @@ describe('auth state', () => {
         expiresAt: null,
       }),
     )
-    const { ApiCallError, getAuthToken } = await import('../../lib/api/client')
+    const { ApiCallError, AUTH_REQUIRED_MESSAGE, getAuthToken } = await import('../../lib/api/client')
     getSessionInfo.mockRejectedValue(new ApiCallError('Login key expired', 401))
 
     const { useAuthStore } = await import('../auth')
@@ -591,7 +591,8 @@ describe('auth state', () => {
     expect(getAuthToken()).toBeNull()
     expect(useAuthStore().authenticated).toBe(false)
     expect(useAuthStore().status).toBe('unauthenticated')
-    expect(useAuthStore().error).toBe('Login key expired')
+    // DRP-157: the ended-session notice, never the backend's own words.
+    expect(useAuthStore().error).toBe(AUTH_REQUIRED_MESSAGE)
   })
 
   it('fails closed when a forced session refresh errors', async () => {
@@ -658,5 +659,33 @@ describe('auth state', () => {
     expect(buildAuthRedirect('/login')).toEqual({ name: 'login' })
     expect(buildAuthRedirect('/login?redirect=/login')).toEqual({ name: 'login' })
     expect(buildAuthRedirect('/')).toEqual({ name: 'login' })
+  })
+})
+
+// DRP-157 (OC90): a session the server ended answers get#SessionInfo with authenticated:false and Moqui's own words
+// ("Login key not valid"); sign-in showed them raw, in red, where the ended-session notice belongs.
+describe('auth state: an ended session', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    getSessionInfo.mockReset()
+    installLocalStorageStub()
+  })
+
+  it('says the session has ended, not the backend\'s login-key words', async () => {
+    getSessionInfo.mockResolvedValue({ ok: false, authenticated: false, messages: [], errors: ['Login key not valid'] })
+    const { AUTH_REQUIRED_MESSAGE } = await import('../../lib/api/client')
+    const { useAuthStore } = await import('../auth')
+
+    await expect(useAuthStore().ensureAuthenticated(true)).resolves.toBe(false)
+    expect(useAuthStore().status).toBe('unauthenticated')
+    expect(useAuthStore().error).toBe(AUTH_REQUIRED_MESSAGE)
+  })
+
+  it('keeps the first-visit line (no session yet) as it was, so sign-in still hides it', async () => {
+    getSessionInfo.mockResolvedValue({ ok: true, authenticated: false, messages: [], errors: [] })
+    const { useAuthStore } = await import('../auth')
+
+    await useAuthStore().ensureAuthenticated(true)
+    expect(useAuthStore().error).toBe('No active authenticated session detected.')
   })
 })
