@@ -147,6 +147,10 @@ export function installAnalytics(options: {
       tracked = next
       const tenant = { tenant_id: identity.tenantId, tenant_label: identity.tenantLabel }
       call((posthog) => {
+        // Someone else's id (a session swapped with no sign-out between, or one left stored by the last
+        // person on this browser): forget them first, so their session, replay and tenant don't carry over.
+        // Nothing anonymous is lost: it was never captured (opted out until now).
+        if (posthog.get_distinct_id() !== identity.userId) posthog.reset()
         if (posthog.has_opted_out_capturing()) posthog.opt_in_capturing()
         posthog.identify(identity.userId, tenant)
         posthog.register(tenant)

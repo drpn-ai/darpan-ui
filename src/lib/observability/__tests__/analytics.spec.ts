@@ -16,11 +16,13 @@ const ORIGIN = 'https://app.drpn.ai'
 
 function client() {
   let optedOut = true // what opt_out_capturing_by_default gives a browser with no stored choice
+  let distinctId = 'anon-1'
   return {
     init: vi.fn(),
-    identify: vi.fn(),
+    identify: vi.fn((id: string) => { distinctId = id }),
     register: vi.fn(),
-    reset: vi.fn(),
+    reset: vi.fn(() => { distinctId = 'anon-2' }),
+    get_distinct_id: vi.fn(() => distinctId),
     capture: vi.fn(),
     opt_in_capturing: vi.fn(() => { optedOut = false }),
     opt_out_capturing: vi.fn(() => { optedOut = true }),
@@ -103,14 +105,38 @@ describe('installAnalytics', () => {
 
   it('re-stamps the tenant on a tenant switch without a new identity', async () => {
     const { ph, session } = await install(ref<SessionInfo | null>(gorjanaUser))
+    ph.reset.mockClear() // the first sign-in drops the browser's anonymous id
     session.value = { ...gorjanaUser, activeTenantUserGroupId: 'MALBON', activeTenantLabel: 'Malbon' }
     await flushPromises()
     expect(ph.register).toHaveBeenLastCalledWith({ tenant_id: 'MALBON', tenant_label: 'Malbon' })
     expect(ph.reset).not.toHaveBeenCalled()
   })
 
+  it('forgets the last person before identifying a different one, even with no sign-out between', async () => {
+    const { ph, session } = await install(ref<SessionInfo | null>(gorjanaUser))
+    ph.reset.mockClear()
+    session.value = { ...gorjanaUser, userId: '100777' }
+    await flushPromises()
+    expect(ph.reset).toHaveBeenCalledTimes(1)
+    expect(ph.reset.mock.invocationCallOrder[0]!).toBeLessThan(ph.identify.mock.invocationCallOrder.at(-1)!)
+    expect(ph.identify).toHaveBeenLastCalledWith('100777', { tenant_id: 'GORJANA', tenant_label: 'Gorjana' })
+  })
+
+  it('keeps the person (and their replay session) on a reload, when PostHog already knows them', async () => {
+    const ph = client()
+    ph.identify('100234')
+    ph.identify.mockClear()
+    const router = makeRouter()
+    installAnalytics({ key: 'phc_test', enabled: true, router, session: () => gorjanaUser, load: async () => ph as unknown as PostHog })
+    await router.push('/')
+    await flushPromises()
+    expect(ph.reset).not.toHaveBeenCalled()
+    expect(ph.identify).toHaveBeenCalledWith('100234', expect.anything())
+  })
+
   it('on sign-out opts out and forgets the person, so the next one on this browser starts fresh', async () => {
     const { ph, session } = await install(ref<SessionInfo | null>(gorjanaUser))
+    ph.reset.mockClear()
     session.value = null
     await flushPromises()
     expect(ph.has_opted_out_capturing()).toBe(true)
