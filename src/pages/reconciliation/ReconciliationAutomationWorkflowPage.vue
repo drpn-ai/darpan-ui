@@ -525,13 +525,14 @@ const {
   editFile2SftpServerId,
   editFile1RemotePath,
   editFile2RemotePath,
-  savedRunUsesOnlyApiSources,
+  savedRunReadsByDateWindow,
   systemLabelForSide,
   apiSourceOptionsForSide,
   selectedApiSourceValue,
   updateSource,
   updateApiSource,
   shouldSkipApiSourceStep,
+  sourceReadyForSide,
   shouldSkipSftpServerStep,
   inferApiSourcesFromSavedRun,
   inferSingleApiSourcesFromOptions,
@@ -609,7 +610,7 @@ const steps = computed<WizardStep[]>(() => {
   sftpSteps.push({ id: 'file1-remote-path' })
   if (!shouldSkipSftpServerStep('FILE_2')) sftpSteps.push({ id: 'file2-sftp' })
   sftpSteps.push({ id: 'file2-remote-path' })
-  const sourceSteps: WizardStep[] = usesApi.value || savedRunUsesOnlyApiSources.value ? apiSourceSteps : sftpSteps
+  const sourceSteps: WizardStep[] = usesApi.value || savedRunReadsByDateWindow.value ? apiSourceSteps : sftpSteps
 
   const automationSetupSteps: WizardStep[] = [
     ...(shouldAskInputMode.value ? [{ id: 'input-mode' } as WizardStep] : []),
@@ -691,7 +692,7 @@ const sftpServerSelectOptions = computed<WorkflowSelectOption[]>(() => sourceOpt
   label: server.label || server.description || server.sftpServerId,
 })))
 function deterministicInputModeEnumId(): string {
-  if (savedRunUsesOnlyApiSources.value) return AUTOMATION_INPUT_MODE_API_RANGE
+  if (savedRunReadsByDateWindow.value) return AUTOMATION_INPUT_MODE_API_RANGE
   return inputModeOptions.value.length === 1 ? inputModeOptions.value[0]?.value ?? '' : ''
 }
 
@@ -984,13 +985,13 @@ const canProceed = computed(() => {
     case 'file1-remote-path':
       return !!sourceDrafts.value.FILE_1.remotePathTemplate?.trim()
     case 'file1-api':
-      return !!sourceDrafts.value.FILE_1.systemMessageRemoteId && !activeSelectError.value
+      return sourceReadyForSide('FILE_1') && !activeSelectError.value
     case 'file2-sftp':
       return !!sourceDrafts.value.FILE_2.sftpServerId && !activeSelectError.value
     case 'file2-remote-path':
       return !!sourceDrafts.value.FILE_2.remotePathTemplate?.trim()
     case 'file2-api':
-      return !!sourceDrafts.value.FILE_2.systemMessageRemoteId && !activeSelectError.value
+      return sourceReadyForSide('FILE_2') && !activeSelectError.value
     case 'date-window':
       return dateWindowReady.value
     case 'schedule':
@@ -1019,10 +1020,7 @@ const canSave = computed(() => {
     )
   }
   if (usesApi.value) {
-    return dateWindowReady.value && Boolean(
-      sourceDrafts.value.FILE_1.systemMessageRemoteId &&
-      sourceDrafts.value.FILE_2.systemMessageRemoteId,
-    )
+    return dateWindowReady.value && sourceReadyForSide('FILE_1') && sourceReadyForSide('FILE_2')
   }
   return false
 })

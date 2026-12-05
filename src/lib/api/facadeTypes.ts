@@ -368,6 +368,7 @@ export interface AutomationSourcePayload {
   safeMetadataJson?: string
   optionKey?: string
   omsRestSourceConfigId?: string
+  databaseSourceQueryId?: string
 }
 
 export interface SaveAutomationPayload {

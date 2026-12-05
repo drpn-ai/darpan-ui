@@ -9,7 +9,7 @@ import {
   type ReconciliationAutomationFileSide,
   type ReconciliationAutomationSourceDraft,
 } from '../lib/reconciliationAutomationDraft'
-import { SOURCE_TYPE_API } from '../lib/reconciliationRuleSetDraft'
+import { SOURCE_TYPE_API, SOURCE_TYPE_DB } from '../lib/reconciliationRuleSetDraft'
 import { darpanSystemIdsMatch } from '../lib/utils/darpanSystems'
 
 export interface ApiSourceSelectOption {
@@ -39,7 +39,7 @@ export interface UseAutomationSourceDraft {
   editFile2SftpServerId: WritableComputedRef<string>
   editFile1RemotePath: WritableComputedRef<string>
   editFile2RemotePath: WritableComputedRef<string>
-  savedRunUsesOnlyApiSources: ComputedRef<boolean>
+  savedRunReadsByDateWindow: ComputedRef<boolean>
   systemLabelForSide: (side: ReconciliationAutomationFileSide) => string
   apiSourceOptionsForSide: (side: ReconciliationAutomationFileSide) => ApiSourceSelectOption[]
   selectedApiSourceValue: (side: ReconciliationAutomationFileSide) => string
@@ -47,6 +47,7 @@ export interface UseAutomationSourceDraft {
   updateApiSource: (side: ReconciliationAutomationFileSide, value: string) => void
   resetDrafts: () => void
   shouldSkipApiSourceStep: (side: ReconciliationAutomationFileSide) => boolean
+  sourceReadyForSide: (side: ReconciliationAutomationFileSide) => boolean
   shouldSkipSftpServerStep: (side: ReconciliationAutomationFileSide) => boolean
   inferApiSourcesFromSavedRun: () => void
   inferSingleApiSourcesFromOptions: () => void
@@ -67,6 +68,11 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     if (sideOption) return sideOption
     const fallbackEnumId = side === 'FILE_1' ? deps.defaultFile1SystemEnumId.value : deps.defaultFile2SystemEnumId.value
     return systemOptions.find((option) => option.enumId === fallbackEnumId) ?? null
+  }
+
+  // DRP-155: a database side's source is fixed by its run side (the query in sourceConfigId): nothing to pick.
+  function isDatabaseSide(side: ReconciliationAutomationFileSide): boolean {
+    return systemOptionForSide(side)?.sourceTypeEnumId?.trim() === SOURCE_TYPE_DB
   }
 
   function systemEnumIdForSide(side: ReconciliationAutomationFileSide): string {
@@ -165,12 +171,19 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
   }
 
   function hasKnownApiSourceForSide(side: ReconciliationAutomationFileSide): boolean {
+    if (isDatabaseSide(side)) return true
     const sideOption = systemOptionForSide(side)
     const draft = sourceDrafts.value[side]
     return Boolean(draft.systemMessageRemoteId || sideOption?.systemMessageRemoteId)
   }
 
+  function sourceReadyForSide(side: ReconciliationAutomationFileSide): boolean {
+    if (isDatabaseSide(side)) return Boolean(systemOptionForSide(side)?.sourceConfigId)
+    return Boolean(sourceDrafts.value[side].systemMessageRemoteId)
+  }
+
   function shouldSkipApiSourceStep(side: ReconciliationAutomationFileSide): boolean {
+    if (isDatabaseSide(side)) return true
     if (!deps.usesApi.value) return false
     return hasKnownApiSourceForSide(side) || Boolean(singleApiSourceOptionForSide(side))
   }
@@ -180,16 +193,19 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     return Boolean(sourceDrafts.value[side].sftpServerId || deps.sftpServers.value.length === 1)
   }
 
-  const savedRunUsesOnlyApiSources = computed<boolean>(() => {
+  // API and database sides both read a date window (backend isApiSource treats them alike), so such a run's
+  // automation takes the API date-range input mode.
+  const savedRunReadsByDateWindow = computed<boolean>(() => {
     const systemOptions = deps.selectedSavedRunSystemOptions.value
     if (!systemOptions || systemOptions.length === 0) return false
-    return AUTOMATION_FILE_SIDES.every(
-      (side) => systemOptionForSide(side)?.sourceTypeEnumId?.trim() === SOURCE_TYPE_API,
-    )
+    return AUTOMATION_FILE_SIDES.every((side) => {
+      const sourceTypeEnumId = systemOptionForSide(side)?.sourceTypeEnumId?.trim()
+      return sourceTypeEnumId === SOURCE_TYPE_API || sourceTypeEnumId === SOURCE_TYPE_DB
+    })
   })
 
   function inferApiSourcesFromSavedRun(): void {
-    if (!savedRunUsesOnlyApiSources.value) return
+    if (!savedRunReadsByDateWindow.value) return
 
     deps.setInputModeEnumId(AUTOMATION_INPUT_MODE_API_RANGE)
     const nextDrafts: Record<ReconciliationAutomationFileSide, ReconciliationAutomationSourceDraft> = {
@@ -200,6 +216,10 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     AUTOMATION_FILE_SIDES.forEach((side) => {
       const sideOption = systemOptionForSide(side)
       if (!sideOption) return
+      if (isDatabaseSide(side)) {
+        nextDrafts[side] = { sourceTypeEnumId: SOURCE_TYPE_DB }
+        return
+      }
 
       const apiOption = apiSourceOptionForSavedRunSide(side)
       const inferredDraft: ReconciliationAutomationSourceDraft = {
@@ -265,7 +285,7 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     editFile2SftpServerId,
     editFile1RemotePath,
     editFile2RemotePath,
-    savedRunUsesOnlyApiSources,
+    savedRunReadsByDateWindow,
     systemLabelForSide,
     apiSourceOptionsForSide,
     selectedApiSourceValue,
@@ -273,6 +293,7 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     updateApiSource,
     resetDrafts,
     shouldSkipApiSourceStep,
+    sourceReadyForSide,
     shouldSkipSftpServerStep,
     inferApiSourcesFromSavedRun,
     inferSingleApiSourcesFromOptions,

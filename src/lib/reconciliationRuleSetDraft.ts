@@ -9,6 +9,8 @@ import { normalizeString } from './utils/strings'
 
 /** A side read from an API connector rather than an uploaded file. */
 export const SOURCE_TYPE_API = 'AUT_SRC_API'
+/** A side read from a database connection through its DatabaseSourceQuery (the side's sourceConfigId). */
+export const SOURCE_TYPE_DB = 'AUT_SRC_DB'
 
 /**
  * Every card in the create-reconciliation wizard. Lives here rather than in the page because a

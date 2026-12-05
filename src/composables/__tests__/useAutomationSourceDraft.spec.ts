@@ -64,16 +64,40 @@ describe('useAutomationSourceDraft', () => {
       { enumId: 'NS', fileSide: 'FILE_1', sourceTypeEnumId: 'AUT_SRC_API' },
       { enumId: 'OMS', fileSide: 'FILE_2', sourceTypeEnumId: 'AUT_SRC_API' },
     ]
-    expect(source.savedRunUsesOnlyApiSources.value).toBe(true)
+    expect(source.savedRunReadsByDateWindow.value).toBe(true)
   })
 
-  it('returns false for savedRunUsesOnlyApiSources when any side uses SFTP', () => {
+  it('returns false for savedRunReadsByDateWindow when any side uses SFTP', () => {
     const { systemOptions, source } = createHarness()
     systemOptions.value = [
       { enumId: 'NS', fileSide: 'FILE_1', sourceTypeEnumId: 'AUT_SRC_API' },
       { enumId: 'OMS', fileSide: 'FILE_2', sourceTypeEnumId: 'AUT_SRC_SFTP' },
     ]
-    expect(source.savedRunUsesOnlyApiSources.value).toBe(false)
+    expect(source.savedRunReadsByDateWindow.value).toBe(false)
+  })
+
+  // DRP-155: a database side's source is its run side's query; there is no remote to pick and none is needed.
+  it('reads a database + API run by date window, asks no source for the database side, and counts it ready', () => {
+    const harness = createHarness()
+    harness.usesApi.value = true
+    harness.systemOptions.value = [
+      { fileSide: 'FILE_1', enumId: 'DATABASE', sourceTypeEnumId: 'AUT_SRC_DB', sourceConfigId: 'DSQ_ORDERS' },
+      { fileSide: 'FILE_2', enumId: 'SHOPIFY', sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' },
+    ]
+    const { source } = harness
+    expect(source.savedRunReadsByDateWindow.value).toBe(true)
+    source.inferApiSourcesFromSavedRun()
+    expect(harness.inputModeEnumId.value).toBe('AUT_IN_API_RANGE')
+    expect(source.sourceDrafts.value.FILE_1).toEqual({ sourceTypeEnumId: 'AUT_SRC_DB' })
+    expect(source.shouldSkipApiSourceStep('FILE_1')).toBe(true)
+    expect(source.sourceReadyForSide('FILE_1')).toBe(true)
+    expect(source.sourceReadyForSide('FILE_2')).toBe(true)
+  })
+
+  it('never counts a database side ready without its query id', () => {
+    const harness = createHarness()
+    harness.systemOptions.value = [{ fileSide: 'FILE_1', enumId: 'DATABASE', sourceTypeEnumId: 'AUT_SRC_DB' }]
+    expect(harness.source.sourceReadyForSide('FILE_1')).toBe(false)
   })
 
   it('skips the SFTP server step when there is exactly one server', () => {

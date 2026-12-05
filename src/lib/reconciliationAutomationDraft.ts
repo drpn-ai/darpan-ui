@@ -1,7 +1,7 @@
 import type { SavedRunSummary, SavedRunSystemOption } from './api/types'
 import type { AutomationSourcePayload, SaveAutomationPayload } from './api/facadeTypes'
 import { removeEmpty } from './utils/objects'
-import { SOURCE_TYPE_API } from './reconciliationRuleSetDraft'
+import { SOURCE_TYPE_API, SOURCE_TYPE_DB } from './reconciliationRuleSetDraft'
 
 export const AUTOMATION_INPUT_MODE_API_RANGE = 'AUT_IN_API_RANGE'
 export const AUTOMATION_INPUT_MODE_SFTP_FILES = 'AUT_IN_SFTP_FILES'
@@ -115,7 +115,7 @@ function buildSourcePayload(
   const savedRunSide = resolveSavedRunSide(savedRun, fileSide)
   const sourceTypeEnumId = draft.inputModeEnumId === AUTOMATION_INPUT_MODE_SFTP_FILES
     ? AUTOMATION_SOURCE_TYPE_SFTP
-    : SOURCE_TYPE_API
+    : savedRunSide?.sourceTypeEnumId === SOURCE_TYPE_DB ? SOURCE_TYPE_DB : SOURCE_TYPE_API
   const basePayload: Partial<AutomationSourcePayload> = removeEmpty({
     fileSide,
     sourceTypeEnumId,
@@ -132,6 +132,11 @@ function buildSourcePayload(
       remotePathTemplate: sourceDraft.remotePathTemplate,
       fileNamePattern: sourceDraft.fileNamePattern,
     }) as AutomationSourcePayload
+  }
+
+  // DRP-155: a database side reads its run side's DatabaseSourceQuery; there is no remote to send.
+  if (sourceTypeEnumId === SOURCE_TYPE_DB) {
+    return removeEmpty({ ...basePayload, databaseSourceQueryId: savedRunSide?.sourceConfigId }) as AutomationSourcePayload
   }
 
   return removeEmpty({

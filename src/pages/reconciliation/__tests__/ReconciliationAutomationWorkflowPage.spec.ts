@@ -723,6 +723,55 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     })
   })
 
+  // DRP-155: Save stayed disabled for a database-sourced automation because it wanted a remote on both sides.
+  it('edits and saves an automation with a database side', async () => {
+    const dbRun = {
+      ...optionsResponse().savedRuns[0],
+      defaultFile1SystemEnumId: 'DATABASE',
+      systemOptions: [
+        { fileSide: 'FILE_1', enumId: 'DATABASE', label: 'Database', sourceTypeEnumId: 'AUT_SRC_DB', sourceConfigId: 'DSQ_ORDERS', sourceConfigType: 'DATABASE_QUERY' },
+        { ...optionsResponse().savedRuns[0]!.systemOptions[1]!, sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' },
+      ],
+    }
+    listAutomationSourceOptions.mockResolvedValue({ ...optionsResponse(), savedRuns: [dbRun] })
+    route.name = 'reconciliation-automation-edit'
+    route.fullPath = '/reconciliation/automations/edit/AUT_DB_SYNC'
+    route.params = { automationId: 'AUT_DB_SYNC' }
+    getAutomation.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      automation: {
+        automationId: 'AUT_DB_SYNC',
+        automationName: 'Database order sync',
+        savedRunId: 'RS_ORDER_SYNC',
+        savedRunName: 'Order Sync',
+        savedRunType: 'ruleset',
+        savedRun: dbRun,
+        inputModeEnumId: 'AUT_IN_API_RANGE',
+        scheduleExpr: '0 0 6 * * ?',
+        timezone: 'UTC',
+        relativeWindowTypeEnumId: 'AUT_WIN_PREV_DAY',
+        active: true,
+        sources: [
+          { fileSide: 'FILE_1', sourceTypeEnumId: 'AUT_SRC_DB', systemEnumId: 'DATABASE' },
+          { fileSide: 'FILE_2', sourceTypeEnumId: 'AUT_SRC_API', systemEnumId: 'SHOPIFY', systemMessageRemoteId: 'SHOPIFY_REMOTE', safeMetadataJson: '{"extractServiceName":"fixture.extractShopifyOrders"}' },
+        ],
+      },
+    })
+
+    const wrapper = mount(ReconciliationAutomationWorkflowPage)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="save-automation"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="save-automation"]').trigger('click')
+    await flushPromises()
+
+    const sources = saveAutomation.mock.calls[0]![0].sources
+    expect(sources[0]).toEqual({ fileSide: 'FILE_1', sourceTypeEnumId: 'AUT_SRC_DB', systemEnumId: 'DATABASE', databaseSourceQueryId: 'DSQ_ORDERS' })
+    expect(sources[1]).toMatchObject({ fileSide: 'FILE_2', sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' })
+  })
+
   it('pairs date window with count on the edit form and hides count for a window type that does not need it', async () => {
     route.name = 'reconciliation-automation-edit'
     route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'

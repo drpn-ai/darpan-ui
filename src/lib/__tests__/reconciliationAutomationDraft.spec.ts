@@ -64,6 +64,31 @@ function createDraft(overrides: Partial<ReconciliationAutomationDraft> = {}): Re
 }
 
 describe('reconciliationAutomationDraft', () => {
+  // DRP-155: a database side is read through its DatabaseSourceQuery, never a system message remote; the backend
+  // refuses an AUT_SRC_DB source without databaseSourceQueryId, and an AUT_SRC_API one without a remote.
+  it('sends a database side as AUT_SRC_DB with the run side\'s query id and no remote', () => {
+    const dbRun: SavedRunSummary = {
+      ...savedRun,
+      defaultFile1SystemEnumId: 'DATABASE',
+      systemOptions: [
+        { fileSide: 'FILE_1', enumId: 'DATABASE', label: 'Database', sourceTypeEnumId: 'AUT_SRC_DB', sourceConfigId: 'DSQ_ORDERS', sourceConfigType: 'DATABASE_QUERY' },
+        { fileSide: 'FILE_2', enumId: 'SHOPIFY', label: 'Shopify', sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' },
+      ],
+    }
+    const payload = buildSaveAutomationPayload(createDraft({
+      inputModeEnumId: 'AUT_IN_API_RANGE',
+      relativeWindowTypeEnumId: 'AUT_WIN_PREV_DAY',
+      sources: { FILE_1: {}, FILE_2: { sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' } },
+    }), dbRun)
+    expect(payload.sources?.[0]).toEqual({
+      fileSide: 'FILE_1',
+      sourceTypeEnumId: 'AUT_SRC_DB',
+      systemEnumId: 'DATABASE',
+      databaseSourceQueryId: 'DSQ_ORDERS',
+    })
+    expect(payload.sources?.[1]).toMatchObject({ fileSide: 'FILE_2', sourceTypeEnumId: 'AUT_SRC_API', systemMessageRemoteId: 'SHOPIFY_REMOTE' })
+  })
+
   it('builds a save payload that references the newly created saved run and derives source contract fields from it', () => {
     expect(buildSaveAutomationPayload(createDraft(), savedRun)).toEqual({
       automationName: 'JSON Order Compare Automation',
