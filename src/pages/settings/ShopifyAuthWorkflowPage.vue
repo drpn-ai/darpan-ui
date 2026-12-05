@@ -41,7 +41,7 @@
               v-model="form.apiVersion"
               class="wizard-answer-control shopify-inline-control"
               type="text"
-              placeholder="2026-01"
+              :placeholder="DEFAULT_SHOPIFY_API_VERSION"
             />
           </label>
 
@@ -108,7 +108,7 @@
             v-model="form.apiVersion"
             :class="['wizard-answer-control', { empty: !form.apiVersion.trim() }]"
             type="text"
-            placeholder="2026-01"
+            :placeholder="DEFAULT_SHOPIFY_API_VERSION"
           />
         </label>
 
@@ -161,6 +161,7 @@ import EndpointAccessPanel, { type EndpointAccessLoadState } from '../../compone
 import { settingsFacade } from '../../lib/api/facade'
 import type { ShopifyAuthConfigRecord } from '../../lib/api/types'
 import { SHARED_CONFIG_TYPES } from '../../lib/sharedConfig'
+import { DEFAULT_SHOPIFY_API_VERSION } from '../../lib/shopifyApiVersion'
 import { buildTimezoneOptions, normalizeTimezoneId } from '../../lib/timezones'
 import { useConnectionWorkflow, type ConnectionSaveOutcome } from './useConnectionWorkflow'
 
@@ -185,7 +186,7 @@ function createDefaultShopifyForm(): ShopifyForm {
   return {
     description: '',
     shopApiUrl: '',
-    apiVersion: '2026-01',
+    apiVersion: DEFAULT_SHOPIFY_API_VERSION,
     timeZone: 'UTC',
     accessToken: '',
     isActive: 'Y',
@@ -254,7 +255,7 @@ const {
 function applyRecord(record: ShopifyAuthConfigRecord): void {
   form.description = record.description ?? ''
   form.shopApiUrl = record.shopApiUrl ?? ''
-  form.apiVersion = record.apiVersion ?? '2026-01'
+  form.apiVersion = record.apiVersion ?? DEFAULT_SHOPIFY_API_VERSION
   form.timeZone = normalizeTimezoneId(record.timeZone) || 'UTC'
   form.accessToken = ''
   form.isActive = record.isActive ?? 'Y'

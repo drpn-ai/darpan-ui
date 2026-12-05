@@ -18,7 +18,7 @@
     :facts="(config) => [
       { key: 'id', label: 'Config ID', value: config.shopifyAuthConfigId },
       { key: 'url', label: 'Shop/API URL', value: config.shopApiUrl, span: 'wide' },
-      { key: 'apiVersion', label: 'API Version', value: config.apiVersion?.trim() || '2026-01' },
+      { key: 'apiVersion', label: 'API Version', value: config.apiVersion?.trim() || DEFAULT_SHOPIFY_API_VERSION },
       { key: 'timeZone', label: 'Timezone', value: config.timeZone?.trim() || 'UTC' },
       { key: 'active', label: 'Active', value: config.isActive === 'N' ? 'No' : 'Yes', explain: 'connectionActive' },
     ]"
@@ -61,6 +61,7 @@ import { SHARED_CONFIG_TYPES } from '../../lib/sharedConfig'
 import ConnectionDiagnosticsPopup from '../../components/settings/ConnectionDiagnosticsPopup.vue'
 import { useConnectionDiagnostics } from './useConnectionDiagnostics'
 import ConnectionDashboard from './ConnectionDashboard.vue'
+import { DEFAULT_SHOPIFY_API_VERSION } from '../../lib/shopifyApiVersion'
 
 const route = useRoute()
 const diagnostics = useConnectionDiagnostics('SHOPIFY')

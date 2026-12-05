@@ -256,6 +256,18 @@ describe('ShopifyAuthWorkflowPage', () => {
     expect(push).toHaveBeenCalledWith('/settings/shopify')
   })
 
+  // DAR-BE-456: Shopify retires 2026-01 on 2027-01-16; a new connection starts on the version connections move to.
+  it('starts a new Shopify connection on API 2026-10', async () => {
+    const wrapper = mount(ShopifyAuthWorkflowPage)
+    await flushPromises()
+
+    await wrapper.get('input[name="shopApiUrl"]').setValue('https://krewe.myshopify.com')
+    await wrapper.get('[data-testid="wizard-next"]').trigger('click')
+    const version = wrapper.get('input[name="apiVersion"]')
+    expect((version.element as HTMLInputElement).value).toBe('2026-10')
+    expect(version.attributes('placeholder')).toBe('2026-10')
+  })
+
   it('loads an existing Shopify config with the token input blank for replacement only', async () => {
     route.params = { shopifyAuthConfigId: 'krewe-shopify' }
     route.name = 'settings-shopify-edit'
