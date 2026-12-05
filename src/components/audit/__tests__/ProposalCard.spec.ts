@@ -84,6 +84,7 @@ describe('ProposalCard', () => {
     const check = mountCard({ proposal: proposal({ kind: 'ADD_CHECK' }) })
     await flushPromises()
     expect(check.get('[data-testid="proposal-after"] dd').text()).toBe('R2: Shopify vs HotWax payments (reads RS_1)')
+    expect(check.find('[data-testid="proposal-owner"]').exists()).toBe(false)
     planAuditChange.mockResolvedValueOnce({ ...PLAN, backtest: null,
       before: { schedule: { active: false, time: '06:00', timeZone: 'America/New_York' }, automations: [] },
       after: { schedule: { active: true, time: '06:00', timeZone: 'America/New_York' }, automations: [] } })
@@ -91,6 +92,16 @@ describe('ProposalCard', () => {
     await flushPromises()
     expect(settings.get('[data-testid="proposal-before"] dd').text()).toBe('Off (06:00, America/New_York)')
     expect(settings.get('[data-testid="proposal-after"] dd').text()).toBe('Every day at 06:00, America/New_York')
+  })
+
+  // DRP-176: a new check the person named an owner for says who fixes it.
+  it('shows the owner of a new check when the draft names one', async () => {
+    planAuditChange.mockResolvedValueOnce({ ...PLAN, before: { audit: 'o2c', checks: [] }, backtest: null,
+      after: { audit: 'o2c', checks: [{ id: 'x', savedRunId: 'RS_1' }], add: { id: 'x', label: 'Online order totals', savedRunId: 'RS_1', statementCode: 'R1', fixOwner: 'Ops', diffTypes: [] } } })
+    const wrapper = mountCard({ proposal: proposal({ kind: 'ADD_CHECK' }) })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="proposal-owner"] dt').text()).toBe('Owner')
+    expect(wrapper.get('[data-testid="proposal-owner"] dd').text()).toBe('Ops')
   })
 
   // DAR-UI-117. Approving one of several drafts moves the audit; the others plan again before anyone presses Approve.

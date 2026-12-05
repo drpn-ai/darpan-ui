@@ -16,6 +16,10 @@
         <dt>After the change</dt>
         <dd>{{ shown.after }}</dd>
       </div>
+      <div v-if="newCheckOwner" data-testid="proposal-owner">
+        <dt>Owner</dt>
+        <dd>{{ newCheckOwner }}</dd>
+      </div>
       <div v-if="backtest" data-testid="proposal-backtest">
         <dt>Backtest</dt>
         <dd>{{ describe(backtest) }}</dd>
@@ -132,6 +136,13 @@ const shown = computed(() => {
   const line = (statement: { id: string; text: string; active: boolean }) =>
     `${props.proposal.kind === 'ADD_STATEMENT' ? '' : `${statement.id}: `}${statement.text}${statement.active ? '' : ' (off)'}`
   return { before: before.map(line).join('\n') || 'Nothing', after: after.map(line).join('\n') }
+})
+
+// DRP-176: who fixes a new check, when the person named one; the plan carries it trimmed, or null.
+const newCheckOwner = computed(() => {
+  if (props.proposal.kind !== 'ADD_CHECK') return ''
+  const owner = (plan.value?.after?.add as Record<string, unknown> | undefined)?.fixOwner
+  return typeof owner === 'string' ? owner.trim() : ''
 })
 
 function schedule(state: Record<string, unknown> | null | undefined): string {
