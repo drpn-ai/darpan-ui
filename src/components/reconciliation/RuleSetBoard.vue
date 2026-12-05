@@ -60,6 +60,8 @@
         v-if="ghostRulePath"
         class="ruleset-editor-line ruleset-editor-line--ghost"
         :d="ghostRulePath"
+        :data-file1-field="ghostFields?.file1.fieldPath"
+        :data-file2-field="ghostFields?.file2.fieldPath"
         data-testid="ruleset-ghost-rule"
       />
     </svg>
@@ -106,6 +108,8 @@
         @keydown.enter.prevent.stop="handleFieldEnterKey(side, field.fieldPath)"
         @keydown.space.prevent.stop
       >
+        <!-- DRP-159: the fields the run pairs its rows on, the pair Run settings names "Pairs rows on". -->
+        <span v-if="isKeyField(side, field.fieldPath)" class="ruleset-field-key" title="Pairs rows on this field">ID</span>
         <span class="ruleset-field-label">{{ field.label }}</span>
         <span class="ruleset-field-meta" :aria-label="field.fieldPath" :title="field.fieldPath">
           <span
@@ -923,10 +927,9 @@ function updateLineLayout(): void {
     return layouts
   }, {})
 
-  const ghostStart = file1Fields.value[0]
-  const ghostEnd = file2Fields.value[0]
-  measuredGhostLayout.value = ghostStart && ghostEnd
-    ? joinAnchors(resolveFieldAnchor('file1', ghostStart.fieldPath), resolveFieldAnchor('file2', ghostEnd.fieldPath))
+  const ghostEnds = ghostFields.value
+  measuredGhostLayout.value = ghostEnds
+    ? joinAnchors(resolveFieldAnchor('file1', ghostEnds.file1.fieldPath), resolveFieldAnchor('file2', ghostEnds.file2.fieldPath))
     : null
 }
 
@@ -946,22 +949,31 @@ function joinAnchors(start: Point, end: Point): LineLayout {
   }
 }
 
-/** Zero VISIBLE rules — the hidden basic-diff row never reaches orderedRules, so it cannot suppress this. */
-const showGhostRule = computed(() => orderedRules.value.length === 0
-  && file1Fields.value.length > 0
-  && file2Fields.value.length > 0)
+function isKeyField(side: RuleSide, fieldPath: string): boolean {
+  const keyPaths = (side === 'file1' ? draft.value?.file1PrimaryIdExpression : draft.value?.file2PrimaryIdExpression) ?? []
+  return keyPaths.some((keyPath) => sameField(fieldPath, keyPath))
+}
+
+/**
+ * Zero VISIBLE rules — the hidden basic-diff row never reaches orderedRules, so it cannot suppress this. DRP-159: the
+ * ghost joins the first field on each side that is not the side's ID, so it never reads as the pair rows match on; a
+ * side with nothing but its ID gets no ghost.
+ */
+const ghostFields = computed<{ file1: RuleField, file2: RuleField } | null>(() => {
+  if (orderedRules.value.length > 0) return null
+  const file1 = file1Fields.value.find((field) => !isKeyField('file1', field.fieldPath))
+  const file2 = file2Fields.value.find((field) => !isKeyField('file2', field.fieldPath))
+  return file1 && file2 ? { file1, file2 } : null
+})
 
 const ghostRuleLayout = computed<LineLayout | null>(() => {
-  if (!showGhostRule.value) return null
-
-  const first1 = file1Fields.value[0]
-  const first2 = file2Fields.value[0]
-  if (!first1 || !first2) return null
+  const ends = ghostFields.value
+  if (!ends) return null
 
   // Same fallback ladder the real rules use: measured rects when the board has been laid out,
   // computed row positions before that, so the ghost is never missing on first paint.
   return measuredGhostLayout.value
-    ?? joinAnchors(fallbackFieldAnchor('file1', first1.fieldPath), fallbackFieldAnchor('file2', first2.fieldPath))
+    ?? joinAnchors(fallbackFieldAnchor('file1', ends.file1.fieldPath), fallbackFieldAnchor('file2', ends.file2.fieldPath))
 })
 
 const ghostRulePath = computed(() => (ghostRuleLayout.value ? curvePath(ghostRuleLayout.value) : ''))
@@ -1882,6 +1894,22 @@ onBeforeUnmount(() => {
    centre-facing pill edge (file1 anchors from its right edge, file2 from its left — see
    resolveFieldAnchor), so the mark sits on the opposite edge to stay clear of where a line
    is drawn from. */
+/* DRP-159: on the pill's top edge, clear of the filter mark (outer edge) and the rule lines (inner edge). */
+.ruleset-field-key {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  padding: 0 var(--space-00);
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--surface-2) 70%, var(--accent) 30%);
+  color: var(--text);
+  font-size: var(--type-eyebrow-size);
+  line-height: 1.3;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .ruleset-field-column--left .ruleset-field-exclude { left: -0.775rem; }
 .ruleset-field-column--right .ruleset-field-exclude { right: -0.775rem; }
 

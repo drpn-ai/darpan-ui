@@ -99,6 +99,65 @@ describe('RuleSetBoard with CSV column lists', () => {
   })
 
   // DAR-OPS-029 S99-101 (OC222): a stored rule missing a field is kept, listed by name with its delete, and never drawn.
+  // DRP-159: the board never showed which fields a run pairs its rows on, and the ghost hint joined the first field of
+  // each column, so on RS_100106 it read as the key (order_name = order_name) when HotWax keys on external_order_id.
+  it('marks each side\'s ID field and keeps the ghost hint off them', async () => {
+    flattenJsonSchema.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      fieldList: [
+        { fieldPath: 'order_name', type: 'string', required: false },
+        { fieldPath: 'external_order_id', type: 'string', required: false },
+        { fieldPath: 'total', type: 'string', required: false },
+      ],
+    })
+    draftStoreState.ruleSetDraftState = {
+      resumeStepId: null,
+      draft: {
+        runName: 'Shopify orders vs HotWax orders',
+        file1SystemEnumId: 'SHOPIFY', file1SystemLabel: 'Shopify', file1FileTypeEnumId: 'DftCsv',
+        file1JsonSchemaId: 'SchemaOne', file1SchemaFileName: 'shopify.csv', file1PrimaryIdExpression: ['order_name'],
+        file2SystemEnumId: 'OMS', file2SystemLabel: 'HotWax', file2FileTypeEnumId: 'DftCsv',
+        file2JsonSchemaId: 'SchemaTwo', file2SchemaFileName: 'hotwax.csv', file2PrimaryIdExpression: ['external_order_id'],
+        rules: [],
+      },
+    }
+
+    const wrapper = mount(RuleSetBoard)
+    await flushPromises()
+
+    const marked = wrapper.findAll('.ruleset-field-key').map((mark) => mark.element.closest('[data-field-path]')?.getAttribute('data-rule-side')
+      + ':' + mark.element.closest('[data-field-path]')?.getAttribute('data-field-path'))
+    expect(marked).toEqual(['file1:order_name', 'file2:external_order_id'])
+    expect(wrapper.find('.ruleset-field-key').text()).toBe('ID')
+    const ghost = wrapper.get('[data-testid="ruleset-ghost-rule"]')
+    expect(ghost.attributes('data-file1-field')).toBe('external_order_id')
+    expect(ghost.attributes('data-file2-field')).toBe('order_name')
+  })
+
+  it('draws no ghost hint when a side has no field but its ID', async () => {
+    flattenJsonSchema.mockResolvedValue({ ok: true, messages: [], errors: [], fieldList: [{ fieldPath: 'orderId', type: 'string', required: false }] })
+    draftStoreState.ruleSetDraftState = {
+      resumeStepId: null,
+      draft: {
+        runName: 'Keys only',
+        file1SystemEnumId: 'SHOPIFY', file1SystemLabel: 'Shopify', file1FileTypeEnumId: 'DftCsv',
+        file1JsonSchemaId: 'SchemaOne', file1SchemaFileName: 'a.csv', file1PrimaryIdExpression: ['orderId'],
+        file2SystemEnumId: 'OMS', file2SystemLabel: 'HotWax', file2FileTypeEnumId: 'DftCsv',
+        file2JsonSchemaId: 'SchemaTwo', file2SchemaFileName: 'b.csv', file2PrimaryIdExpression: ['orderId'],
+        rules: [],
+      },
+    }
+
+    const wrapper = mount(RuleSetBoard)
+    await flushPromises()
+
+    expect(wrapper.findAll('.ruleset-field-key')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="ruleset-ghost-rule"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ruleset-ghost-caption"]').exists()).toBe(false)
+  })
+
   it('lists a rule missing a field instead of drawing it, and its delete removes it from the draft', async () => {
     flattenJsonSchema.mockResolvedValue({
       ok: true, messages: [], errors: [],
