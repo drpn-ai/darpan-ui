@@ -1100,7 +1100,7 @@ describe('ReconciliationDiffPage', () => {
     const wrapper = mount(ReconciliationDiffPage)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Which API time period should we use?')
+    expect(wrapper.text()).toContain('Which time period should we use?')
     expect(wrapper.find('[data-testid="api-window-range-field"]').exists()).toBe(false)
     expect(wrapper.findAll('.workflow-shortcut-choice-card')).toHaveLength(4)
     expect(wrapper.get('[data-testid="api-window-preset-previous-day"]').text()).toContain('Previous Day, May 16, 2026')
@@ -1134,6 +1134,41 @@ describe('ReconciliationDiffPage', () => {
       windowEndLocalDate: '2026-05-17',
       hasHeader: true,
     })
+  })
+
+  // DRP-154: a database side reads a date window like an API side; it asked for an upload and then failed at Preparing
+  // with "windowStartDate and windowEndDate are required".
+  it('asks for a time period, not an upload, when a saved-run side reads a database', async () => {
+    route.query = { savedRunId: 'RS_API_ORDER_SYNC', runName: 'API Order Sync', file1SystemLabel: 'Database', file2SystemLabel: 'SHOPIFY' }
+    const dbRun = {
+      ...apiSavedRunResponse.savedRuns[0]!,
+      defaultFile1SystemEnumId: 'DATABASE',
+      systemOptions: [
+        { enumId: 'DATABASE', label: 'Database', fileSide: 'FILE_1', fileTypeEnumId: 'DftJson', fileTypeLabel: 'JSON', sourceTypeEnumId: 'AUT_SRC_DB', sourceConfigId: 'DSQ_ORDERS', sourceConfigType: 'DATABASE_QUERY' },
+        apiSavedRunResponse.savedRuns[0]!.systemOptions[1]!,
+      ],
+    }
+    listSavedRuns.mockResolvedValue({ ...apiSavedRunResponse, savedRuns: [dbRun] })
+    runSavedRunDiff.mockResolvedValue({ ok: true, messages: [], errors: [], runResult: { savedRunId: 'RS_API_ORDER_SYNC', validationErrors: [], processingWarnings: [] } })
+
+    const wrapper = mount(ReconciliationDiffPage)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Which time period should we use?')
+    expect(wrapper.find('[data-testid="file1-input"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="file2-input"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="api-window-preset-previous-week"]').trigger('click')
+    await wrapper.get('[data-testid="reconciliation-step-primary"]').trigger('click')
+    await flushPromises()
+
+    const payload = runSavedRunDiff.mock.calls[0]?.[0]
+    expect(payload).toMatchObject({
+      savedRunId: 'RS_API_ORDER_SYNC',
+      file1SystemEnumId: 'DATABASE',
+      windowStartLocalDate: '2026-05-10',
+      windowEndLocalDate: '2026-05-17',
+    })
+    expect(payload).not.toHaveProperty('file1Text')
   })
 
   it('anchors the API window payload at display-timezone midnight when a preferred timezone is set', async () => {
@@ -1276,7 +1311,7 @@ describe('ReconciliationDiffPage', () => {
     const wrapper = mount(ReconciliationDiffPage)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Which API time period should we use?')
+    expect(wrapper.text()).toContain('Which time period should we use?')
     expect(wrapper.find('[data-testid="file1-input"]').exists()).toBe(false)
     await wrapper.get('[data-testid="api-window-preset-custom"]').trigger('click')
     await flushPromises()

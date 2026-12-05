@@ -9,7 +9,7 @@ import {
   type ReconciliationAutomationFileSide,
   type ReconciliationAutomationSourceDraft,
 } from '../lib/reconciliationAutomationDraft'
-import { SOURCE_TYPE_API, SOURCE_TYPE_DB } from '../lib/reconciliationRuleSetDraft'
+import { SOURCE_TYPE_API, SOURCE_TYPE_DB, sourceReadsDateWindow } from '../lib/reconciliationRuleSetDraft'
 import { darpanSystemIdsMatch } from '../lib/utils/darpanSystems'
 
 export interface ApiSourceSelectOption {
@@ -193,15 +193,11 @@ export function useAutomationSourceDraft(deps: UseAutomationSourceDraftDeps): Us
     return Boolean(sourceDrafts.value[side].sftpServerId || deps.sftpServers.value.length === 1)
   }
 
-  // API and database sides both read a date window (backend isApiSource treats them alike), so such a run's
-  // automation takes the API date-range input mode.
+  // A run whose every side reads a date window (API or database) is automated in the API date-range input mode.
   const savedRunReadsByDateWindow = computed<boolean>(() => {
     const systemOptions = deps.selectedSavedRunSystemOptions.value
     if (!systemOptions || systemOptions.length === 0) return false
-    return AUTOMATION_FILE_SIDES.every((side) => {
-      const sourceTypeEnumId = systemOptionForSide(side)?.sourceTypeEnumId?.trim()
-      return sourceTypeEnumId === SOURCE_TYPE_API || sourceTypeEnumId === SOURCE_TYPE_DB
-    })
+    return AUTOMATION_FILE_SIDES.every((side) => sourceReadsDateWindow(systemOptionForSide(side)?.sourceTypeEnumId))
   })
 
   function inferApiSourcesFromSavedRun(): void {

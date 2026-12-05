@@ -209,7 +209,7 @@ import {
 import { useReconciliationDiff } from '../../composables/useReconciliationDiff'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useRunSubmissionsStore, type RunSubmissionOutcome } from '../../stores/runSubmissions'
-import { SOURCE_TYPE_API } from '../../lib/reconciliationRuleSetDraft'
+import { sourceReadsDateWindow } from '../../lib/reconciliationRuleSetDraft'
 import { toEnumSelectOption } from '../../lib/enumOptions'
 
 interface UploadStep {
@@ -286,8 +286,9 @@ const selectedSystemOptions = computed<SavedRunSystemOption[]>(() => selectedSav
 const systemSelectOptions = computed(() => selectedSystemOptions.value.map(toEnumSelectOption))
 const file1SystemOption = computed(() => resolveSystemOptionForFileSide('FILE_1', file1SystemEnumId.value))
 const file2SystemOption = computed(() => resolveSystemOptionForFileSide('FILE_2', file2SystemEnumId.value))
-const file1UsesApi = computed(() => isApiSource(file1SystemOption.value))
-const file2UsesApi = computed(() => isApiSource(file2SystemOption.value))
+// DRP-154: an API or a database side reads the run's time period; only the other sides are uploads.
+const file1UsesApi = computed(() => sourceReadsDateWindow(file1SystemOption.value?.sourceTypeEnumId))
+const file2UsesApi = computed(() => sourceReadsDateWindow(file2SystemOption.value?.sourceTypeEnumId))
 const hasApiSource = computed(() => file1UsesApi.value || file2UsesApi.value)
 const file1ExpectedFileType = computed<ExpectedFileType>(() => resolveExpectedFileType(file1SystemOption.value))
 const file2ExpectedFileType = computed<ExpectedFileType>(() => resolveExpectedFileType(file2SystemOption.value))
@@ -386,7 +387,7 @@ const currentQuestion = computed(() => {
     case 'system-1':
       return `Select the first system for ${activeRunName.value}`
     case 'api-window':
-      return 'Which API time period should we use?'
+      return 'Which time period should we use?'
     case 'api-window-custom':
       return 'Select custom dates'
     case 'file-1':
@@ -472,10 +473,6 @@ function resolveSystemOptionForFileSide(fileSide: 'FILE_1' | 'FILE_2', systemEnu
 
 function resolveExpectedFileType(option: SavedRunSystemOption | null): ExpectedFileType {
   return normalizeExpectedFileType(option?.fileTypeEnumId ?? option?.fileTypeLabel ?? null)
-}
-
-function isApiSource(option: SavedRunSystemOption | null): boolean {
-  return option?.sourceTypeEnumId?.trim() === SOURCE_TYPE_API
 }
 
 function chooseApiWindowPresetChoice(value: string): void {
@@ -768,7 +765,7 @@ async function runDiff(): Promise<void> {
   }
   const apiWindowRange = hasApiSource.value ? selectedApiWindowRange.value : null
   if (hasApiSource.value && !apiWindowRange) {
-    runError.value = 'Choose a valid API time period before running the diff.'
+    runError.value = 'Choose a valid time period before running the diff.'
     return
   }
   // Fourth place. A single-sided run has one system and nothing to be different from; the two-system
