@@ -2165,6 +2165,20 @@ describe('ReconciliationRunResultPage', () => {
     expect(routerReplace).not.toHaveBeenCalled()
   })
 
+  // DRP-156: a run that is gone, or in another tenant, used to spin "Loading run" for ever.
+  it('says plainly when the run at its short address cannot be found, with no spinner or run actions', async () => {
+    enterLiveRunRoute()
+    route.query = {} as typeof route.query
+    getReconciliationRunStatus.mockRejectedValue(new ApiCallError("Reconciliation run 'RR_LIVE' was not found.", 200))
+
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="run-result-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="run-result-unreadable"]').text()).toBe('Run not found in this tenant.')
+    expect(wrapper.find('.run-hero-actions').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="run-result-step-timeline"]').exists()).toBe(false)
+  })
+
   // The short address carries no name or systems: the saved run has them.
   it('names a run and its systems from the saved run when the address carries neither', async () => {
     enterLiveRunRoute()

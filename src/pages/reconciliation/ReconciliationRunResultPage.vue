@@ -13,7 +13,7 @@
           fallback="Selected Run"
           @commit="saveRunName"
         />
-        <div v-if="(savedOutput || liveRunResultId) && !awaitingRunStatus" class="action-row run-hero-actions">
+        <div v-if="(savedOutput || liveRunResultId) && !awaitingRunStatus && !runUnreadable" class="action-row run-hero-actions">
           <!-- A Lifecycle place's records: back to the lifecycle run they came from. The check behind the place is the
                lifecycle's own, so its play, history and settings are the lifecycle's, on that page. -->
           <RouterLink
@@ -110,6 +110,7 @@
     <InlineValidation v-if="resultDownloadError" tone="error" :message="resultDownloadError" />
     <LoadingState v-if="loading || awaitingRunStatus" noun="run" data-testid="run-result-loading" />
     <InlineValidation v-else-if="loadError" tone="error" :message="loadError" />
+    <InlineValidation v-else-if="runUnreadable" tone="error" message="Run not found in this tenant." data-testid="run-result-unreadable" />
 
     <template v-else-if="savedOutput || liveRunResultId">
       <!-- A run that failed after writing its result: its records show, but they may be short. The testid keeps its
@@ -604,9 +605,11 @@ const outputFileName = computed(() =>
 )
 // Live mode: the run has no result file yet, so the page renders off the run-status poll.
 const liveRunResultId = computed(() => (outputFileName.value ? '' : routeRunResultId.value))
+// DRP-156: the backend found no such run in the active tenant (gone, or another tenant's); its poll has stopped.
+const runUnreadable = computed(() => Boolean(liveRunResultId.value) && runResultsStore.isRunUnreadable(liveRunResultId.value))
 // A shared short link: until the run's status answers, a finished run cannot be told from one still going.
 const awaitingRunStatus = computed(() =>
-  Boolean(liveRunResultId.value) && !runResultsStore.getRunStatus(liveRunResultId.value))
+  Boolean(liveRunResultId.value) && !runUnreadable.value && !runResultsStore.getRunStatus(liveRunResultId.value))
 const canEditTenantSettings = computed(() => permissionsStore.canEditTenantSettings)
 const canRunActiveTenantReconciliation = computed(() => permissionsStore.canRunActiveTenantReconciliation)
 // The short address carries no name or systems: the old address's query, what the opener handed over, else the

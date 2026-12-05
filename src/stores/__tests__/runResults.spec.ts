@@ -196,6 +196,43 @@ describe('runResults store (run-result cache)', () => {
     }
   })
 
+  // DRP-156: a run that is gone, or in another tenant, answers "was not found" for ever; polling it only spun the
+  // page and filled the error log (GORJANA, 28 times on 4 Dec).
+  it('a run the backend cannot find stops its poll and is marked unreadable', async () => {
+    vi.useFakeTimers()
+    try {
+      getReconciliationRunStatus.mockRejectedValue(new ApiCallError("Reconciliation run '104133' was not found.", 200))
+      const store = useRunResultsStore()
+      await store.startRunStatusPoll('104133', 5000)
+      expect(store.isRunUnreadable('104133')).toBe(true)
+      expect(store.getRunStatus('104133')).toBeNull()
+
+      await vi.advanceTimersByTimeAsync(30000)
+      expect(getReconciliationRunStatus).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a passing poll failure (network) keeps polling and does not mark the run unreadable', async () => {
+    vi.useFakeTimers()
+    try {
+      getReconciliationRunStatus
+        .mockRejectedValueOnce(new ApiCallError('Failed to fetch'))
+        .mockResolvedValue({ ok: true, statusEnumId: 'AUT_STAT_RUNNING' })
+      const store = useRunResultsStore()
+      await store.startRunStatusPoll('RR_FLAKY', 5000)
+      expect(store.isRunUnreadable('RR_FLAKY')).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(getReconciliationRunStatus).toHaveBeenCalledTimes(2)
+      expect(store.getRunStatus('RR_FLAKY')?.statusEnumId).toBe('AUT_STAT_RUNNING')
+      store.reset()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a run already terminal on first fetch never starts polling or refreshing', async () => {
     vi.useFakeTimers()
     try {

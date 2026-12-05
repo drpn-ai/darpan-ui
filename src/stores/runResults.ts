@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { isAbortError } from '../lib/api/client'
+import { ApiCallError, isAbortError, isOtherTenantRecordError } from '../lib/api/client'
 import { reconciliationFacade } from '../lib/api/facade'
 import type { GeneratedOutput, GetReconciliationRunStatusResponse } from '../lib/api/types'
 
@@ -13,6 +13,12 @@ const ACTIVE_RUN_STATUS_IDS = new Set(['AUT_STAT_PENDING', 'AUT_STAT_RUNNING'])
 // Active runs refresh every 5s: get#ReconciliationRunStatus is a cheap single-row read
 // plus step rows, and the poll only exists while a run is PENDING/RUNNING.
 const RUN_STATUS_POLL_INTERVAL_MS = 5000
+
+// DRP-156: get#ReconciliationRunStatus answers a run that does not exist, or one in another tenant, with the same
+// sentence (it does not say which). That answer never changes, so it ends the poll; any other failure is passing.
+function isRunNotFoundError(error: unknown): boolean {
+  return (error instanceof ApiCallError && /was not found\.?$/.test(error.message)) || isOtherTenantRecordError(error)
+}
 
 export function isActiveRunStatus(statusEnumId: string | null | undefined): boolean {
   return ACTIVE_RUN_STATUS_IDS.has(statusEnumId ?? '')
@@ -142,6 +148,11 @@ export const useRunResultsStore = defineStore('runResults', () => {
 
   const _runStatusById = ref<Map<string, GetReconciliationRunStatusResponse>>(new Map())
   const _runStatusTimers = new Map<string, ReturnType<typeof setInterval>>()
+  const _unreadableRunIds = ref<Set<string>>(new Set())
+
+  function isRunUnreadable(reconciliationRunResultId: string): boolean {
+    return _unreadableRunIds.value.has(reconciliationRunResultId)
+  }
 
   function getRunStatus(reconciliationRunResultId: string): GetReconciliationRunStatusResponse | null {
     return _runStatusById.value.get(reconciliationRunResultId) ?? null
@@ -162,7 +173,11 @@ export const useRunResultsStore = defineStore('runResults', () => {
       }
     } catch (err) {
       if (isAbortError(err)) return
-      // Poll errors are non-fatal: keep the last known status and try again next tick.
+      if (isRunNotFoundError(err)) {
+        stopRunStatusPoll(runId)
+        _unreadableRunIds.value = new Set(_unreadableRunIds.value).add(runId)
+      }
+      // Any other poll error is passing: keep the last known status and try again next tick.
     }
   }
 
@@ -230,6 +245,7 @@ export const useRunResultsStore = defineStore('runResults', () => {
     _hydrationPromise = null
     _byFileName.value = new Map()
     _runStatusById.value = new Map()
+    _unreadableRunIds.value = new Set()
   }
 
   return {
@@ -241,6 +257,7 @@ export const useRunResultsStore = defineStore('runResults', () => {
     startAutoRefresh,
     stopAutoRefresh,
     getRunStatus,
+    isRunUnreadable,
     startRunStatusPoll,
     refreshRunStatus,
     stopRunStatusPoll,
