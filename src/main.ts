@@ -12,6 +12,7 @@ import { useRunResultsStore } from './stores/runResults'
 import { useRunSubmissionsStore } from './stores/runSubmissions'
 import { useReconciliationDraftStore } from './stores/reconciliationDraft'
 import { reportError } from './lib/observability/report'
+import { installAnalytics } from './lib/observability/analytics'
 import { vExplain } from './directives/vExplain'
 import './style.css'
 import { clearAgentConversations } from './components/audit/AuditAgentPanel.vue'
@@ -58,5 +59,13 @@ app
   // store on mount, which is after this point for every element that uses it.
   .directive('explain', vExplain)
   .mount('#app')
+
+// DAR-UI-177: PostHog, production builds with VITE_POSTHOG_KEY only (lib/observability/analytics.ts).
+installAnalytics({
+  key: import.meta.env.VITE_POSTHOG_KEY,
+  enabled: import.meta.env.PROD,
+  router,
+  session: () => useAuthStore(pinia).sessionInfo,
+})
 
 installDataPrefetch(router, () => useAuthStore(pinia).authenticated)

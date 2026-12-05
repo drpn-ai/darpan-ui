@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "pinia": "^3.0.4",
+    "posthog-js": "^1.457.11",
     "vue": "^3.5.44",
     "vue-router": "^4.5.1"
   },

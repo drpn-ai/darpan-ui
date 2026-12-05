@@ -6,6 +6,8 @@ declare global {
   interface ImportMetaEnv {
     /** Optional build version stamped into error reports (see lib/observability/report.ts). */
     readonly VITE_APP_VERSION?: string
+    /** DAR-UI-177: PostHog project key (public by design). Set in .env.production only: prod is the one site tracked. */
+    readonly VITE_POSTHOG_KEY?: string
   }
 
   interface ImportMeta {
