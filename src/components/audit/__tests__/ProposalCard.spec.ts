@@ -40,7 +40,8 @@ const PLAN = {
 }
 
 function mountCard(props: Record<string, unknown> = {}) {
-  return mount(ProposalCard, { props: { proposal: proposal(), canApprove: true, ...props } })
+  // v-explain is installed in main.ts; a stub keeps the card's Owner label from warning here.
+  return mount(ProposalCard, { props: { proposal: proposal(), canApprove: true, ...props }, global: { directives: { explain: {} } } })
 }
 
 describe('ProposalCard', () => {

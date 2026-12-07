@@ -17,7 +17,7 @@
         <dd>{{ shown.after }}</dd>
       </div>
       <div v-if="newCheckOwner" data-testid="proposal-owner">
-        <dt>Owner</dt>
+        <dt v-explain="'auditFixOwner'">Owner</dt>
         <dd>{{ newCheckOwner }}</dd>
       </div>
       <div v-if="backtest" data-testid="proposal-backtest">
