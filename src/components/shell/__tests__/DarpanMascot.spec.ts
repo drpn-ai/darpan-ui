@@ -482,3 +482,41 @@ describe('DarpanMascot bowtie', () => {
     expect(width('Acme Retail')).toBeGreaterThan(width('Acme'))
   })
 })
+
+describe('DarpanMascot Santa hat (DAR-UI-178)', () => {
+  function hatted(hat: boolean, tenantLabel: string | null = 'Acme') {
+    return mount(DarpanMascot, { props: { detail: 3, hat, tenantLabel } })
+  }
+
+  it('wears no hat unless asked, and keeps her ears', () => {
+    const wrapper = hatted(false)
+    expect(wrapper.find('[data-mascot-hat]').exists()).toBe(false)
+    expect(wrapper.findAll('.mascot-ear')).toHaveLength(2)
+    expect(wrapper.get('svg.mascot').classes()).not.toContain('mascot--festive')
+  })
+
+  it('wears the hat in place of her ears', () => {
+    const wrapper = hatted(true)
+    expect(wrapper.find('[data-mascot-hat]').exists()).toBe(true)
+    expect(wrapper.findAll('.mascot-ear')).toHaveLength(0)
+  })
+
+  it('draws the hat last, so the brim sits over the top of her head', () => {
+    const shapes = [...hatted(true).get('svg.mascot').element.children]
+    expect(shapes.at(-1)?.hasAttribute('data-mascot-hat')).toBe(true)
+  })
+
+  it('turns the bow crimson for the season and lets the hat reach past the frame', () => {
+    const classes = hatted(true).get('svg.mascot').classes()
+    expect(classes).toContain('mascot--festive')
+    expect(classes).toContain('mascot--wearing-hat')
+  })
+
+  it('shades every puff of wool, edge under grey under white', () => {
+    const hat = hatted(true).get('[data-mascot-hat]')
+    const edges = hat.findAll('.mascot-wool-edge').length
+    expect(edges).toBeGreaterThan(0)
+    expect(hat.findAll('.mascot-wool-under')).toHaveLength(edges)
+    expect(hat.findAll('.mascot-wool-top')).toHaveLength(edges)
+  })
+})

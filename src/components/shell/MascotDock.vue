@@ -75,6 +75,7 @@
         :alerted="mascot.hasWarnings || Boolean(mascot.nudgeText)"
         :tenant-label="tenantLabel"
         :held="dragging"
+        :hat="santaHat"
       />
     </button>
 
@@ -95,6 +96,7 @@ import { resolveExplainTarget } from '../../lib/mascotTargets'
 import { hintsFor } from '../../lib/mascotHints'
 import { placeMascotDock, type MascotSpot } from '../../lib/mascotPosition'
 import { prefersReducedMotion } from '../../lib/reducedMotion'
+import { isSantaHatSeason } from '../../lib/mascotSantaHat'
 
 /**
  * The route arrives as a prop rather than through useRoute(): the dock is shell furniture
@@ -116,6 +118,10 @@ const emit = defineEmits<{ (event: 'open'): void, (event: 'switch-tenant'): void
 
 const mascot = useMascotStore()
 const dockEl = ref<HTMLElement | null>(null)
+
+/* DAR-UI-178. Read once, at mount: a tab left open past midnight on 26 December keeps the hat
+   until its next reload, which is a fair price for not running a clock for a hat. */
+const santaHat = isSantaHatSeason()
 
 /* The announced destination has to be true for a screen reader too, not only on hover. */
 const fabLabel = computed(() => {

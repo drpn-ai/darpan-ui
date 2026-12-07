@@ -127,6 +127,16 @@
   --mascot-glint: var(--mascot-ink);
   --mascot-bow: var(--mascot-rust);
 
+  /* DAR-UI-178. The Santa hat, 1-26 December only. Crimson rather than a warm red: it has to be
+     darker than her rust fur in the light theme, or the hat melts into her head. It is the one
+     seasonal exception to "one colour, one place", and the bow borrows it while it is worn. The
+     wool is white with a grey underside; its edge is knocked out in the page colour here, so the
+     white trim parts from her white fur. */
+  --mascot-hat: #b3152b;
+  --mascot-wool: #f4f4f4;
+  --mascot-wool-shade: #9d9d9d;
+  --mascot-wool-edge: var(--bg);
+
   /* Static system: boards, dashboards, editors */
   --static-frame-width: 920px;
   --static-shell-padding-y: var(--space-3);
@@ -237,6 +247,10 @@
   --mascot-feature: #161412;
   --mascot-glint: #ffffff;
   --mascot-bow: #2b2826;
+  /* On white the trim would vanish into the page, so its edge turns a mid grey (DAR-UI-178). */
+  --mascot-wool: #fbfbfb;
+  --mascot-wool-shade: #8c8c8c;
+  --mascot-wool-edge: #c4c4c4;
 }
 
 *,

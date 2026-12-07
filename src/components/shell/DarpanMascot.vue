@@ -24,12 +24,15 @@
       'mascot--alerted': alerted,
       'mascot--wearing-bow': bow !== null,
       'mascot--held': held,
+      'mascot--wearing-hat': hat,
+      'mascot--festive': hat,
     }]"
     viewBox="-6 -9 76 76"
     focusable="false"
     aria-hidden="true"
   >
-    <g class="mascot-ear mascot-ear--l">
+    <!-- DAR-UI-178. In season the hat takes the ears' place: Aditi's pick on the design canvas. -->
+    <g v-if="!hat" class="mascot-ear mascot-ear--l">
       <ellipse class="mascot-ear-out" cx="11" cy="17" rx="11.5" ry="12" transform="rotate(-28 11 17)" />
       <ellipse
         v-if="detail >= 2"
@@ -41,7 +44,7 @@
         transform="rotate(-28 11.5 18.5)"
       />
     </g>
-    <g class="mascot-ear mascot-ear--r">
+    <g v-if="!hat" class="mascot-ear mascot-ear--r">
       <ellipse class="mascot-ear-out" cx="53" cy="17" rx="11.5" ry="12" transform="rotate(28 53 17)" />
       <ellipse
         v-if="detail >= 2"
@@ -174,6 +177,21 @@
 
     <ellipse v-if="detail >= 2" class="mascot-nose" cx="32" cy="45.2" rx="3" ry="2.2" />
     <ellipse v-if="detail >= 3" class="mascot-mouth" cx="32" cy="49" rx="1.9" ry=".55" />
+
+    <!--
+      DAR-UI-178. The Santa hat, drawn LAST so the brim sits over the top of the head (the bow does
+      the opposite and goes first). It lives inside this svg for the bow's reason: the warning hop
+      and the listening tilt carry it. Shapes and placement are in lib/mascotSantaHat.ts.
+    -->
+    <g v-if="hat" class="mascot-hat" data-mascot-hat :transform="SANTA_HAT_TRANSFORM">
+      <g :transform="SANTA_HAT_CONE_TRANSFORM">
+        <path v-for="part in SANTA_HAT_CONE" :key="part.part" :class="`mascot-hat-${part.part}`" :d="part.d" />
+        <path v-for="rib in SANTA_HAT_RIBS" :key="rib" class="mascot-hat-rib" :d="rib" />
+      </g>
+      <circle v-for="(puff, i) in SANTA_HAT_WOOL.edge" :key="`e${i}`" class="mascot-wool-edge" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+      <circle v-for="(puff, i) in SANTA_HAT_WOOL.under" :key="`u${i}`" class="mascot-wool-under" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+      <circle v-for="(puff, i) in SANTA_HAT_WOOL.top" :key="`t${i}`" class="mascot-wool-top" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+    </g>
   </svg>
 </template>
 
@@ -181,6 +199,13 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { bowtieFor, BOW_FONT_SIZE, BOW_KNOT_RADIUS, BOW_WING_FOLDS, BOW_WING_LOBE } from '../../lib/mascotBowtie'
 import { prefersReducedMotion } from '../../lib/reducedMotion'
+import {
+  SANTA_HAT_CONE,
+  SANTA_HAT_CONE_TRANSFORM,
+  SANTA_HAT_RIBS,
+  SANTA_HAT_TRANSFORM,
+  SANTA_HAT_WOOL,
+} from '../../lib/mascotSantaHat'
 
 /**
  * A blink lands somewhere in a 3-6s window rather than on a beat: a metronome reads as a
@@ -215,8 +240,10 @@ const props = withDefaults(
     tenantLabel?: string | null
     /** DAR-UI-134. Being carried: every state change lands at once instead of tweening. */
     held?: boolean
+    /** DAR-UI-178. The seasonal Santa hat, worn in place of the ears. The dock decides when. */
+    hat?: boolean
   }>(),
-  { detail: 3, listening: false, speaking: false, alerting: false, alerted: false, tenantLabel: null, held: false },
+  { detail: 3, listening: false, speaking: false, alerting: false, alerted: false, tenantLabel: null, held: false, hat: false },
 )
 
 const bow = computed(() => bowtieFor(props.tenantLabel))
@@ -293,6 +320,46 @@ onBeforeUnmount(() => {
    viewBox is not grown to hold it: that would shrink the face to make room for an accessory. */
 .mascot--wearing-bow {
   overflow: visible;
+}
+
+/* DAR-UI-178. The hat rises past the viewBox top, the same way the bow hangs past its bottom. */
+.mascot--wearing-hat {
+  overflow: visible;
+}
+
+/* In season the bow matches the hat. Its wing and fold shades mix from --mascot-bow, so one
+   override carries all three. */
+.mascot--festive {
+  --mascot-bow: var(--mascot-hat);
+}
+
+.mascot-hat-base {
+  fill: var(--mascot-hat);
+}
+
+.mascot-hat-light {
+  fill: color-mix(in oklab, var(--mascot-hat) 86%, white);
+}
+
+.mascot-hat-fold {
+  fill: color-mix(in oklab, var(--mascot-hat) 66%, black);
+}
+
+.mascot-hat-rib {
+  fill: color-mix(in oklab, var(--mascot-hat) 82%, black);
+  opacity: 0.8;
+}
+
+.mascot-wool-edge {
+  fill: var(--mascot-wool-edge);
+}
+
+.mascot-wool-under {
+  fill: var(--mascot-wool-shade);
+}
+
+.mascot-wool-top {
+  fill: var(--mascot-wool);
 }
 
 /* --mascot-bow is the rust in the dark theme and charcoal in the light one, where the fur itself is

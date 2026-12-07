@@ -344,3 +344,24 @@ describe('MascotDock dragging', () => {
     expect(reloaded.get('.mascot-dock').attributes('style')).toBeUndefined()
   })
 })
+
+describe('MascotDock Santa hat season (DAR-UI-178)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  afterEach(() => vi.useRealTimers())
+
+  function hatOn(when: Date) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(when)
+    return mountDock().find('[data-mascot-hat]').exists()
+  }
+
+  it('puts the hat on her through 26 December', () => {
+    expect(hatOn(new Date(2026, 11, 7, 12))).toBe(true)
+    expect(hatOn(new Date(2026, 11, 26, 23, 59))).toBe(true)
+  })
+
+  it('leaves it off the rest of the year', () => {
+    expect(hatOn(new Date(2026, 11, 27, 0, 1))).toBe(false)
+    expect(hatOn(new Date(2027, 5, 1))).toBe(false)
+  })
+})
