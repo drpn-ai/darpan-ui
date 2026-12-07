@@ -558,7 +558,8 @@ const categories = computed<CategoryItem[]>(() => {
       ? { ...item, label: `${item.label} ${item.sub}`, sub: item.count ? `${item.count} open` : 'nothing found' }
       : item)
   }
-  const items = categoryItems(props.report, props.progress, props.filter)
+  const drafted = (props.drafts?.added ?? []).map((added) => added.category).filter((id): id is string => Boolean(id))
+  const items = categoryItems(props.report, props.progress, props.filter, drafted)
   const counted = narrowedBy.value
   if (!counted) return items
   return items.map((item) => item.id === HEALTH ? item : { ...item, count: counted.byCategory.get(item.id) ?? 0,

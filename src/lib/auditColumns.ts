@@ -141,9 +141,13 @@ function healthItem(report: AuditReport, progress?: AuditProgress | null): Categ
   return health
 }
 
-export function categoryItems(report: AuditReport, progress?: AuditProgress | null, filter: AuditFilter = 'open'): CategoryItem[] {
+// DAR-UI-180. A record type no statement checks is left out (the report still sends every type), unless a draft adds a
+// statement to it (`drafted`).
+export function categoryItems(report: AuditReport, progress?: AuditProgress | null, filter: AuditFilter = 'open',
+  drafted: readonly string[] = []): CategoryItem[] {
   const health = healthItem(report, progress)
-  return [health, ...Object.entries(report.categories ?? {}).map(([id, category]) => {
+  const listed = Object.entries(report.categories ?? {}).filter(([id, category]) => statementsOf(category).length > 0 || drafted.includes(id))
+  return [health, ...listed.map(([id, category]) => {
     const unchecked = notCheckedCount(category)
     // DAR-UI-087. Nothing found is said only of a category something checked.
     const found = unchecked && unchecked === statementsOf(category).length && !countFor(category.counts) ? '' : countsLine(category.counts)

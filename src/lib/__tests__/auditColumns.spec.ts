@@ -95,6 +95,14 @@ describe('auditColumns', () => {
     expect(items.at(-1)).toMatchObject({ id: 'uncategorised', label: 'Uncategorised', short: 'Uncategorised', open: 1, attention: true })
   })
 
+  // DAR-UI-180 (Aditi 2026-12-07): a record type no statement checks is not listed; the report still sends it.
+  it('leaves out a category with no statements, unless a draft adds one to it', () => {
+    const r = report()
+    r.categories.returns = category('Returns', [])
+    expect(categoryItems(r).map((item) => item.id)).toEqual([HEALTH, 'orders', 'refunds', 'exchanges'])
+    expect(categoryItems(r, null, 'open', ['returns']).map((item) => item.id)).toEqual([HEALTH, 'orders', 'refunds', 'exchanges', 'returns'])
+  })
+
   it('lists Run health first, then each category with its counts and a one-word rail label', () => {
     const items = categoryItems(report())
     expect(items.map((item) => item.id)).toEqual([HEALTH, 'orders', 'refunds', 'exchanges'])
