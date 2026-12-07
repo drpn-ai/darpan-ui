@@ -1,5 +1,12 @@
 # Security headers (firebase.json)
 
+> **Since DAR-OPS-032 (2026-12-07) `app.drpn.ai` and `app-uat.drpn.ai` take their headers from the
+> CloudFront response headers policy in `darpan-docker-config/aws/darpan-web.yaml`, not from
+> `firebase.json`** (which now governs only `sm-darpan`). Same set as below, with three differences:
+> `script-src 'self'` (no `www.gstatic.com` / `*.firebaseapp.com`), no Google Fonts origins in
+> `font-src`/`style-src` (fonts are self-hosted), and `X-Frame-Options: DENY` added. `connect-src` per
+> site is the stack's `ConnectSrc` parameter. Cache-Control is set per object by `web-deploy.sh`.
+
 All three hosting targets in `firebase.json` (`prod`, `uat`, `sm-darpan`) serve the same header
 set. Only the CSP `connect-src` API host differs per target. firebase.json cannot carry comments,
 so the rationale for the non-obvious values lives here.

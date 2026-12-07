@@ -165,31 +165,40 @@ Create/edit workflow routes, and the Lifecycle run routes, require the tenant-ed
 - Automations: schedule recurring runs from `/reconciliation/automations` and monitor them on the automation dashboard.
 - Alerts: tenant chat spaces (Google Chat webhooks, or Slack channels through the Slack install) are managed in the `/settings/tenant` notifications workflow (`facade.SettingsFacadeServices.list#TenantChatSpaces` / `save#TenantChatSpace` / `delete#TenantChatSpace`). Each user's own notification default is set in `/settings/user`.
 
-## Firebase Hosting Deployment
+## Hosting
 
-Firebase uses the `darpan` project alias for project `darpan-fa2aa`. `firebase.json` defines three hosting targets:
+Since DAR-OPS-032 (2026-12-07) `app.drpn.ai` and `app-uat.drpn.ai` are S3 + CloudFront on Darpan's own AWS,
+one `darpan-web-<site>` stack each (`darpan-docker-config/aws/darpan-web.yaml`). The stack's headers
+policy carries the CSP and security headers; `firebase.json` no longer decides what those two sites send.
 
-| Target | Site | App host | Predeploy build | Env file | API |
+| Site | App host | AWS project | Vite mode | Env file | API |
 | --- | --- | --- | --- | --- | --- |
-| `prod` | `hc-darpan` | `app.drpn.ai` | `npm run build` (type-check + build) | `.env.production` (gitignored) | `https://api.drpn.ai` |
-| `uat` | `hc-darpan-uat` | `app-uat.drpn.ai` | `npm run build:firebase` (no type-check) | `.env.firebase` (tracked) | `https://uat-aws.drpn.ai` |
-| `sm-darpan` | `sm-darpan` | dedicated instance | `npm run build:sm-darpan` (no type-check) | `.env.sm-darpan` (tracked) | `https://sm-darpan-maarg.hotwax.io` |
+| `app` | `app.drpn.ai` | prod | `production` | `.env.production` (gitignored) | `https://api.drpn.ai` |
+| `app-uat` | `app-uat.drpn.ai` | UAT | `firebase` | `.env.firebase` (tracked) | `https://uat-aws.drpn.ai` |
 
-Deploy one target at a time:
+Publish from the wrapper root. The script builds a git ref in a throwaway worktree (type-check on
+every site), copies an untracked `.env.<mode>` in, checks the bundle names the mode's API host,
+uploads assets before `index.html`, invalidates CloudFront and checks the live entry chunk:
+
+```bash
+darpan-docker-config/aws/web-deploy.sh app-uat --yes                 # UAT runs origin/main
+darpan-docker-config/aws/web-deploy.sh app --ref v<app version> --yes  # prod takes a release tag
+```
+
+Without `--yes` it builds and checks, then stops. Rollback: publish the previous tag, or restore
+`index.html`'s previous version (the bucket is versioned).
+
+### Firebase (Steve Madden only)
+
+`sm-darpan` (`sm-darpan.hotwax.io`, HotWax's domain and backend) stays on Firebase project `darpan-fa2aa`:
 
 ```bash
 firebase use darpan
-firebase deploy --only hosting:prod        # or hosting:uat, hosting:sm-darpan
+firebase deploy --only hosting:sm-darpan
 ```
 
-Notes:
-
-- All three targets build into the same `dist/`. Never run a bare `firebase deploy --only hosting`: every predeploy runs in one phase and a site can ship another target's build.
-- Only `prod` runs `vue-tsc` before building. Run `npm run check` before deploying `uat` or `sm-darpan`.
-- The predeploy builds the working tree, not a commit. Deploy from a clean checkout.
-- `.env.example` is a template only. Vite does not load it. Copy it to `.env.production` on the machine that deploys prod; `.env.production` must not be committed.
-- After a deploy, grep `dist/assets/*.js` for the expected API host to confirm the right mode was built.
-- Response headers per target are explained in `docs/security-headers.md`.
+- Its predeploy (`npm run build:sm-darpan`) builds the working tree with no type-check: run `npm run check` first and deploy from a clean checkout.
+- The `uat` and `prod` targets in `firebase.json` remain only as the rollback copy until they are retired (DAR-OPS-032). Deploying them reaches nobody: DNS points at CloudFront.
 
 ## GitHub Pages Deployment
 
@@ -209,7 +218,7 @@ Notes:
 
 - `VITE_DARPAN_RPC_URL` wins when both are set.
 - If neither backend variable is set, the deployed Pages app falls back to same-origin `/rpc/json`. On GitHub Pages that fallback is not a valid backend target, so login and any backend-dependent flow will not work from the Pages URL alone.
-- For auth and cookie validation, test against the Firebase Hosting deployments above, which serve real users.
+- For auth and cookie validation, test against `app-uat.drpn.ai` or `app.drpn.ai`, which serve real users.
 
 ## Notes
 
