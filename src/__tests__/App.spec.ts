@@ -337,6 +337,60 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(launcherAction(palette, 'action-identity')?.to).toBe('/settings/user')
   })
 
+  // DAR-UI-179. The season is read once at setup, so each case sets the date before mounting.
+  it('draws the winter village behind ordinary pages from the winter solstice', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 21, 9, 0))
+    const wrapper = mountApp()
+    await flushPromises()
+
+    expect(wrapper.find('[data-winter-village]').exists()).toBe(true)
+  })
+
+  it('leaves the winter village out before the solstice, on wizards and on sign-in', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 20, 23, 59))
+    const early = mountApp()
+    await flushPromises()
+    expect(early.find('[data-winter-village]').exists()).toBe(false)
+    early.unmount()
+
+    vi.setSystemTime(new Date(2027, 0, 10, 9, 0))
+    route.meta = { surfaceMode: 'workflow' }
+    const wizard = mountApp()
+    await flushPromises()
+    expect(wizard.find('[data-winter-village]').exists()).toBe(false)
+    wizard.unmount()
+
+    route.meta = {}
+    route.name = 'login'
+    const signIn = mountApp()
+    await flushPromises()
+    expect(signIn.find('[data-winter-village]').exists()).toBe(false)
+  })
+
+  it('shows the winter village out of season only behind the preview switch', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 0))
+    localStorage.setItem('darpan.preview.winterVillage', '1')
+    const wrapper = mountApp()
+    await flushPromises()
+
+    expect(wrapper.find('[data-winter-village]').exists()).toBe(true)
+    localStorage.removeItem('darpan.preview.winterVillage')
+  })
+
+  it('gives the winter village its own ink, snow and page-colour tokens in both themes', () => {
+    const dark = rootTokens()
+    const light = declarationsFor(STYLE, ":root[data-theme='light']")
+    for (const token of ['--village-ink', '--village-soft', '--village-flake']) {
+      expect(dark[token], token).toMatch(/^#[0-9a-f]{6}$/)
+      expect(light[token], token).toMatch(/^#[0-9a-f]{6}$/)
+      expect(light[token], token).not.toBe(dark[token])
+    }
+    expect(dark['--village-mask']).toBe('var(--bg)')
+  })
+
   it('leaves exactly one object in the floating corner', async () => {
     const wrapper = mountApp()
     await flushPromises()

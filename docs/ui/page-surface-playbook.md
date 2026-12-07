@@ -61,6 +61,7 @@ Motion confirms, it never decorates. It may carry border, background, opacity, a
 - **Held means no tween.** While something is dragged or held, its transition is `none`; it follows the pointer exactly.
 - **Always instant:** the Cmd+K palette, text-input focus, keyboard-triggered actions, and select menus.
 - **No bounce, stretch, arcs, stagger, rubber-banding, or hover lifts** (`translateY` on hover). The mascot is the one exception, the way `--mascot-rust` is the one hue.
+- **The winter village's snow is the one decoration that moves** (DAR-UI-179, Aditi 2026-12-07). From 21 December to 20 March, snow falls behind the page: transform only, a fixed set of flakes, gone under `prefers-reduced-motion` and in print. It is a season's backdrop, not a state change, so nothing else may borrow it; `WinterVillage.vue` sits beside `DarpanMascot.vue` in the motion guard's exemptions.
 - **Tokens only.** No literal duration or curve (`160ms ease`) in any `transition` or `animation`; `src/__tests__/motionUsesTokens.spec.ts` sweeps `src/**/*.{css,vue}` and lists its few exceptions with reasons.
 - `prefers-reduced-motion` collapses all of it (global rule at the end of `src/style.css`).
 

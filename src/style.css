@@ -136,6 +136,13 @@
   --mascot-wool: #f4f4f4;
   --mascot-wool-shade: #9d9d9d;
   --mascot-wool-edge: var(--bg);
+  /* DAR-UI-179. The winter village (21 Dec to 20 Mar): one grey of pen ink, a fainter grey for
+     hatching, smoke and blush, the snow, and the page colour each piece stands on so whatever is
+     in front hides the lines behind it. */
+  --village-ink: #a8a8a8;
+  --village-soft: #4a4a4a;
+  --village-flake: #e6e6e6;
+  --village-mask: var(--bg);
 
   /* Static system: boards, dashboards, editors */
   --static-frame-width: 920px;
@@ -251,6 +258,9 @@
   --mascot-wool: #fbfbfb;
   --mascot-wool-shade: #8c8c8c;
   --mascot-wool-edge: #c4c4c4;
+  --village-ink: #4a4a4a;
+  --village-soft: #b8b8b8;
+  --village-flake: #b4b4b4;
 }
 
 *,

@@ -13,8 +13,9 @@ import { describe, expect, it } from 'vitest'
  * `none` is always fine.
  */
 
-// The mascot is the one thing allowed to move on its own terms (playbook: "only the mascot bounces").
-const EXEMPT_FILES: ReadonlyArray<string> = ['src/components/shell/DarpanMascot.vue']
+// The mascot moves on its own terms (playbook: "only the mascot bounces"), and so does the winter
+// village's falling snow: Aditi's one named exception, a continuous loop rather than a state change (DAR-UI-179).
+const EXEMPT_FILES: ReadonlyArray<string> = ['src/components/shell/DarpanMascot.vue', 'src/components/shell/WinterVillage.vue']
 
 // Genuine exceptions only, each with its reason: [file, declaration value, why].
 const ALLOWED: ReadonlyArray<readonly [string, string, string]> = [
