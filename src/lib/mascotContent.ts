@@ -20,6 +20,7 @@ import {
   type ContentState,
 } from './mascotContentState'
 import { MASCOT_GLOSSARY } from './mascotGlossary'
+import { MASCOT_GREETINGS } from './mascotGreetings'
 import { MASCOT_HINTS } from './mascotHints'
 import { lookupBundledLabel, normalizeLabel } from './mascotTargets'
 
@@ -59,6 +60,7 @@ const ADMIN_KEY = /^admin:[a-z0-9]+(-[a-z0-9]+)*$/
 const ANCHOR_ID = /^[a-z0-9-]{1,80}$/
 const ROUTE_NAME = /^[a-z0-9-]{1,80}$/
 const TOKEN = /\{[A-Za-z0-9_]+\}/g
+const CONTENT_KINDS: readonly AppContentKind[] = ['MASCOT_GLOSSARY', 'MASCOT_ACTION', 'MASCOT_HINT', 'MASCOT_GREETING']
 
 /**
  * Mood performed at the reader, and VOICE_GUIDE.md's hard-fail buzzwords. One list for an admin's words (here) and the
@@ -88,7 +90,8 @@ function lineOk(text: string): boolean {
  */
 function wordsOk(kind: AppContentKind, source: 'SEED' | 'ADMIN', title: string | undefined, body: string | undefined,
   defaultTitle: string | undefined, defaultBody: string | undefined): boolean {
-  const hint = kind === 'MASCOT_HINT'
+  // a greeting (DAR-UI-182) is a line Tara says, like a hint: no title, a short body
+  const hint = kind === 'MASCOT_HINT' || kind === 'MASCOT_GREETING'
   if (hint) {
     if (title) return false
   } else if (!title || !lineOk(title) || title.length > MAX_TITLE) return false
@@ -145,6 +148,10 @@ function usableAliases(aliases: readonly string[] | undefined): string[] {
 /** The bundled entry a SEED row's key names, or null for a key no bundle has (a stale or foreign row). */
 function bundledEntry(kind: AppContentKind, key: string): { title?: string; body: string } | null {
   if (kind === 'MASCOT_GLOSSARY') return MASCOT_GLOSSARY[key] ?? null
+  if (kind === 'MASCOT_GREETING') {
+    const greeting = MASCOT_GREETINGS[key]
+    return greeting === undefined ? null : { body: greeting }
+  }
   if (kind === 'MASCOT_ACTION') {
     const direct = MASCOT_ACTIONS[key]
     if (direct) return direct
@@ -161,7 +168,7 @@ function applySeed(entry: AppContentEdit, next: ContentState): void {
   const bundled = bundledEntry(entry.kind, entry.key)
   if (!bundled) return
   if (entry.matchPattern) return
-  const hint = entry.kind === 'MASCOT_HINT'
+  const hint = entry.kind === 'MASCOT_HINT' || entry.kind === 'MASCOT_GREETING'
   const title = entry.title || bundled.title
   const body = entry.body || bundled.body
   const edited = Boolean(entry.title || entry.body)
@@ -180,6 +187,8 @@ function applySeed(entry: AppContentEdit, next: ContentState): void {
 
 function applyAdmin(entry: AppContentEdit, next: ContentState): void {
   if (!ADMIN_KEY.test(entry.key) || entry.key.length > 80 || entry.hidden) return
+  // greetings come from a release with their occasion; an admin edits the words of one, never adds one
+  if (entry.kind === 'MASCOT_GREETING') return
   if (!wordsOk(entry.kind, 'ADMIN', entry.title, entry.body, undefined, undefined)) return
   const body = entry.body as string
   if (entry.kind === 'MASCOT_HINT') {
@@ -220,7 +229,7 @@ export function applyAppContent(entries: AppContentEdit[]): void {
   for (const entry of entries) {
     try {
       if (!entry || typeof entry.key !== 'string' || !entry.key) continue
-      if (entry.kind !== 'MASCOT_GLOSSARY' && entry.kind !== 'MASCOT_ACTION' && entry.kind !== 'MASCOT_HINT') continue
+      if (!CONTENT_KINDS.includes(entry.kind)) continue
       if (entry.source === 'SEED') applySeed(entry, next)
       else if (entry.source === 'ADMIN') applyAdmin(entry, next)
     } catch {

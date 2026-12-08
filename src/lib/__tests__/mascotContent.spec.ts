@@ -3,6 +3,7 @@ import { lookupAction } from '../mascotActions'
 import { applyAppContent, loadMascotContent, matchWildcard, resetMascotContentForTests, type AppContentEdit } from '../mascotContent'
 import { lookupGlossary } from '../mascotGlossary'
 import { hintsFor } from '../mascotHints'
+import { greetingText } from '../mascotGreetings'
 import { resolveExplainTarget } from '../mascotTargets'
 
 function render(html: string): HTMLElement {
@@ -186,3 +187,42 @@ describe('mascot content as data', () => {
     expect(performance.now() - started).toBeLessThan(500)
   })
 })
+
+// DAR-UI-182. Tara's greetings are words as data like the rest: bundled, editable in prod, re-vetted here.
+describe('mascot greetings', () => {
+  const greetingEdit = (extra: Partial<AppContentEdit>): AppContentEdit =>
+    ({ kind: 'MASCOT_GREETING', key: 'new-year', source: 'SEED', ...extra })
+
+  it("greetingText('new-year', 2027) is 'Happy 2027!'", () => {
+    expect(greetingText('new-year', 2027)).toBe('Happy 2027!')
+  })
+
+  it('an unknown greeting has no words', () => {
+    expect(greetingText('diwali', 2027)).toBeNull()
+  })
+
+  it('an admin edit replaces the words', () => {
+    applyAppContent([greetingEdit({ body: 'Welcome to {year}.' })])
+    expect(greetingText('new-year', 2027)).toBe('Welcome to 2027.')
+  })
+
+  it('an edit with markup or another placeholder is dropped and the bundle answers', () => {
+    for (const body of ['<b>Happy {year}!</b>', 'Happy {year}, {name}!', 'Happy new year!', 'Happy {year}!\nAgain']) {
+      applyAppContent([greetingEdit({ body })])
+      expect(greetingText('new-year', 2027), body).toBe('Happy 2027!')
+    }
+  })
+
+  it('a greeting takes no title, and an admin cannot add one of its own', () => {
+    applyAppContent([greetingEdit({ title: 'New Year', body: 'Welcome to {year}.' })])
+    expect(greetingText('new-year', 2027)).toBe('Happy 2027!')
+    applyAppContent([{ kind: 'MASCOT_GREETING', key: 'admin:party', source: 'ADMIN', body: 'Party time.' }])
+    expect(greetingText('admin:party', 2027)).toBeNull()
+  })
+
+  it('a hidden greeting says nothing', () => {
+    applyAppContent([greetingEdit({ hidden: true })])
+    expect(greetingText('new-year', 2027)).toBeNull()
+  })
+})
+

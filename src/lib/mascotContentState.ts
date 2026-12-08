@@ -9,7 +9,7 @@
  * Everything here is already vetted and already normalised. The bundle always answers first; this only adds.
  */
 
-export type ContentKind = 'MASCOT_GLOSSARY' | 'MASCOT_ACTION' | 'MASCOT_HINT'
+export type ContentKind = 'MASCOT_GLOSSARY' | 'MASCOT_ACTION' | 'MASCOT_HINT' | 'MASCOT_GREETING'
 
 /** An admin's edit of a bundled entry. Absent fields mean "as bundled". */
 export interface WordsEdit {

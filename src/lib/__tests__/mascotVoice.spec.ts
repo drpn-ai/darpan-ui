@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MASCOT_GLOSSARY } from '../mascotGlossary'
 import { MASCOT_ACTIONS } from '../mascotActions'
 import { MASCOT_HINTS } from '../mascotHints'
+import { MASCOT_GREETINGS } from '../mascotGreetings'
 // One list for the bundle and for an admin's words (mascotContent re-checks every data row against it).
 import { BUZZWORDS, PERFORMED_FLAVOUR } from '../mascotContent'
 
@@ -42,6 +43,8 @@ function everyBody(): readonly Line[] {
     ...Object.entries(MASCOT_HINTS).flatMap(([route, hints]) =>
       hints.map((hint, i) => ({ where: `hints.${route}[${i}]`, body: hint.text })),
     ),
+    // DAR-UI-182. Her occasion greetings.
+    ...Object.entries(MASCOT_GREETINGS).map(([key, body]) => ({ where: `greetings.${key}`, body })),
   ]
 }
 
@@ -57,6 +60,7 @@ describe('the mascot speaks in her own voice', () => {
     expect(count('glossary.'), 'glossary did not load').toBeGreaterThan(50)
     expect(count('actions['), 'actions did not load').toBeGreaterThan(70)
     expect(count('hints.'), 'hints did not load').toBeGreaterThan(20)
+    expect(count('greetings.'), 'greetings did not load').toBeGreaterThan(0)
   })
 
   it('never performs a mood it has not earned', () => {

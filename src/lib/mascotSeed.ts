@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto'
 import { MASCOT_ACTIONS, ACTION_PATTERNS, actionPatternKey } from './mascotActions'
 import { MASCOT_GLOSSARY } from './mascotGlossary'
+import { MASCOT_GREETINGS } from './mascotGreetings'
 import { MASCOT_HINTS } from './mascotHints'
 import { LABEL_ALIASES, LABEL_PATTERNS, normalizeLabel } from './mascotTargets'
 import { routeAnchors } from './mascotRouteAnchors'
@@ -86,9 +87,17 @@ function hintRows(paths: RouteAnchors): SeedRow[] {
   )
 }
 
+/** DAR-UI-182. Tara's occasion greetings: words only, shown by the occasion that names them. */
+function greetingRows(): SeedRow[] {
+  return Object.entries(MASCOT_GREETINGS).map(([key, body]) => ({
+    contentKind: 'MASCOT_GREETING' as const, contentKey: key, defaultTitle: null, defaultBody: body, matchLabels: [] as string[], matchRegex: [] as string[],
+    whereShown: `Tara's bubble on the ${key} occasion ({year} is the year)`,
+  }))
+}
+
 /** Every route file is read once per generation: the anchors feed the hint rows, the mark and the route rows. */
 export function mascotSeedRows(anchors: RouteAnchors = routeAnchors()): SeedRow[] {
-  return [...glossaryRows(), ...actionRows(), ...hintRows(anchors)]
+  return [...glossaryRows(), ...actionRows(), ...hintRows(anchors), ...greetingRows()]
     .sort((a, b) => a.contentKind.localeCompare(b.contentKind) || a.contentKey.localeCompare(b.contentKey))
 }
 

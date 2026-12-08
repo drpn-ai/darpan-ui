@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ACTION_PATTERNS, MASCOT_ACTIONS, actionPatternKey } from '../mascotActions'
 import { MASCOT_GLOSSARY } from '../mascotGlossary'
 import { MASCOT_HINTS } from '../mascotHints'
+import { MASCOT_GREETINGS } from '../mascotGreetings'
 import { anchorsIn, routeAnchors, sourceFor } from '../mascotRouteAnchors'
 import { LABEL_ALIASES, LABEL_PATTERNS, normalizeLabel } from '../mascotTargets'
 import { assertMatchLabelsFit, assertMatchRegexFit, mascotSeedMark, mascotSeedRows, mascotSeedXml, xmlAttr, type SeedRow } from '../mascotSeed'
@@ -19,6 +20,13 @@ describe('mascot seed rows', () => {
     expect(ofKind('MASCOT_ACTION')).toHaveLength(Object.keys(MASCOT_ACTIONS).length + ACTION_PATTERNS.length)
     expect(ofKind('MASCOT_HINT')).toHaveLength(Object.values(MASCOT_HINTS).reduce((n, hints) => n + hints.length, 0))
     expect(new Set(rows.map((row) => `${row.contentKind}/${row.contentKey}`)).size).toBe(rows.length)
+  })
+
+  it('the seed has one MASCOT_GREETING row new-year', () => {
+    const greetings = ofKind('MASCOT_GREETING')
+    expect(greetings.map((row) => row.contentKey)).toEqual(Object.keys(MASCOT_GREETINGS))
+    expect(greetings).toEqual([expect.objectContaining({ contentKey: 'new-year', defaultTitle: null, defaultBody: 'Happy {year}!', matchLabels: [], matchRegex: [] })])
+    expect(greetings[0]!.routeName).toBeUndefined()
   })
 
   it('keys follow the scheme', () => {
