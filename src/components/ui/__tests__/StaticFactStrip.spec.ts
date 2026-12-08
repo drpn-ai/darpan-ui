@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import StaticFactStrip, { type StaticFact } from '../StaticFactStrip.vue'
+import { declarationsFor } from '../../../test/cssRules'
 
 // DAR-UI-126. The facts strip under a settings page's title.
 describe('StaticFactStrip', () => {
@@ -101,5 +102,11 @@ describe('StaticFactStrip', () => {
   it('sizes its columns to the facts it holds', () => {
     const wrapper = mountStrip(facts.slice(0, 3))
     expect(wrapper.get('[data-testid="strip"]').attributes('style')).toContain('--static-fact-count: 3')
+  })
+
+  // DRP-208. A long unbroken word in any line (an email under Sends to) ran out of its cell into the next one. jsdom
+  // lays nothing out, so this reads the cell rule.
+  it('wraps every line of a cell, not only the value', () => {
+    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact')['overflow-wrap']).toBe('anywhere')
   })
 })

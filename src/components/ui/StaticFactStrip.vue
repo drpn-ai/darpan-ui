@@ -106,6 +106,9 @@ const emit = defineEmits<{ open: [key: string] }>()
   font-size: var(--static-tile-text-size);
   font-weight: 400;
   text-align: left;
+  /* DRP-208. Every line wraps, not only the value: an unbroken word (an address under Sends to) otherwise keeps its
+     full width and runs into the next cell. */
+  overflow-wrap: anywhere;
   /* Each cell draws the line on its left and above it, outside itself; the strip's overflow clips the ones on its own
      edge. So a wide or full cell, or a 2 x 2 wrap, needs no line rule of its own. */
   box-shadow: -1px 0 0 var(--static-tile-border), 0 -1px 0 var(--static-tile-border);
@@ -136,10 +139,6 @@ const emit = defineEmits<{ open: [key: string] }>()
 .static-fact--button:disabled {
   opacity: 1;
   cursor: default;
-}
-
-.static-fact__value {
-  overflow-wrap: anywhere;
 }
 
 .static-fact__sub {

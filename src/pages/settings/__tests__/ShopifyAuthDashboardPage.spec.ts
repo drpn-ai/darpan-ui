@@ -200,8 +200,8 @@ describe('ShopifyAuthDashboardPage', () => {
     const urlCard = wrapper.findAll('.static-fact').find((card) => card.text().includes('Shop/API URL'))
     expect(urlCard?.classes()).toContain('static-fact--wide')
     expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact--wide')['grid-column']).toBe('span 2')
-    // A long URL breaks anywhere inside its cell rather than pushing the strip wider.
-    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact__value')['overflow-wrap']).toBe('anywhere')
+    // A long URL breaks anywhere inside its cell rather than pushing the strip wider (the cell wraps every line, DRP-208).
+    expect(declarationsFor('src/components/ui/StaticFactStrip.vue', '.static-fact')['overflow-wrap']).toBe('anywhere')
     // The registry only supplies a label (no method/path/response-schema) -- the tile shows
     // exactly that, not a fabricated meta line built from data the registry doesn't provide.
     expect(wrapper.get('[data-testid="shopify-endpoint-tile"]').text()).toBe('Admin GraphQL Orders')
