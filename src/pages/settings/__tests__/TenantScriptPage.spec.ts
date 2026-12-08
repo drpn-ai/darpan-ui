@@ -340,10 +340,10 @@ describe('TenantScriptPage (query)', () => {
     expect(wrapper.find('[data-testid="script-ask"]').exists()).toBe(false)
   })
 
-  it('shows where the schedule sends, in full, to everyone who can see the query', async () => {
+  it('says how many addresses the schedule sends to, without listing them', async () => {
     permissions.canScheduleQueries = false
     const wrapper = await mountPage()
-    expect(text(wrapper, 'script-fact-sends-to')).toBe('Sends to2 addresses · #ops-dailyops@krewe.example, cfo@krewe.example')
+    expect(text(wrapper, 'script-fact-sends-to')).toBe('Sends to2 addresses · #ops-daily')
   })
 
   it('the schedule popup keeps email recipients and a chat space, and Save sends them', async () => {

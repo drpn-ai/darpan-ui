@@ -647,7 +647,7 @@ const previewFiles = computed(() => (preview.value?.result?.files ?? []).map(out
 const { runs, errorLine, addRun, nextRunLabel } = useQueryRuns()
 const {
   savedSchedule, schedule, scheduleForm, formReady, isOwner, chatSpaceOptions, auditOptions, automationOptions, scheduleText,
-  sendsToText, addressesText, lastRunFailed, lastRunText, adopt: adoptSchedule, fillForm, stageForm, setActive,
+  sendsToText, lastRunFailed, lastRunText, adopt: adoptSchedule, fillForm, stageForm, setActive,
   persist: persistSchedule, reread, runSaved,
 } = useQuerySchedule({ timeZone, chatSpaces, audits: scheduleAudits, automations: scheduleAutomations,
   userId: () => authStore.userId })
@@ -686,7 +686,7 @@ const facts = computed<StaticFact[]>(() => {
   const owner = savedSchedule.value?.ownerName
   return [
     { key: 'schedule', label: 'Schedule', value: scheduleText.value, explain: 'scriptSchedule', testId: 'script-fact-schedule', ...changeable },
-    { key: 'sendsTo', label: 'Sends to', value: sendsToText.value, sub: addressesText.value || undefined, explain: 'scriptPostTo',
+    { key: 'sendsTo', label: 'Sends to', value: sendsToText.value, explain: 'scriptPostTo',
       testId: 'script-fact-sends-to', ...changeable },
     ...(owner ? [{ key: 'sendsAs', label: 'Sends as', value: owner, sub: 'saved the schedule', testId: 'script-fact-sends-as' }] : []),
     { key: 'lastRun', label: 'Last run', value: lastRunText.value, explain: 'scriptLastRun', testId: 'script-fact-last-run' },

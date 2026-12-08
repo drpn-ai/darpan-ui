@@ -106,7 +106,7 @@ const emit = defineEmits<{ open: [key: string] }>()
   font-size: var(--static-tile-text-size);
   font-weight: 400;
   text-align: left;
-  /* DRP-208. Every line wraps, not only the value: an unbroken word (an address under Sends to) otherwise keeps its
+  /* DRP-208. Every line wraps, not only the value: an unbroken word (a long address or id) otherwise keeps its
      full width and runs into the next cell. */
   overflow-wrap: anywhere;
   /* Each cell draws the line on its left and above it, outside itself; the strip's overflow clips the ones on its own

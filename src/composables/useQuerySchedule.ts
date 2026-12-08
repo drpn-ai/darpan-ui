@@ -155,12 +155,6 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
   const sendsToText = computed(() => (schedule.value
     ? sendsToWords(parseRecipients(schedule.value.emailTo).length, schedule.value.chatSpaceId ? spaceName(schedule.value.chatSpaceId) : null)
     : '—'))
-  /** The addresses in full, under Sends to, for everyone who can see the query (not only those who can change it). */
-  const addressesText = computed(() => {
-    const current = schedule.value
-    if (!current) return ''
-    return [current.emailTo, ...(current.emailCc ? [`cc ${current.emailCc}`] : [])].filter(Boolean).join(' · ')
-  })
   const lastRunFailed = computed(() => isFailedStatus(savedSchedule.value?.lastRunStatus))
   const lastRunText = computed(() => {
     const current = savedSchedule.value
@@ -270,7 +264,7 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
 
   return {
     savedSchedule, schedule, scheduleForm, formReady, isOwner, chatSpaceOptions, auditOptions, automationOptions,
-    scheduleText, sendsToText, addressesText, lastRunFailed, lastRunText, adopt, fillForm, stageForm, setActive, persist,
+    scheduleText, sendsToText, lastRunFailed, lastRunText, adopt, fillForm, stageForm, setActive, persist,
     reread, runSaved,
   }
 }
