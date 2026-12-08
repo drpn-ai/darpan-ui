@@ -1,5 +1,5 @@
 /**
- * DAR-UI-178. Tara's Santa hat: a wool hat worn in place of her ears, 1-26 December.
+ * DAR-UI-178. Tara's Santa hat: a wool hat worn in place of her ears, 1-26 December (the dates live in occasions.ts, DAR-UI-182).
  *
  * Every number here is in the mascot's own 0-64 drawing grid (the svg's viewBox is -6 -9 76 76).
  * The hat is drawn in its own frame and then placed with one transform, so the shape and the
@@ -13,15 +13,6 @@
  */
 
 export interface Puff { cx: number, cy: number, r: number }
-
-/** The last day she wears it. December is month 11 in Date. */
-const SEASON_MONTH = 11
-const LAST_DAY = 26
-
-/** True from 1 December through the end of 26 December, in the viewer's own time zone. */
-export function isSantaHatSeason(now: Date = new Date()): boolean {
-  return now.getMonth() === SEASON_MONTH && now.getDate() <= LAST_DAY
-}
 
 const TILT = 8
 const SCALE = 1.46
