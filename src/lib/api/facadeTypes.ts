@@ -457,3 +457,9 @@ export type DisableGraphqlApiKeyResponse = Schemas['DisableGraphqlApiKeyResult']
 
 /** The mascot entries an admin edited, hid or created; `version` is null when none are served. */
 export type GetAppContentResponse = Schemas['GetAppContentResult']
+
+// ─── The person's own preferences (DAR-UI-182) ───────────────────────────────
+
+/** One of the signed-in person's own darpan.seen.* flags; `preferenceValue` is absent when it is not set. */
+export type GetMyPreferenceResponse = Schemas['GetMyPreferenceResult']
+export type StoreMyPreferenceResponse = Schemas['StoreMyPreferenceResult']

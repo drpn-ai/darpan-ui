@@ -15,12 +15,14 @@ import { describe, expect, it } from 'vitest'
 
 // The mascot moves on its own terms (playbook: "only the mascot bounces"), and so does the winter
 // village's falling snow: Aditi's one named exception, a continuous loop rather than a state change (DAR-UI-179).
-// The village's occasion scenes are the same kind of loop, on the days occasions.ts names (DAR-UI-182).
+// The village's occasion scenes are the same kind of loop, and the New Year confetti one fall of it, on the days
+// occasions.ts names (DAR-UI-182).
 const EXEMPT_FILES: ReadonlyArray<string> = [
   'src/components/shell/DarpanMascot.vue',
   'src/components/shell/WinterVillage.vue',
   'src/components/shell/VillageFireworks.vue',
   'src/components/shell/VillageKitePlay.vue',
+  'src/components/shell/NewYearWelcome.vue',
 ]
 
 // Genuine exceptions only, each with its reason: [file, declaration value, why].

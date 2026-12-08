@@ -48,6 +48,10 @@
     />
   </div>
 
+  <!-- DAR-UI-182. Confetti and Tara's greeting once per person, first visit of 1-15 January; signed in only, so the
+       account it is remembered on is known. -->
+  <NewYearWelcome v-if="newYearWelcomeOn && !isShelllessRoute && authStore.authenticated" />
+
   <CommandPalette
     v-if="!isShelllessRoute && isCommandPaletteOpen"
     :actions="commandActions"
@@ -100,9 +104,10 @@ import { formatShortDate } from './lib/utils/date'
 
 import AppErrorBoundary from './components/shell/AppErrorBoundary.vue'
 import OfflineBanner from './components/shell/OfflineBanner.vue'
+import NewYearWelcome from './components/shell/NewYearWelcome.vue'
 import WinterVillage from './components/shell/WinterVillage.vue'
 import { isWinterVillagePreviewOn, isWinterVillageSeason } from './lib/winterVillage'
-import { previewOccasionKey, todaysScene } from './lib/occasions'
+import { previewOccasionKey, todaysMoment, todaysScene } from './lib/occasions'
 import MascotDock from './components/shell/MascotDock.vue'
 import { routerViewKeyFor } from './lib/routerViewKey'
 
@@ -135,6 +140,8 @@ const isShelllessRoute = computed(() => route.name === 'login')
 // brings the village up with it, so the scene can be looked at out of season.
 const villageScene = todaysScene()
 const winterVillageOn = isWinterVillageSeason() || isWinterVillagePreviewOn() || (previewOccasionKey() !== null && villageScene !== null)
+// DAR-UI-182. Read once, like the village: a tab left open over New Year's Eve picks the welcome up on its next load.
+const newYearWelcomeOn = todaysMoment() === 'new-year-confetti'
 const surfaceMode = computed<'static' | 'workflow'>(() => (route.meta.surfaceMode === 'workflow' ? 'workflow' : 'static'))
 // DAR-UI-068. A route that reads its query reactively keys on its path, so a query change does not rebuild the page.
 const routerViewKey = computed(() => routerViewKeyFor(route, authStore.sessionInfo))

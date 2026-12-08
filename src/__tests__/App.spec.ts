@@ -225,6 +225,11 @@ vi.mock('../lib/api/facade', () => ({
   reconciliationFacade: {
     listGeneratedOutputs,
   },
+  // DAR-UI-182: the New Year welcome reads the person's seen flag
+  preferenceFacade: {
+    getMyPreference: vi.fn().mockResolvedValue('seen'),
+    storeMyPreference: vi.fn().mockResolvedValue(undefined),
+  },
 }))
 
 vi.mock('../composables/useTheme', () => ({
@@ -387,6 +392,34 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     const wrapper = mountApp()
     await flushPromises()
     expect(wrapper.find('[data-village-fireworks]').exists()).toBe(true)
+  })
+
+  // DAR-UI-182. The New Year welcome is mounted only for a signed-in person, only from 1 to 15 January.
+  it('mounts the New Year welcome for a signed-in person between 1 and 15 January', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 2, 9, 0))
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'NewYearWelcome' }).exists()).toBe(true)
+  })
+
+  it('leaves the New Year welcome out on 16 January and for a signed-out visitor', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 16, 9, 0))
+    const late = mountApp()
+    await flushPromises()
+    expect(late.findComponent({ name: 'NewYearWelcome' }).exists()).toBe(false)
+    late.unmount()
+
+    vi.setSystemTime(new Date(2027, 0, 2, 9, 0))
+    authState.status = 'unauthenticated'
+    try {
+      const signedOut = mountApp()
+      await flushPromises()
+      expect(signedOut.findComponent({ name: 'NewYearWelcome' }).exists()).toBe(false)
+    } finally {
+      authState.status = 'authenticated'
+    }
   })
 
   it('brings the village up out of season when a scene occasion is previewed', async () => {

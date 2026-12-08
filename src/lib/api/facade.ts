@@ -278,6 +278,8 @@ import type {
   UnsubscribeRunNotificationPayload,
   CancelReconciliationRunPayload,
   GetAppContentResponse,
+  GetMyPreferenceResponse,
+  StoreMyPreferenceResponse,
   VerifyOwnPasswordPayload,
   ListGraphqlApiKeysResponse,
   CreateGraphqlApiKeyPayload,
@@ -1026,6 +1028,24 @@ export const contentFacade = {
   /** Global product copy, no tenant: answers any signed-in user. The app keeps its bundle if this fails. */
   getAppContent(signal?: AbortSignal): Promise<GetAppContentResponse> {
     return callService<GetAppContentResponse>(CONTENT.getAppContent, {}, signal)
+  },
+}
+
+// DAR-UI-182. The signed-in person's own darpan.seen.* flags: what they have already been shown once (the New Year
+// welcome). Fresh on purpose, never cachedRead: a cached "not seen" would play it twice.
+const PREFERENCE = {
+  getMyPreference: 'facade.UserPreferenceFacadeServices.get#MyPreference',
+  storeMyPreference: 'facade.UserPreferenceFacadeServices.store#MyPreference',
+}
+
+export const preferenceFacade = {
+  /** The flag's value, or null when it was never set. */
+  async getMyPreference(preferenceKey: string, signal?: AbortSignal): Promise<string | null> {
+    const result = await callService<GetMyPreferenceResponse>(PREFERENCE.getMyPreference, { preferenceKey }, signal)
+    return result.preferenceValue ?? null
+  },
+  async storeMyPreference(preferenceKey: string, preferenceValue: string, signal?: AbortSignal): Promise<void> {
+    await callService<StoreMyPreferenceResponse>(PREFERENCE.storeMyPreference, { preferenceKey, preferenceValue }, signal)
   },
 }
 
