@@ -338,18 +338,18 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
   })
 
   // DAR-UI-179. The season is read once at setup, so each case sets the date before mounting.
-  it('draws the winter village behind ordinary pages from the winter solstice', async () => {
+  it('draws the winter village behind ordinary pages from 15 December', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 11, 21, 9, 0))
+    vi.setSystemTime(new Date(2026, 11, 15, 9, 0))
     const wrapper = mountApp()
     await flushPromises()
 
     expect(wrapper.find('[data-winter-village]').exists()).toBe(true)
   })
 
-  it('leaves the winter village out before the solstice, on wizards and on sign-in', async () => {
+  it('leaves the winter village out before 15 December, on wizards and on sign-in', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 11, 20, 23, 59))
+    vi.setSystemTime(new Date(2026, 11, 14, 23, 59))
     const early = mountApp()
     await flushPromises()
     expect(early.find('[data-winter-village]').exists()).toBe(false)

@@ -8,28 +8,29 @@ import {
 } from '../winterVillage'
 import { installLocalStorageStub } from '../../test/localStorage'
 
-// DAR-UI-179. Astronomical winter, the viewer's local date: 21 December through 20 March.
+// DAR-UI-179. The viewer's local date: 15 December through 20 February (Aditi 2026-12-08).
 describe('isWinterVillageSeason', () => {
-  it('starts on 21 December, not a minute before', () => {
-    expect(isWinterVillageSeason(new Date(2026, 11, 20, 23, 59, 59))).toBe(false)
-    expect(isWinterVillageSeason(new Date(2026, 11, 21, 0, 0, 0))).toBe(true)
+  it('starts on 15 December, not a minute before', () => {
+    expect(isWinterVillageSeason(new Date(2026, 11, 14, 23, 59, 59))).toBe(false)
+    expect(isWinterVillageSeason(new Date(2026, 11, 15, 0, 0, 0))).toBe(true)
   })
 
-  it('runs across the new year and through February, leap day included', () => {
+  it('runs across the new year and all of January', () => {
     expect(isWinterVillageSeason(new Date(2026, 11, 31, 23, 59))).toBe(true)
     expect(isWinterVillageSeason(new Date(2027, 0, 1, 0, 0))).toBe(true)
-    expect(isWinterVillageSeason(new Date(2028, 1, 29, 12, 0))).toBe(true)
+    expect(isWinterVillageSeason(new Date(2027, 0, 31, 23, 59))).toBe(true)
   })
 
-  it('ends after 20 March, not a minute later', () => {
-    expect(isWinterVillageSeason(new Date(2027, 2, 20, 23, 59, 59))).toBe(true)
-    expect(isWinterVillageSeason(new Date(2027, 2, 21, 0, 0, 0))).toBe(false)
+  it('ends after 20 February, not a minute later, leap years included', () => {
+    expect(isWinterVillageSeason(new Date(2027, 1, 20, 23, 59, 59))).toBe(true)
+    expect(isWinterVillageSeason(new Date(2027, 1, 21, 0, 0, 0))).toBe(false)
+    expect(isWinterVillageSeason(new Date(2028, 1, 29, 12, 0))).toBe(false)
   })
 
   it('stays away the rest of the year and comes back the next winter', () => {
-    for (const month of [3, 4, 5, 6, 7, 8, 9, 10]) expect(isWinterVillageSeason(new Date(2027, month, 15)), String(month)).toBe(false)
-    expect(isWinterVillageSeason(new Date(2027, 11, 1))).toBe(false)
-    expect(isWinterVillageSeason(new Date(2027, 11, 21))).toBe(true)
+    for (const month of [2, 3, 4, 5, 6, 7, 8, 9, 10]) expect(isWinterVillageSeason(new Date(2027, month, 15)), String(month)).toBe(false)
+    expect(isWinterVillageSeason(new Date(2027, 11, 14))).toBe(false)
+    expect(isWinterVillageSeason(new Date(2027, 11, 15))).toBe(true)
   })
 })
 

@@ -1,6 +1,5 @@
 /**
- * DAR-UI-179. The winter village drawn along the bottom of the app, winter solstice to spring
- * equinox: black-and-white line art that looks drawn by hand (Aditi 2026-12-07: "black and
+ * DAR-UI-179. The winter village drawn along the bottom of the app, 15 December to 20 February: black-and-white line art that looks drawn by hand (Aditi 2026-12-07: "black and
  * white", "line art", "it should look like real drawn art"), with falling snow. Pure data: the scene is a list of outlines per group, built once
  * at import, and WinterVillage.vue only renders them. The colours come from `--village-*`
  * tokens in style.css, so both themes come from the tokens, not from here.
@@ -73,20 +72,20 @@ export interface Snowflake {
   opacity: number
 }
 
-// Astronomical winter in the viewer's local date: 21 December through 20 March, every year.
-// Aditi 2026-12-07: "solstice to solstice .. winter to spring".
+// In the viewer's local date: 15 December through 20 February, every year (Aditi 2026-12-08, on
+// the occasions sheet; it was the solstice to the equinox, 21 Dec to 20 Mar).
 export function isWinterVillageSeason(now: Date = new Date()): boolean {
   const month = now.getMonth()
   const day = now.getDate()
-  if (month === 11) return day >= 21
-  if (month === 0 || month === 1) return true
-  if (month === 2) return day <= 20
+  if (month === 11) return day >= 15
+  if (month === 0) return true
+  if (month === 1) return day <= 20
   return false
 }
 
 /**
  * Preview outside the season, in this browser only: `localStorage.setItem('darpan.preview.winterVillage', '1')`
- * then reload (removeItem to stop). Lets the village be looked at on UAT before 21 December.
+ * then reload (removeItem to stop). Lets the village be looked at on UAT before 15 December.
  */
 export const WINTER_VILLAGE_PREVIEW_KEY = 'darpan.preview.winterVillage'
 

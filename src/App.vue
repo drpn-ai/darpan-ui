@@ -128,7 +128,7 @@ const isLoggingOut = ref(false)
 const workflowHint = ref<{ message: string, tone: WorkflowHintTone } | null>(null)
 
 const isShelllessRoute = computed(() => route.name === 'login')
-// DAR-UI-179. Read once when the app starts, like the mascot's hat: a tab left open over the solstice
+// DAR-UI-179. Read once when the app starts, like the mascot's hat: a tab left open over 15 December
 // picks the village up on its next load.
 const winterVillageOn = isWinterVillageSeason() || isWinterVillagePreviewOn()
 const surfaceMode = computed<'static' | 'workflow'>(() => (route.meta.surfaceMode === 'workflow' ? 'workflow' : 'static'))

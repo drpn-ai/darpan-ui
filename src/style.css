@@ -136,7 +136,7 @@
   --mascot-wool: #f4f4f4;
   --mascot-wool-shade: #9d9d9d;
   --mascot-wool-edge: var(--bg);
-  /* DAR-UI-179. The winter village (21 Dec to 20 Mar): one grey of pen ink, a fainter grey for
+  /* DAR-UI-179. The winter village (15 Dec to 20 Feb): one grey of pen ink, a fainter grey for
      hatching, smoke and blush, the snow, and the page colour each piece stands on so whatever is
      in front hides the lines behind it. */
   --village-ink: #a8a8a8;
