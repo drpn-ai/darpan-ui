@@ -4,10 +4,11 @@
  * the right gutter and runs off with it. One 32 s loop that starts and ends on the same frame.
  *
  * The timeline (villageKitePlayData.ts) is drawn in the canvas's 1312 x 380 frame, where the page column ran from x 200 to
- * x 1112. On screen the scene is 1:1 in pixels and pinned to the bottom; stretchX keeps the left gutter where it was drawn,
- * moves the right gutter to the screen's right edge and stretches the stretch under the page between them.
+ * x 1112. On screen the scene is 1:1 in pixels and pinned to the bottom; stretchX fits each edge into the real gutter beside
+ * the page column (squeezed on a narrow screen) and stretches the part under the page between them.
  */
 import { KITE_PLAY_DATA } from './villageKitePlayData'
+import { gutterBeside } from './winterVillage'
 
 export const KITE_PLAY_SECONDS = 32
 export const KITE_FRAME = { width: 1312, height: 380, gutter: 200, ground: 362.5 } as const
@@ -42,13 +43,25 @@ export interface KiteKid {
 
 export const KIDS: readonly KiteKid[] = KITE_PLAY_DATA.kids as unknown as readonly KiteKid[]
 
+/** How much of each canvas edge belongs to its gutter: the two kids at the left edge stand inside it (x 150 and 222). */
+const EDGE = 260
+/** Clear space kept between the scene's edge pieces and the page column. */
+const EDGE_MARGIN = 6
+
+/**
+ * Canvas x to screen x. Each edge zone (EDGE canvas units) fits into the real gutter beside the page column, drawn 1:1
+ * when the gutter has room and squeezed when it does not (1460px leaves 120px); the middle, under the page, stretches
+ * between them. Off-canvas x (a kid running in or out) keeps its pace.
+ */
 export function stretchX(x: number, width: number): number {
-  const lo = KITE_FRAME.gutter
-  const hi = KITE_FRAME.width - KITE_FRAME.gutter
-  const extra = width - KITE_FRAME.width
-  if (x <= lo) return x
-  if (x >= hi) return x + extra
-  return lo + ((x - lo) * (hi - lo + extra)) / (hi - lo)
+  const edge = Math.min(EDGE, gutterBeside(width) - EDGE_MARGIN)
+  const squeeze = edge / EDGE
+  const right = KITE_FRAME.width - EDGE
+  if (x <= 0) return x
+  if (x <= EDGE) return x * squeeze
+  if (x >= KITE_FRAME.width) return width + (x - KITE_FRAME.width)
+  if (x >= right) return width - (KITE_FRAME.width - x) * squeeze
+  return edge + ((x - EDGE) * (width - 2 * edge)) / (right - EDGE)
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10

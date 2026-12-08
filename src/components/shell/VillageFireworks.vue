@@ -116,11 +116,13 @@ const chakriY = GROUND_Y - CHAKRI.radius - 1
   inset: 0;
 }
 
+/* As wide as the gutter beside the 1220px page column (6px clear of it), at most the 200px it was drawn at; the bursts
+   scale with it, so none goes behind the page on a 1460-1650px screen. */
 .firework-sky {
   position: absolute;
   top: 8vh;
-  width: 200px;
-  height: 220px;
+  width: min(200px, calc((100vw - 1220px) / 2 - 6px));
+  aspect-ratio: 200 / 220;
 }
 
 .firework-sky--left {

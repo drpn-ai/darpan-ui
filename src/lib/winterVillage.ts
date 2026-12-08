@@ -87,6 +87,14 @@ export function isWinterVillageSeason(now: Date = new Date()): boolean {
  * Preview outside the season, in this browser only: `localStorage.setItem('darpan.preview.winterVillage', '1')`
  * then reload (removeItem to stop). Lets the village be looked at on UAT before 15 December.
  */
+/** The page column's width (.app-shell max-width in style.css): what is left either side of it is the gutter. */
+export const PAGE_COLUMN_WIDTH = 1220
+
+/** The gutter beside the page column at a screen width. */
+export function gutterBeside(width: number): number {
+  return (width - PAGE_COLUMN_WIDTH) / 2
+}
+
 export const WINTER_VILLAGE_PREVIEW_KEY = 'darpan.preview.winterVillage'
 
 export function isWinterVillagePreviewOn(): boolean {

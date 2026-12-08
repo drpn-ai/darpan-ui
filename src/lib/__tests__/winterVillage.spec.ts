@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SNOWFLAKES,
@@ -5,6 +7,7 @@ import {
   WINTER_VILLAGE_PREVIEW_KEY,
   isWinterVillagePreviewOn,
   isWinterVillageSeason,
+  PAGE_COLUMN_WIDTH,
 } from '../winterVillage'
 import { installLocalStorageStub } from '../../test/localStorage'
 
@@ -98,4 +101,11 @@ describe('SNOWFLAKES', () => {
       expect(flake.opacity).toBeLessThanOrEqual(1)
     }
   })
+
+  // DAR-UI-182 review: the scenes fit the gutters beside the page column, so they must know its real width
+  it('knows the page column width the shell sets', () => {
+    const css = readFileSync(resolve(__dirname, '../../style.css'), 'utf8')
+    expect(css).toMatch(new RegExp(`\\.app-shell \\{[^}]*max-width: ${PAGE_COLUMN_WIDTH}px`))
+  })
 })
+

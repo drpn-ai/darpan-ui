@@ -66,7 +66,7 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent, onBeforeUnmount } from 'vue'
-import { SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/winterVillage'
+import { PAGE_COLUMN_WIDTH, SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/winterVillage'
 import type { VillageScene } from '../../lib/occasions'
 import { beginShow, showPlaying } from '../../lib/villageShow'
 import VillageFireworks from './VillageFireworks.vue'
@@ -81,7 +81,7 @@ const props = withDefaults(defineProps<{
 /* Read once, like the rest of the village. The page column is at most 1220px (.app-shell): the sky (fireworks, kites)
    needs a gutter of 120px beside it, and a phone gets no scene at all. Fireworks keep their ground pieces in between;
    the kite play is nothing without its kites, so it goes with the sky. */
-const SKY_MIN_WIDTH = 1220 + 2 * 120
+const SKY_MIN_WIDTH = PAGE_COLUMN_WIDTH + 2 * 120
 const SCENE_MIN_WIDTH = 769
 const screenWidth = typeof window === 'undefined' ? SKY_MIN_WIDTH : window.innerWidth
 const skyRoom = screenWidth >= SKY_MIN_WIDTH

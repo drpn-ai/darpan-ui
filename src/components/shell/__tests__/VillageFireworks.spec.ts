@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import VillageFireworks from '../VillageFireworks.vue'
-import { FIREWORK_BURSTS } from '../../../lib/villageFireworks'
+import { FIREWORK_BURSTS, FIREWORK_SKY } from '../../../lib/villageFireworks'
+import { PAGE_COLUMN_WIDTH } from '../../../lib/winterVillage'
+import { declarationsFor } from '../../../test/cssRules'
 
 describe('VillageFireworks (DAR-UI-182)', () => {
   it('draws five bursts in the sky, two left and three right, each with a rocket', () => {
@@ -36,6 +38,22 @@ describe('VillageFireworks (DAR-UI-182)', () => {
     const a = mount(VillageFireworks, { props: { sky: true } }).html()
     const b = mount(VillageFireworks, { props: { sky: true } }).html()
     expect(a).toBe(b)
+  })
+
+  // DAR-UI-182 review: each sky is as wide as the real gutter beside the page column (at most its drawn 200px) and keeps
+  // its shape, so no burst goes behind the page on a 1460-1650px screen
+  it('sizes each sky to the gutter beside the page column, keeping its shape', () => {
+    const sky = declarationsFor('src/components/shell/VillageFireworks.vue', '.firework-sky')
+    expect(sky.width).toBe(`min(${FIREWORK_SKY.width}px, calc((100vw - ${PAGE_COLUMN_WIDTH}px) / 2 - 6px))`)
+    expect(sky['aspect-ratio']).toBe(`${FIREWORK_SKY.width} / ${FIREWORK_SKY.height}`)
+    expect(sky.height).toBeUndefined()
+  })
+
+  it('draws every burst inside its sky, so a sky as wide as the gutter holds it all', () => {
+    for (const burst of FIREWORK_BURSTS) {
+      expect(burst.x - burst.r).toBeGreaterThanOrEqual(0)
+      expect(burst.x + burst.r).toBeLessThanOrEqual(FIREWORK_SKY.width)
+    }
   })
 
   it('leaves the sky out when there is no room beside the page, and keeps the ground pieces', () => {
