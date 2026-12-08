@@ -188,6 +188,17 @@ describe('MascotDock warnings', () => {
     matchMedia.mockRestore()
   })
 
+  // DAR-UI-182 review: a greeting is happy news, so Tara speaks it without the "I need you" posture
+  it('speaks a greeting without the alerted posture', async () => {
+    const wrapper = mountDock()
+    useMascotStore().greet('Happy 2027!', 4000)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('[data-testid="mascot-nudge"]').text()).toBe('Happy 2027!')
+    expect(wrapper.get('.mascot').classes()).toContain('mascot--speaking')
+    expect(wrapper.get('.mascot').classes()).not.toContain('mascot--alerted')
+  })
+
   it('says nothing at idle — the posture carries it', async () => {
     const wrapper = mountDock()
     useMascotStore().raise(drift)

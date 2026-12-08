@@ -72,7 +72,7 @@
         :listening="mascot.listening"
         :speaking="mascot.isSpeaking || Boolean(mascot.nudgeText)"
         :alerting="bursting"
-        :alerted="mascot.hasWarnings || Boolean(mascot.nudgeText)"
+        :alerted="mascot.hasWarnings || (Boolean(mascot.nudgeText) && !mascot.nudgeIsGreeting)"
         :tenant-label="tenantLabel"
         :held="dragging"
         :look="look"

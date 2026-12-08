@@ -156,16 +156,26 @@ export const useMascotStore = defineStore('mascot', () => {
   const nudgeText = ref<string | null>(null)
   let nudgeTimer: ReturnType<typeof setTimeout> | null = null
 
+  /** True while the bubble holds a greeting (DAR-UI-182): good news, so the dock leaves out the alerted posture. */
+  const nudgeIsGreeting = ref(false)
+
   function clearNudge(): void {
     if (nudgeTimer) clearTimeout(nudgeTimer)
     nudgeTimer = null
     nudgeText.value = null
+    nudgeIsGreeting.value = false
   }
 
   function nudge(text: string, forMs: number = NUDGE_MS): void {
     clearNudge()
     nudgeText.value = text
     nudgeTimer = setTimeout(clearNudge, forMs)
+  }
+
+  /** An occasion's greeting ("Happy 2027!"): held like a nudge, said with a happy face. */
+  function greet(text: string, forMs: number): void {
+    nudge(text, forMs)
+    nudgeIsGreeting.value = true
   }
 
   /** The unprompted offer. Never interrupts an answer already on screen. */
@@ -251,7 +261,9 @@ export const useMascotStore = defineStore('mascot', () => {
     tipText,
     offerTip,
     nudgeText,
+    nudgeIsGreeting,
     nudge,
+    greet,
     clearNudge,
     clearTip,
     listening,

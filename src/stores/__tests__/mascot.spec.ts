@@ -182,4 +182,20 @@ describe('mascot store — hidden terms', () => {
     mascot.explain('nobodyTaughtMeThis')
     expect(mascot.isStumped).toBe(true)
   })
+
+  // DAR-UI-182 review: a greeting holds the bubble like a nudge, but marks itself as one
+  it('greet holds the bubble for its time and marks it a greeting; a nudge after it is not one', () => {
+    vi.useFakeTimers()
+    const mascot = useMascotStore()
+    mascot.greet('Happy 2027!', 4000)
+    expect(mascot.nudgeText).toBe('Happy 2027!')
+    expect(mascot.nudgeIsGreeting).toBe(true)
+    mascot.nudge('Name the query first')
+    expect(mascot.nudgeIsGreeting).toBe(false)
+    mascot.greet('Happy 2027!', 4000)
+    vi.advanceTimersByTime(4000)
+    expect(mascot.nudgeText).toBeNull()
+    expect(mascot.nudgeIsGreeting).toBe(false)
+    vi.useRealTimers()
+  })
 })
