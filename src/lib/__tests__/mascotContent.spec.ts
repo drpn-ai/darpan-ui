@@ -220,6 +220,12 @@ describe('mascot greetings', () => {
     expect(greetingText('admin:party', 2027)).toBeNull()
   })
 
+  // DAR-UI-182 review: the server checks slots as a set, so a slot used twice is saved; the app keeps it and fills both
+  it('an edit that uses {year} twice is kept, and both are filled', () => {
+    applyAppContent([greetingEdit({ body: 'Welcome to {year}, happy {year}!' })])
+    expect(greetingText('new-year', 2027)).toBe('Welcome to 2027, happy 2027!')
+  })
+
   it('a hidden greeting says nothing', () => {
     applyAppContent([greetingEdit({ hidden: true })])
     expect(greetingText('new-year', 2027)).toBeNull()

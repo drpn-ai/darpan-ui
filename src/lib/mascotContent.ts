@@ -75,8 +75,9 @@ export const BUZZWORDS: readonly RegExp[] = [
   /\bmission-critical\b/i, /\beffortless(ly)?\b/i, /\bcutting-edge\b/i,
 ]
 
+/** The {token} slots a text uses, as a set (the server's AppContentRules compares them the same way): every use is filled. */
 function tokens(text: string | undefined): string {
-  return [...(text ?? '').matchAll(TOKEN)].map((m) => m[0]).join('|')
+  return [...new Set([...(text ?? '').matchAll(TOKEN)].map((m) => m[0]))].sort().join('|')
 }
 
 /** Words on one line, no markup characters, no edge space. */

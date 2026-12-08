@@ -198,4 +198,13 @@ describe('mascot store — hidden terms', () => {
     expect(mascot.nudgeIsGreeting).toBe(false)
     vi.useRealTimers()
   })
+
+  // DAR-UI-182 review: a {token} slot used twice in an edit is filled twice, as the server allows
+  it('fills every {detail} in an edited timestamp term', () => {
+    applyAppContent([{ kind: 'MASCOT_GLOSSARY', key: 'runStartedAt', source: 'SEED', body: 'shown in {detail}; yes, {detail}.' }])
+    const mascot = useMascotStore()
+    mascot.explain('runStartedAt', 'Asia/Kolkata')
+    expect(mascot.entry?.body).toBe('shown in Asia/Kolkata; yes, Asia/Kolkata.')
+  })
 })
+
