@@ -13,6 +13,8 @@ const NOT_ICONS: Readonly<Record<string, { count: number, reason: string }>> = {
   'src/components/ui/AppIcon.vue': { count: 1, reason: 'the one place an icon is drawn' },
   'src/components/shell/DarpanMascot.vue': { count: 1, reason: 'the mascot is a character, not an icon' },
   'src/components/shell/WinterVillage.vue': { count: 1, reason: 'the winter village is an illustration, not an icon (DAR-UI-179)' },
+  'src/components/shell/VillageFireworks.vue': { count: 3, reason: 'the New Year fireworks are an illustration in the village: two sky gutters and the ground (DAR-UI-182)' },
+  'src/components/shell/VillageKitePlay.vue': { count: 1, reason: 'the Sankranti kite play is an illustration in the village (DAR-UI-182)' },
   'src/components/pulse/PulseOldestChart.vue': { count: 1, reason: 'a chart' },
   'src/components/pulse/PulseWaitingChart.vue': { count: 1, reason: 'a chart' },
   'src/components/reconciliation/RunFlowchartBoard.vue': { count: 1, reason: "the flowchart's edges" },
