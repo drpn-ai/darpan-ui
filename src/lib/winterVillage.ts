@@ -30,6 +30,31 @@ export interface VillageGroup {
   /** SVG preserveAspectRatio: edges pin with xMin/xMax, bands slice. */
   align: string
   shapes: readonly VillageShape[]
+  /** a snowman that can move, drawn in front of the group's shapes (see WindySnowman) */
+  actor?: WindySnowman
+}
+
+/**
+ * The left-edge snowman, in parts the gust animation moves separately (Aditi 2026-12-08: "the wind
+ * should blow the other way, the hat should fall to the ground and the snowman get surprised and
+ * run to pick it up and then come back ... the position should be exactly the same").
+ * The animation itself is CSS in WinterVillage.vue; this is only what it moves.
+ */
+export interface WindySnowman {
+  /** where the feet stand, in the group's units: the turn-around pivots here */
+  footX: number
+  footY: number
+  /** the two snowballs: they stay round while the rest turns, so the turn reads as his head turning */
+  balls: readonly VillageShape[]
+  /** the middle of the hat's brim: it tumbles about this point and lands on it */
+  hatX: number
+  hatY: number
+  body: readonly VillageShape[]
+  calm: readonly VillageShape[]
+  surprised: readonly VillageShape[]
+  hat: readonly VillageShape[]
+  /** the gust's lines, drawn off the screen's left edge; they sweep right across him */
+  wind: readonly VillageShape[]
 }
 
 export interface Snowflake {
@@ -389,6 +414,7 @@ function lamp(x: number): VillageShape[] {
 }
 
 const solid = (pts: readonly Pt[]): VillageShape => ({ kind: 'ink', d: 'M' + pts.map((p) => `${r(p[0])} ${r(p[1])}`).join('L') + 'Z' })
+const tint = (pts: readonly Pt[]): VillageShape => ({ kind: 'soft', d: 'M' + pts.map((p) => `${r(p[0])} ${r(p[1])}`).join('L') + 'Z' })
 const coal = (cx: number, cy: number, rad: number): VillageShape => solid(arc(cx, cy, rad, 0, Math.PI * 2, 0.5))
 
 function oval(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, step = 0.12): Pt[] {
@@ -409,11 +435,25 @@ interface SnowmanLook {
   wave?: boolean
 }
 
+interface SnowmanParts {
+  /** the two snowballs */
+  balls: VillageShape[]
+  /** buttons, eyes, carrot, scarf: the same whatever the mood */
+  body: VillageShape[]
+  /** smile, blush, arms at rest (one waving) */
+  calm: VillageShape[]
+  /** raised brows, an open "o" mouth, both arms up */
+  surprised: VillageShape[]
+  hat: VillageShape[]
+  /** the middle of the hat's brim */
+  hatBase: Pt
+}
+
 // Cute, in the way characters are made cute (Aditi: "we want cute snowmen"): a big head on a
 // small round body, two balls rather than three; big oval eyes with a glint; blush on the
 // cheeks; a small smile; a short chubby carrot; stubby twig arms. Each one dressed differently.
 // k scales it about its feet. Our own snowman: no studio character's features.
-function snowman(x: number, k = 1, look: SnowmanLook = {}): VillageShape[] {
+function snowmanParts(x: number, k = 1, look: SnowmanLook = {}): SnowmanParts {
   const ball = (cy: number, rx: number, ry: number, w: number, gapAt: number): VillageShape[] => [
     mask(oval(x, cy, rx, ry, 0, Math.PI * 2, 0.3)),
     ink(oval(x, cy, rx, ry, gapAt + 0.3, gapAt + Math.PI * 2 - 0.3), { w, wobble: 0.2 * k }),
@@ -421,62 +461,104 @@ function snowman(x: number, k = 1, look: SnowmanLook = {}): VillageShape[] {
   const bodyY = GROUND - 13.5 * k
   const headY = GROUND - 35 * k
   const hr = 11 * k
-  const out: VillageShape[] = [...ball(bodyY, 15 * k, 13.5 * k, 2.1, -Math.PI / 2), ...ball(headY, hr, hr * 0.96, 2, -Math.PI / 2)]
-  // arms first come after the body so they sit in front of it
+  const balls: VillageShape[] = [...ball(bodyY, 15 * k, 13.5 * k, 2.1, -Math.PI / 2), ...ball(headY, hr, hr * 0.96, 2, -Math.PI / 2)]
+  const body: VillageShape[] = []
+  const calm: VillageShape[] = []
+  const surprised: VillageShape[] = []
+  const hat: VillageShape[] = []
+  let hatBase: Pt = [x, headY - hr]
   const arm = (from: Pt, bend: Pt, to: Pt, fingers: readonly Pt[]) => [
     ink(quad(from, bend, to, 8), { w: 1.6, wobble: 0.12 }),
     ...fingers.map((f) => ink([to, f], { w: 1, wobble: 0 })),
   ]
-  out.push(...arm([x - 13 * k, bodyY - 4 * k], [x - 18 * k, bodyY - 6 * k], [x - 23 * k, bodyY - 11 * k], [[x - 26 * k, bodyY - 12 * k], [x - 24.5 * k, bodyY - 15 * k]]))
-  out.push(...(look.wave
+  calm.push(...arm([x - 13 * k, bodyY - 4 * k], [x - 18 * k, bodyY - 6 * k], [x - 23 * k, bodyY - 11 * k], [[x - 26 * k, bodyY - 12 * k], [x - 24.5 * k, bodyY - 15 * k]]))
+  calm.push(...(look.wave
     ? arm([x + 13 * k, bodyY - 4.5 * k], [x + 17 * k, bodyY - 10 * k], [x + 20 * k, bodyY - 18 * k], [[x + 18 * k, bodyY - 21.5 * k], [x + 22.5 * k, bodyY - 20.5 * k]])
     : arm([x + 13 * k, bodyY - 4 * k], [x + 18 * k, bodyY - 5 * k], [x + 23 * k, bodyY - 9 * k], [[x + 26 * k, bodyY - 9.5 * k], [x + 24.5 * k, bodyY - 13 * k]])))
-  // buttons
-  out.push(coal(x, bodyY - 4 * k, 1.15 * k + 0.2), coal(x, bodyY + 1.5 * k, 1.15 * k + 0.2))
-  // face: big eyes with a glint, blush, smile, carrot
+  // both arms thrown up beside the head
+  for (const side of [-1, 1]) {
+    surprised.push(...arm([x + side * 13 * k, bodyY - 5 * k], [x + side * 20 * k, bodyY - 11 * k], [x + side * 21 * k, bodyY - 21 * k],
+      [[x + side * 19 * k, bodyY - 24.5 * k], [x + side * 23.5 * k, bodyY - 24 * k]]))
+  }
+  body.push(coal(x, bodyY - 4 * k, 1.15 * k + 0.2), coal(x, bodyY + 1.5 * k, 1.15 * k + 0.2))
   for (const side of [-1, 1]) {
     const ex = x + side * 3.7 * k
     const ey = headY - 0.8 * k
-    out.push(solid(oval(ex, ey, 1.65 * k + 0.2, 2.3 * k + 0.25, 0, Math.PI * 2, 0.5)))
-    out.push(mask(oval(ex + 0.55 * k, ey - 0.9 * k, 0.55 * k + 0.15, 0.6 * k + 0.15, 0, Math.PI * 2, 0.8)))
+    body.push(solid(oval(ex, ey, 1.65 * k + 0.2, 2.3 * k + 0.25, 0, Math.PI * 2, 0.5)))
+    body.push(mask(oval(ex + 0.55 * k, ey - 0.9 * k, 0.55 * k + 0.15, 0.6 * k + 0.15, 0, Math.PI * 2, 0.8)))
     for (let i = 0; i < 3; i++) {
-      const bx = x + side * (6 + i * 1.3) * k
-      out.push(ink([[bx + 0.7 * k, headY + 2.6 * k], [bx - 0.5 * k, headY + 4.4 * k]], { w: 0.9, wobble: 0, soft: true }))
+      const bx = x + side * (6.9 + i * 1.3) * k
+      calm.push(ink([[bx + 0.7 * k, headY + 2.6 * k], [bx - 0.5 * k, headY + 4.4 * k]], { w: 0.9, wobble: 0, soft: true }))
     }
+    // brows: the inner ends lift
+    surprised.push(ink([[x + side * 6 * k, headY - 4.4 * k], [x + side * 2.2 * k, headY - 6.2 * k]], { w: 1.2, wobble: 0 }))
   }
-  out.push(ink(quad([x - 2.6 * k, headY + 4 * k], [x, headY + 6.8 * k], [x + 2.6 * k, headY + 4 * k], 8), { w: 1.4, wobble: 0 }))
-  out.push(solid([[x + 0.1 * k, headY + 0.7 * k], [x + 6.8 * k, headY + 2.1 * k], [x + 0.3 * k, headY + 2.7 * k]]))
+  calm.push(ink(quad([x - 2.6 * k, headY + 4 * k], [x, headY + 6.8 * k], [x + 2.6 * k, headY + 4 * k], 8), { w: 1.4, wobble: 0 }))
+  surprised.push(solid(oval(x - 0.4 * k, headY + 6.2 * k, 1.2 * k + 0.2, 1.6 * k + 0.2, 0, Math.PI * 2, 0.5)))
+  // A short, chubby carrot with a round tip (Aditi 2026-12-08: "his nose is too pointy"), set
+  // below the eyes and drawn unlike them, a grey fill in an ink outline with two ridges, so it
+  // does not run into the solid eyes ("the nose is getting lost in the eyes").
+  const noseY = headY + 2.6 * k
+  const tip: Pt = [x + 5.9 * k, noseY]
+  const tipR = 0.8 * k
+  const nose: Pt[] = [
+    ...quad([x - 0.3 * k, noseY - 1.25 * k], [x + 3 * k, noseY - 1.1 * k], [tip[0], tip[1] - tipR], 8),
+    ...arc(tip[0], tip[1], tipR, -Math.PI / 2, Math.PI / 2, 0.3).slice(1),
+    ...quad([tip[0], tip[1] + tipR], [x + 3 * k, noseY + 1.2 * k], [x - 0.3 * k, noseY + 1.25 * k], 8).slice(1),
+  ]
+  body.push(tint(nose), ink([...nose, at(nose, 0)], { w: 1.2, wobble: 0, over: 0.3 }))
+  for (const rx of [2.2, 3.9]) body.push(ink([[x + rx * k, noseY - 1 * k], [x + (rx + 0.4) * k, noseY + 0.1 * k]], { w: 0.9, wobble: 0 }))
   if (look.scarf) {
     const neckY = headY + hr * 0.92
     const top = quad([x - 9 * k, neckY - 2.2 * k], [x, neckY + 1.6 * k], [x + 9 * k, neckY - 2.2 * k], 10)
     const bot = quad([x - 9.4 * k, neckY + 1 * k], [x, neckY + 4.8 * k], [x + 9.4 * k, neckY + 1 * k], 10)
-    out.push(mask([...top, ...[...bot].reverse()]), ink(top, { w: 1.6, wobble: 0.1 }), ink(bot, { w: 1.6, wobble: 0.1 }))
+    body.push(mask([...top, ...[...bot].reverse()]), ink(top, { w: 1.6, wobble: 0.1 }), ink(bot, { w: 1.6, wobble: 0.1 }))
     const tail: Pt[] = [[x - 5.2 * k, neckY + 3.2 * k], [x - 7.4 * k, neckY + 11.6 * k], [x - 3.8 * k, neckY + 12.4 * k], [x - 2.2 * k, neckY + 3.8 * k]]
-    out.push(mask(tail), ink(tail, { w: 1.5, wobble: 0.1, over: 0.4 }))
+    body.push(mask(tail), ink(tail, { w: 1.5, wobble: 0.1, over: 0.4 }))
     for (const f of [0.15, 0.5, 0.85]) {
       const fx = x - (7.4 - 3.6 * f) * k
       const fy = neckY + (11.6 + 0.8 * f) * k
-      out.push(ink([[fx, fy], [fx - 0.2 * k, fy + 2.2 * k]], { w: 0.9, wobble: 0 }))
+      body.push(ink([[fx, fy], [fx - 0.2 * k, fy + 2.2 * k]], { w: 0.9, wobble: 0 }))
     }
   }
   if (look.hat === 'beanie') {
     const rimY = headY - hr * 0.55
+    hatBase = [x, rimY]
     const dome = oval(x, rimY, hr * 0.95, hr * 0.85, Math.PI, Math.PI * 2, 0.15)
-    out.push(mask([...dome]), ink(dome, { w: 1.8, wobble: 0.12 }))
+    hat.push(mask([...dome]), ink(dome, { w: 1.8, wobble: 0.12 }))
     const rim: Pt[] = [[x - hr * 1.02, rimY + 0.6 * k], [x - hr * 1.0, rimY - 3 * k], [x + hr * 1.0, rimY - 3 * k], [x + hr * 1.02, rimY + 0.6 * k]]
-    out.push(mask(rim), ink([...rim, [x - hr * 1.02, rimY + 0.6 * k]], { w: 1.7, wobble: 0.1 }))
-    for (let i = -2; i <= 2; i++) out.push(ink([[x + i * 3.4 * k, rimY - 3.6 * k], [x + i * 2.4 * k, rimY - hr * 0.6]], { w: 0.9, wobble: 0, soft: true }))
-    out.push(...circle(x, rimY - hr * 0.85 - 2.6 * k, 2.8 * k + 0.4, 1.6))
+    hat.push(mask(rim), ink([...rim, [x - hr * 1.02, rimY + 0.6 * k]], { w: 1.7, wobble: 0.1 }))
+    for (let i = -2; i <= 2; i++) hat.push(ink([[x + i * 3.4 * k, rimY - 3.6 * k], [x + i * 2.4 * k, rimY - hr * 0.6]], { w: 0.9, wobble: 0, soft: true }))
+    hat.push(...circle(x, rimY - hr * 0.85 - 2.6 * k, 2.8 * k + 0.4, 1.6))
   } else if (look.hat === 'top') {
     const base: Pt = [x + 0.8 * k, headY - hr * 0.86]
+    hatBase = base
     const tilt = -0.18
-    const hat = (pts: readonly Pt[]) => pts.map((p) => turn(p, base, tilt))
-    const crown = hat([[base[0] - 5.4 * k, base[1]], [base[0] - 4.8 * k, base[1] - 9 * k], [base[0] + 4.8 * k, base[1] - 9 * k], [base[0] + 5.4 * k, base[1]]])
-    const brim = hat(quad([base[0] - 8.6 * k, base[1] - 0.4 * k], [base[0], base[1] + 2.2 * k], [base[0] + 8.6 * k, base[1] - 0.4 * k], 10))
-    out.push(mask([...crown, ...[...brim].reverse()]), ink(crown, { w: 1.8, wobble: 0.12, over: 0.4 }), ink(brim, { w: 2, wobble: 0.1, over: 0.6 }))
-    out.push(ink(hat([[base[0] - 5.2 * k, base[1] - 2.4 * k], [base[0] + 5.2 * k, base[1] - 2.4 * k]]), { w: 2.4, wobble: 0 }))
+    const tip = (pts: readonly Pt[]) => pts.map((p) => turn(p, base, tilt))
+    const crown = tip([[base[0] - 5.4 * k, base[1]], [base[0] - 4.8 * k, base[1] - 9 * k], [base[0] + 4.8 * k, base[1] - 9 * k], [base[0] + 5.4 * k, base[1]]])
+    const brim = tip(quad([base[0] - 8.6 * k, base[1] - 0.4 * k], [base[0], base[1] + 2.2 * k], [base[0] + 8.6 * k, base[1] - 0.4 * k], 10))
+    hat.push(mask([...crown, ...[...brim].reverse()]), ink(crown, { w: 1.8, wobble: 0.12, over: 0.4 }), ink(brim, { w: 2, wobble: 0.1, over: 0.6 }))
+    hat.push(ink(tip([[base[0] - 5.2 * k, base[1] - 2.4 * k], [base[0] + 5.2 * k, base[1] - 2.4 * k]]), { w: 2.4, wobble: 0 }))
   }
-  return out
+  return { balls, body, calm, surprised, hat, hatBase }
+}
+
+function snowman(x: number, k = 1, look: SnowmanLook = {}): VillageShape[] {
+  const parts = snowmanParts(x, k, look)
+  return [...parts.balls, ...parts.body, ...parts.calm, ...parts.hat]
+}
+
+// A gust blowing to the right: a wavy soft line from x0 to x0 + len with a curl at its leading
+// (right) end, the way wind is drawn.
+function gust(x0: number, y: number, len: number): VillageShape {
+  const pts: Pt[] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24
+    pts.push([x0 + len * t, y + Math.sin(t * Math.PI * 2.2) * 1.8])
+  }
+  const end = at(pts, pts.length - 1)
+  pts.push(...arc(end[0], end[1] - 3.6, 3.6, Math.PI / 2, -Math.PI * 1.1, 0.25))
+  return ink(pts, { w: 1.3, wobble: 0.15, soft: true })
 }
 
 function ground(width: number): VillageShape[] {
@@ -497,8 +579,21 @@ const CENTER_W = 360
 // Drawn like pen and ink (Aditi: "not geometric shapes, it should look like real drawn art"):
 // sparse ("it shouldn't be so dense"), snowmen near the edges ("add snowmen in the edges"),
 // and the two sides unlike ("it's too symmetric").
+const WINDY_X = 38
+const WINDY_K = 1.15
+const windy: WindySnowman = (() => {
+  const { hatBase, ...parts } = snowmanParts(WINDY_X, WINDY_K, { hat: 'top', scarf: true, wave: true })
+  return {
+    footX: WINDY_X,
+    footY: GROUND,
+    hatX: r(hatBase[0]),
+    hatY: r(hatBase[1]),
+    ...parts,
+    // all three end left of x = 0, so they wait off screen until the gust sweeps them in
+    wind: [gust(-104, GROUND - 58, 84), gust(-86, GROUND - 44, 70), gust(-72, GROUND - 30, 58)],
+  }
+})()
 const left: VillageShape[] = [
-  snowman(38, 1.15, { hat: 'beanie', scarf: true, wave: true }),
   pine(104, 76),
   pine(132, 52),
   church(232),
@@ -512,12 +607,12 @@ const right: VillageShape[] = [
   lamp(360),
   pine(250, 64, true),
 ].flat()
-const center: VillageShape[] = [lamp(118), snowman(196, 1, { hat: 'top' }), pine(262, 38)].flat()
+const center: VillageShape[] = [lamp(118), snowman(196, 1, { hat: 'beanie' }), pine(262, 38)].flat()
 const front = ground(BAND_W)
 
 /** Back to front: the order is the paint order. */
 export const WINTER_VILLAGE: readonly VillageGroup[] = [
-  { key: 'left', width: EDGE_W, align: 'xMinYMax meet', shapes: left },
+  { key: 'left', width: EDGE_W, align: 'xMinYMax meet', shapes: left, actor: windy },
   { key: 'right', width: EDGE_W, align: 'xMaxYMax meet', shapes: right },
   { key: 'center', width: CENTER_W, align: 'xMidYMax meet', shapes: center },
   { key: 'front', width: BAND_W, align: 'xMidYMax slice', shapes: front },
