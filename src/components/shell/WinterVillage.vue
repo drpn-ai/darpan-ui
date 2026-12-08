@@ -4,9 +4,6 @@
        content covers it and only the gutters (and the gap under the content at the very bottom)
        show it. It takes no clicks, no focus and no scroll. -->
   <div class="winter-village" aria-hidden="true" data-winter-village :data-show-playing="showPlaying ? '' : undefined">
-    <!-- DAR-UI-182. The day's occasion scene (occasions.ts), in the gutters and on the strip's ground. -->
-    <VillageFireworks v-if="drawnScene === 'fireworks'" :sky="skyRoom" />
-    <VillageKitePlay v-else-if="drawnScene === 'kite-play'" :width="screenWidth" />
     <div class="winter-village-strip">
       <svg
         v-for="group in WINTER_VILLAGE"
@@ -50,6 +47,10 @@
         </template>
       </svg>
     </div>
+    <!-- DAR-UI-182. The day's occasion scene (occasions.ts), in the gutters and on the strip's ground: after the
+         strip, so the kids and the ground fireworks stand in front of the houses, and under the snow. -->
+    <VillageFireworks v-if="drawnScene === 'fireworks'" :sky="skyRoom" />
+    <VillageKitePlay v-else-if="drawnScene === 'kite-play'" :width="screenWidth" />
     <div class="winter-snow" data-winter-snow>
       <span
         v-for="(flake, index) in SNOWFLAKES"

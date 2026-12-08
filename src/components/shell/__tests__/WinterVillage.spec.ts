@@ -198,6 +198,17 @@ describe('WinterVillage', () => {
     })
   })
 
+  it('paints the scene in front of the village and under the snow, so no house hides a kid or a firework', () => {
+    const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
+    const layers = [...wrapper.get('[data-winter-village]').element.children]
+    const strip = layers.findIndex((el) => el.classList.contains('winter-village-strip'))
+    const scene = layers.findIndex((el) => el.hasAttribute('data-village-fireworks'))
+    const snow = layers.findIndex((el) => el.hasAttribute('data-winter-snow'))
+    expect(strip).toBeLessThan(scene)
+    expect(scene).toBeLessThan(snow)
+    wrapper.unmount()
+  })
+
   it('shows no scene on a phone, and leaves the snowman his loop', () => {
     withWidth(600, () => {
       const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
