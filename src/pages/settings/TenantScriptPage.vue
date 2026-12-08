@@ -688,7 +688,7 @@ const facts = computed<StaticFact[]>(() => {
     { key: 'schedule', label: 'Schedule', value: scheduleText.value, explain: 'scriptSchedule', testId: 'script-fact-schedule', ...changeable },
     { key: 'sendsTo', label: 'Sends to', value: sendsToText.value, explain: 'scriptPostTo',
       testId: 'script-fact-sends-to', ...changeable },
-    ...(owner ? [{ key: 'sendsAs', label: 'Sends as', value: owner, sub: 'saved the schedule', testId: 'script-fact-sends-as' }] : []),
+    ...(owner ? [{ key: 'sendsAs', label: 'Sends as', value: owner, testId: 'script-fact-sends-as' }] : []),
     { key: 'lastRun', label: 'Last run', value: lastRunText.value, explain: 'scriptLastRun', testId: 'script-fact-last-run' },
   ]
 })

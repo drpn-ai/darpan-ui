@@ -144,7 +144,7 @@ describe('TenantScriptPage (query)', () => {
     expect(text(wrapper, 'script-fact-schedule')).toContain('Daily at 7:00 AM')
     expect(text(wrapper, 'script-fact-sends-to')).toContain('2 addresses · #ops-daily')
     expect(text(wrapper, 'script-fact-last-run')).toMatch(/· sent$/)
-    expect(text(wrapper, 'script-fact-sends-as')).toBe('Sends asAditi Patelsaved the schedule')
+    expect(text(wrapper, 'script-fact-sends-as')).toBe('Sends asAditi Patel')
     expect(listTenantQuerySchedules).toHaveBeenCalledWith({ tenantQueryId: '100' }, undefined)
   })
 
