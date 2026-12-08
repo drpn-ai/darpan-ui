@@ -5,7 +5,8 @@
        show it. It takes no clicks, no focus and no scroll. -->
   <div class="winter-village" aria-hidden="true" data-winter-village :data-show-playing="showPlaying ? '' : undefined">
     <!-- DAR-UI-182. The day's occasion scene (occasions.ts), in the gutters and on the strip's ground. -->
-    <VillageFireworks v-if="scene === 'fireworks'" :sky="skyRoom" />
+    <VillageFireworks v-if="drawnScene === 'fireworks'" :sky="skyRoom" />
+    <VillageKitePlay v-else-if="drawnScene === 'kite-play'" :width="screenWidth" />
     <div class="winter-village-strip">
       <svg
         v-for="group in WINTER_VILLAGE"
@@ -63,26 +64,31 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount } from 'vue'
 import { SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/winterVillage'
 import type { VillageScene } from '../../lib/occasions'
 import { beginShow, showPlaying } from '../../lib/villageShow'
 import VillageFireworks from './VillageFireworks.vue'
+// Only on Sankranti, so its timeline (some 40 KB) loads only then.
+const VillageKitePlay = defineAsyncComponent(() => import('./VillageKitePlay.vue'))
 
 const props = withDefaults(defineProps<{
   /** DAR-UI-182. The day's occasion scene, read once at app start (App.vue); none most days. */
   scene?: VillageScene | null
 }>(), { scene: null })
 
-/* The page column is at most 1220px (.app-shell); a sky scene needs a gutter of 120px beside it, read once like the
-   rest of the village. Phones and narrow windows get no sky, only what stands on the ground. */
+/* Read once, like the rest of the village. The page column is at most 1220px (.app-shell): the sky (fireworks, kites)
+   needs a gutter of 120px beside it, and a phone gets no scene at all. Fireworks keep their ground pieces in between;
+   the kite play is nothing without its kites, so it goes with the sky. */
 const SKY_MIN_WIDTH = 1220 + 2 * 120
-const skyRoom = typeof window === 'undefined' || typeof window.matchMedia !== 'function'
-  ? true
-  : window.matchMedia(`(min-width: ${SKY_MIN_WIDTH}px)`).matches
+const SCENE_MIN_WIDTH = 769
+const screenWidth = typeof window === 'undefined' ? SKY_MIN_WIDTH : window.innerWidth
+const skyRoom = screenWidth >= SKY_MIN_WIDTH
+const drawnScene: VillageScene | null =
+  screenWidth < SCENE_MIN_WIDTH ? null : props.scene === 'kite-play' && !skyRoom ? null : props.scene
 
-/* A scene is a show for as long as the village is up, so the snowman stands still beside it. */
-const endScene = props.scene ? beginShow('scene') : null
+/* A scene is a show for as long as the village draws it, so the snowman stands still beside it. */
+const endScene = drawnScene ? beginShow('scene') : null
 onBeforeUnmount(() => endScene?.())
 </script>
 

@@ -1,9 +1,34 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import WinterVillage from '../WinterVillage.vue'
 import { SNOWFLAKES, WINTER_VILLAGE } from '../../../lib/winterVillage'
+import { resetVillageShowsForTests } from '../../../lib/villageShow'
+
+// a test that fails before unmounting must not leave its show playing for the next
+afterEach(() => resetVillageShowsForTests())
+
+// The village reads the screen's width once, at setup.
+function withWidth(width: number, run: () => void) {
+  const original = window.innerWidth
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+  try {
+    run()
+  } finally {
+    Object.defineProperty(window, 'innerWidth', { value: original, configurable: true, writable: true })
+  }
+}
+
+async function withWidthAsync(width: number, run: () => Promise<void>) {
+  const original = window.innerWidth
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+  try {
+    await run()
+  } finally {
+    Object.defineProperty(window, 'innerWidth', { value: original, configurable: true, writable: true })
+  }
+}
 
 // Each @keyframes winter-actor-* in the component, as stop -> declarations (comments stripped).
 // Easing is left out: it shapes the way between stops, not the picture at one.
@@ -165,15 +190,40 @@ describe('WinterVillage', () => {
   })
 
   it('leaves the sky out on a window too narrow for a gutter beside the page', () => {
-    const original = window.matchMedia
-    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
-    try {
+    withWidth(1000, () => {
       const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
       expect(wrapper.findAll('[data-firework-burst]')).toHaveLength(0)
       expect(wrapper.findAll('[data-firework-anaar]')).toHaveLength(1)
       wrapper.unmount()
-    } finally {
-      window.matchMedia = original
-    }
+    })
+  })
+
+  it('shows no scene on a phone, and leaves the snowman his loop', () => {
+    withWidth(600, () => {
+      const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
+      expect(wrapper.find('[data-village-fireworks]').exists()).toBe(false)
+      expect(wrapper.get('[data-winter-village]').attributes('data-show-playing')).toBeUndefined()
+      wrapper.unmount()
+    })
+  })
+
+  it('plays the kite play on a screen wide enough for kites beside the page', async () => {
+    await withWidthAsync(1600, async () => {
+      const wrapper = mount(WinterVillage, { props: { scene: 'kite-play' } })
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(wrapper.find('[data-village-kite-play]').exists()).toBe(true)
+      expect(wrapper.get('[data-winter-village]').attributes('data-show-playing')).toBeDefined()
+      wrapper.unmount()
+    })
+  })
+
+  it('draws no kite play where the gutters are too narrow for kites', () => {
+    withWidth(1300, () => {
+      const wrapper = mount(WinterVillage, { props: { scene: 'kite-play' } })
+      expect(wrapper.find('[data-village-kite-play]').exists()).toBe(false)
+      expect(wrapper.get('[data-winter-village]').attributes('data-show-playing')).toBeUndefined()
+      wrapper.unmount()
+    })
   })
 })

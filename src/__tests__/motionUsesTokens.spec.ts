@@ -20,6 +20,7 @@ const EXEMPT_FILES: ReadonlyArray<string> = [
   'src/components/shell/DarpanMascot.vue',
   'src/components/shell/WinterVillage.vue',
   'src/components/shell/VillageFireworks.vue',
+  'src/components/shell/VillageKitePlay.vue',
 ]
 
 // Genuine exceptions only, each with its reason: [file, declaration value, why].
