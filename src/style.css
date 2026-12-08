@@ -133,6 +133,8 @@
      wool is white with a grey underside; its edge is knocked out in the page colour here, so the
      white trim parts from her white fur. */
   --mascot-hat: #b3152b;
+  /* DAR-UI-182. The New Year party hat and blower. */
+  --mascot-party-hat: #e39b12;
   --mascot-wool: #f4f4f4;
   --mascot-wool-shade: #9d9d9d;
   --mascot-wool-edge: var(--bg);

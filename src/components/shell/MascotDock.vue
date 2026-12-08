@@ -75,7 +75,7 @@
         :alerted="mascot.hasWarnings || Boolean(mascot.nudgeText)"
         :tenant-label="tenantLabel"
         :held="dragging"
-        :hat="santaHat"
+        :look="look"
       />
     </button>
 
@@ -119,9 +119,9 @@ const emit = defineEmits<{ (event: 'open'): void, (event: 'switch-tenant'): void
 const mascot = useMascotStore()
 const dockEl = ref<HTMLElement | null>(null)
 
-/* DAR-UI-178. Read once, at mount: a tab left open past midnight on 26 December keeps the hat
+/* DAR-UI-178 / DAR-UI-182. Read once, at mount: a tab left open past midnight keeps yesterday's look
    until its next reload, which is a fair price for not running a clock for a hat. */
-const santaHat = todaysLook() === 'santa-hat'
+const look = todaysLook()
 
 /* The announced destination has to be true for a screen reader too, not only on hover. */
 const fabLabel = computed(() => {

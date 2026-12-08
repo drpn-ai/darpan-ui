@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import { SANTA_HAT_TRANSFORM } from '../../../lib/mascotSantaHat'
 import DarpanMascot from '../DarpanMascot.vue'
 
 /** Every number in a path's `d`, read back as the point list it draws. */
@@ -485,7 +486,7 @@ describe('DarpanMascot bowtie', () => {
 
 describe('DarpanMascot Santa hat (DAR-UI-178)', () => {
   function hatted(hat: boolean, tenantLabel: string | null = 'Acme') {
-    return mount(DarpanMascot, { props: { detail: 3, hat, tenantLabel } })
+    return mount(DarpanMascot, { props: { detail: 3, look: hat ? 'santa-hat' : null, tenantLabel } })
   }
 
   it('wears no hat unless asked, and keeps her ears', () => {
@@ -518,5 +519,53 @@ describe('DarpanMascot Santa hat (DAR-UI-178)', () => {
     expect(edges).toBeGreaterThan(0)
     expect(hat.findAll('.mascot-wool-under')).toHaveLength(edges)
     expect(hat.findAll('.mascot-wool-top')).toHaveLength(edges)
+  })
+})
+
+describe('DarpanMascot occasion looks (DAR-UI-182)', () => {
+  const dressed = (look: 'party-hat' | 'cheek-stripes' | null) => mount(DarpanMascot, { props: { detail: 3, look, tenantLabel: 'Acme' } })
+
+  it('wears the gold party hat and a gold blower in place of her ears for New Year', () => {
+    const wrapper = dressed('party-hat')
+    expect(wrapper.findAll('.mascot-ear')).toHaveLength(0)
+    const hat = wrapper.get('[data-mascot-party-hat]')
+    expect(hat.attributes('transform')).toBe(SANTA_HAT_TRANSFORM)
+    expect(wrapper.get('svg.mascot').classes()).toEqual(expect.arrayContaining(['mascot--look-party-hat', 'mascot--wearing-hat', 'mascot--festive']))
+    expect(wrapper.find('[data-mascot-hat]').exists()).toBe(false)
+    const blower = wrapper.get('[data-mascot-blower]')
+    expect(blower.get('.mascot-blower-body').attributes('d')).toBe('M34.6 49.4 L52.5 45.8 L53 48.6 L35 51.4 Z')
+  })
+
+  it('shades every puff of the party hat\'s wool too, brim and pompom', () => {
+    const hat = dressed('party-hat').get('[data-mascot-party-hat]')
+    const edges = hat.findAll('.mascot-wool-edge').length
+    expect(edges).toBe(18)
+    expect(hat.findAll('.mascot-wool-under')).toHaveLength(edges)
+    expect(hat.findAll('.mascot-wool-top')).toHaveLength(edges)
+  })
+
+  it('draws the party hat last, so the brim sits over her head', () => {
+    const shapes = [...dressed('party-hat').get('svg.mascot').element.children]
+    expect(shapes.at(-1)?.hasAttribute('data-mascot-party-hat')).toBe(true)
+  })
+
+  it('keeps her ears and paints three stripes on each cheek for Republic Day', () => {
+    const wrapper = dressed('cheek-stripes')
+    expect(wrapper.findAll('.mascot-ear')).toHaveLength(2)
+    const stripes = wrapper.get('[data-mascot-cheek-stripes]')
+    expect(stripes.findAll('.mascot-cheek-saffron')).toHaveLength(2)
+    expect(stripes.findAll('.mascot-cheek-white')).toHaveLength(2)
+    expect(stripes.findAll('.mascot-cheek-green')).toHaveLength(2)
+    expect(wrapper.find('[data-mascot-party-hat]').exists()).toBe(false)
+    expect(wrapper.get('svg.mascot').classes()).toContain('mascot--look-cheek-stripes')
+    expect(wrapper.get('svg.mascot').classes()).not.toContain('mascot--wearing-hat')
+  })
+
+  it('wears nothing extra with no look', () => {
+    const wrapper = dressed(null)
+    expect(wrapper.find('[data-mascot-party-hat]').exists()).toBe(false)
+    expect(wrapper.find('[data-mascot-cheek-stripes]').exists()).toBe(false)
+    expect(wrapper.find('[data-mascot-blower]').exists()).toBe(false)
+    expect(wrapper.findAll('.mascot-ear')).toHaveLength(2)
   })
 })

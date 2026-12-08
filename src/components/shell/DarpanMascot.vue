@@ -26,6 +26,7 @@
       'mascot--held': held,
       'mascot--wearing-hat': hat,
       'mascot--festive': hat,
+      [`mascot--look-${look}`]: look !== null,
     }]"
     viewBox="-6 -9 76 76"
     focusable="false"
@@ -96,6 +97,22 @@
 
     <path class="mascot-stripe" d="M21.4 40.2c-.6 3.8-2 7-3.8 9.4l-2.4-1.4c1.9-2.6 3.2-6 3.7-9.6z" />
     <path class="mascot-stripe" d="M42.6 40.2c.6 3.8 2 7 3.8 9.4l2.4-1.4c-1.9-2.6-3.2-6-3.7-9.6z" />
+
+    <!-- DAR-UI-182. Republic Day: three painted stripes on each cheek, saffron, white and green. -->
+    <g v-if="look === 'cheek-stripes'" class="mascot-cheeks" data-mascot-cheek-stripes>
+      <g v-for="cheek in CHEEK_STRIPES.cheeks" :key="cheek.side" :transform="cheek.transform">
+        <rect
+          v-for="stripe in cheek.stripes"
+          :key="stripe.colour"
+          :class="`mascot-cheek-${stripe.colour}`"
+          :x="stripe.x"
+          :y="stripe.y"
+          :width="CHEEK_STRIPES.stripe.width"
+          :height="CHEEK_STRIPES.stripe.height"
+          :rx="CHEEK_STRIPES.stripe.radius"
+        />
+      </g>
+    </g>
 
     <!--
       Brows. Drawn the way the nose and mouth are — a filled path in the ground colour, no stroke,
@@ -183,7 +200,7 @@
       the opposite and goes first). It lives inside this svg for the bow's reason: the warning hop
       and the listening tilt carry it. Shapes and placement are in lib/mascotSantaHat.ts.
     -->
-    <g v-if="hat" class="mascot-hat" data-mascot-hat :transform="SANTA_HAT_TRANSFORM">
+    <g v-if="look === 'santa-hat'" class="mascot-hat" data-mascot-hat :transform="SANTA_HAT_TRANSFORM">
       <g :transform="SANTA_HAT_CONE_TRANSFORM">
         <path v-for="part in SANTA_HAT_CONE" :key="part.part" :class="`mascot-hat-${part.part}`" :d="part.d" />
         <path v-for="rib in SANTA_HAT_RIBS" :key="rib" class="mascot-hat-rib" :d="rib" />
@@ -191,6 +208,18 @@
       <circle v-for="(puff, i) in SANTA_HAT_WOOL.edge" :key="`e${i}`" class="mascot-wool-edge" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
       <circle v-for="(puff, i) in SANTA_HAT_WOOL.under" :key="`u${i}`" class="mascot-wool-under" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
       <circle v-for="(puff, i) in SANTA_HAT_WOOL.top" :key="`t${i}`" class="mascot-wool-top" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+    </g>
+    <!-- DAR-UI-182. New Year: the gold party hat, in the Santa hat's place and frame, and a gold blower. -->
+    <g v-if="look === 'party-hat'" class="mascot-blower" data-mascot-blower>
+      <path class="mascot-blower-body" :d="PARTY_BLOWER.body" />
+      <path class="mascot-blower-shine" :d="PARTY_BLOWER.shine" />
+      <path class="mascot-blower-curl" :d="PARTY_BLOWER.curl" />
+    </g>
+    <g v-if="look === 'party-hat'" class="mascot-hat mascot-hat--party" data-mascot-party-hat :transform="SANTA_HAT_TRANSFORM">
+      <path v-for="part in PARTY_HAT_CONE" :key="part.part" :class="`mascot-hat-${part.part}`" :d="part.d" />
+      <circle v-for="(puff, i) in PARTY_HAT_WOOL.edge" :key="`e${i}`" class="mascot-wool-edge" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+      <circle v-for="(puff, i) in PARTY_HAT_WOOL.under" :key="`u${i}`" class="mascot-wool-under" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
+      <circle v-for="(puff, i) in PARTY_HAT_WOOL.top" :key="`t${i}`" class="mascot-wool-top" :cx="puff.cx" :cy="puff.cy" :r="puff.r" />
     </g>
   </svg>
 </template>
@@ -206,6 +235,9 @@ import {
   SANTA_HAT_TRANSFORM,
   SANTA_HAT_WOOL,
 } from '../../lib/mascotSantaHat'
+import { PARTY_BLOWER, PARTY_HAT_CONE, PARTY_HAT_WOOL } from '../../lib/mascotPartyHat'
+import { CHEEK_STRIPES } from '../../lib/mascotCheekStripes'
+import type { TaraLook } from '../../lib/occasions'
 
 /**
  * A blink lands somewhere in a 3-6s window rather than on a beat: a metronome reads as a
@@ -240,13 +272,15 @@ const props = withDefaults(
     tenantLabel?: string | null
     /** DAR-UI-134. Being carried: every state change lands at once instead of tweening. */
     held?: boolean
-    /** DAR-UI-178. The seasonal Santa hat, worn in place of the ears. The dock decides when. */
-    hat?: boolean
+    /** DAR-UI-178 / DAR-UI-182. What she wears for the day (occasions.ts); a hat takes the ears' place. The dock decides. */
+    look?: TaraLook | null
   }>(),
-  { detail: 3, listening: false, speaking: false, alerting: false, alerted: false, tenantLabel: null, held: false, hat: false },
+  { detail: 3, listening: false, speaking: false, alerting: false, alerted: false, tenantLabel: null, held: false, look: null },
 )
 
 const bow = computed(() => bowtieFor(props.tenantLabel))
+/** Either hat takes the ears' place and reaches past the frame; the bow matches it. */
+const hat = computed(() => props.look === 'santa-hat' || props.look === 'party-hat')
 
 const blinking = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -331,6 +365,41 @@ onBeforeUnmount(() => {
    override carries all three. */
 .mascot--festive {
   --mascot-bow: var(--mascot-hat);
+}
+
+/* DAR-UI-182. The party hat is the Santa hat's construction in gold, so its shades mix from the same variable. */
+.mascot--look-party-hat {
+  --mascot-hat: var(--mascot-party-hat);
+}
+
+.mascot-blower-body {
+  fill: var(--mascot-party-hat);
+}
+
+.mascot-blower-shine {
+  fill: color-mix(in oklab, var(--mascot-party-hat) 30%, white);
+}
+
+.mascot-blower-curl {
+  fill: none;
+  stroke: var(--mascot-party-hat);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.mascot-cheek-saffron {
+  fill: #ff9933;
+}
+
+/* The white stripe keeps a hairline edge so it still shows on the light theme's pale fur. */
+.mascot-cheek-white {
+  fill: #ffffff;
+  stroke: #c9c9c9;
+  stroke-width: 0.25;
+}
+
+.mascot-cheek-green {
+  fill: #138808;
 }
 
 .mascot-hat-base {
