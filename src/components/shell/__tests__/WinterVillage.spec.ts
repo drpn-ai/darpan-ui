@@ -140,4 +140,40 @@ describe('WinterVillage', () => {
     expect(flakes[0]?.attributes('style')).toContain(`animation-duration: ${first?.fall}s`)
     expect(flakes[0]?.attributes('style')).toContain(`animation-delay: ${first?.delay}s`)
   })
+
+  // DAR-UI-182. Occasion scenes play in the village; while one plays, the snowman stands still with his hat on.
+  it('plays the fireworks scene and holds the snowman still while it does', () => {
+    const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
+    expect(wrapper.findComponent({ name: 'VillageFireworks' }).exists()).toBe(true)
+    expect(wrapper.get('[data-winter-village]').attributes('data-show-playing')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('with no scene, draws no scene and leaves the snowman his windy loop', () => {
+    const wrapper = mount(WinterVillage)
+    expect(wrapper.findComponent({ name: 'VillageFireworks' }).exists()).toBe(false)
+    expect(wrapper.get('[data-winter-village]').attributes('data-show-playing')).toBeUndefined()
+  })
+
+  it('stops every part of the snowman\'s loop while a show plays', () => {
+    const source = readFileSync(resolve(__dirname, '../WinterVillage.vue'), 'utf8')
+    const rule = source.match(/\[data-show-playing\][^{]*\{[^}]*\}/g)?.join('\n') ?? ''
+    for (const part of ['winter-actor', 'winter-actor-turn', 'winter-actor-hop', 'winter-actor-calm', 'winter-actor-surprised', 'winter-actor-hat-x', 'winter-actor-hat', 'winter-actor-wind']) {
+      expect(rule).toContain(`.${part}`)
+    }
+    expect(rule).toMatch(/animation-name:\s*none/)
+  })
+
+  it('leaves the sky out on a window too narrow for a gutter beside the page', () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      const wrapper = mount(WinterVillage, { props: { scene: 'fireworks' } })
+      expect(wrapper.findAll('[data-firework-burst]')).toHaveLength(0)
+      expect(wrapper.findAll('[data-firework-anaar]')).toHaveLength(1)
+      wrapper.unmount()
+    } finally {
+      window.matchMedia = original
+    }
+  })
 })

@@ -3,7 +3,9 @@
        z-index -1 paints above the body's background and below every block on the page, so the
        content covers it and only the gutters (and the gap under the content at the very bottom)
        show it. It takes no clicks, no focus and no scroll. -->
-  <div class="winter-village" aria-hidden="true" data-winter-village>
+  <div class="winter-village" aria-hidden="true" data-winter-village :data-show-playing="showPlaying ? '' : undefined">
+    <!-- DAR-UI-182. The day's occasion scene (occasions.ts), in the gutters and on the strip's ground. -->
+    <VillageFireworks v-if="scene === 'fireworks'" :sky="skyRoom" />
     <div class="winter-village-strip">
       <svg
         v-for="group in WINTER_VILLAGE"
@@ -61,7 +63,27 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount } from 'vue'
 import { SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/winterVillage'
+import type { VillageScene } from '../../lib/occasions'
+import { beginShow, showPlaying } from '../../lib/villageShow'
+import VillageFireworks from './VillageFireworks.vue'
+
+const props = withDefaults(defineProps<{
+  /** DAR-UI-182. The day's occasion scene, read once at app start (App.vue); none most days. */
+  scene?: VillageScene | null
+}>(), { scene: null })
+
+/* The page column is at most 1220px (.app-shell); a sky scene needs a gutter of 120px beside it, read once like the
+   rest of the village. Phones and narrow windows get no sky, only what stands on the ground. */
+const SKY_MIN_WIDTH = 1220 + 2 * 120
+const skyRoom = typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+  ? true
+  : window.matchMedia(`(min-width: ${SKY_MIN_WIDTH}px)`).matches
+
+/* A scene is a show for as long as the village is up, so the snowman stands still beside it. */
+const endScene = props.scene ? beginShow('scene') : null
+onBeforeUnmount(() => endScene?.())
 </script>
 
 <style scoped>
@@ -494,6 +516,21 @@ import { SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/win
   85% {
     transform: translateX(240px);
     opacity: 0;
+  }
+}
+
+/* DAR-UI-182. One show at a time: while a scene or the New Year welcome plays, the snowman stands in his loop's first
+   frame (calm, hat on). Placed after the loop's own rules so it wins on equal specificity. */
+@media (prefers-reduced-motion: no-preference) {
+  .winter-village[data-show-playing] .winter-actor,
+  .winter-village[data-show-playing] .winter-actor-turn,
+  .winter-village[data-show-playing] .winter-actor-hop,
+  .winter-village[data-show-playing] .winter-actor-calm,
+  .winter-village[data-show-playing] .winter-actor-surprised,
+  .winter-village[data-show-playing] .winter-actor-hat-x,
+  .winter-village[data-show-playing] .winter-actor-hat,
+  .winter-village[data-show-playing] .winter-actor-wind {
+    animation-name: none;
   }
 }
 

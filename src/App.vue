@@ -4,7 +4,7 @@
   <OfflineBanner />
 
   <!-- DAR-UI-179. Behind everything (z-index -1); ordinary pages only, never sign-in or a wizard. -->
-  <WinterVillage v-if="winterVillageOn && !isShelllessRoute && surfaceMode === 'static'" />
+  <WinterVillage v-if="winterVillageOn && !isShelllessRoute && surfaceMode === 'static'" :scene="villageScene" />
 
   <div
     :class="[
@@ -102,6 +102,7 @@ import AppErrorBoundary from './components/shell/AppErrorBoundary.vue'
 import OfflineBanner from './components/shell/OfflineBanner.vue'
 import WinterVillage from './components/shell/WinterVillage.vue'
 import { isWinterVillagePreviewOn, isWinterVillageSeason } from './lib/winterVillage'
+import { previewOccasionKey, todaysScene } from './lib/occasions'
 import MascotDock from './components/shell/MascotDock.vue'
 import { routerViewKeyFor } from './lib/routerViewKey'
 
@@ -130,7 +131,10 @@ const workflowHint = ref<{ message: string, tone: WorkflowHintTone } | null>(nul
 const isShelllessRoute = computed(() => route.name === 'login')
 // DAR-UI-179. Read once when the app starts, like the mascot's hat: a tab left open over 15 December
 // picks the village up on its next load.
-const winterVillageOn = isWinterVillageSeason() || isWinterVillagePreviewOn()
+// DAR-UI-182. The day's occasion scene for the village, read once with it (occasions.ts). Previewing a scene occasion
+// brings the village up with it, so the scene can be looked at out of season.
+const villageScene = todaysScene()
+const winterVillageOn = isWinterVillageSeason() || isWinterVillagePreviewOn() || (previewOccasionKey() !== null && villageScene !== null)
 const surfaceMode = computed<'static' | 'workflow'>(() => (route.meta.surfaceMode === 'workflow' ? 'workflow' : 'static'))
 // DAR-UI-068. A route that reads its query reactively keys on its path, so a query change does not rebuild the page.
 const routerViewKey = computed(() => routerViewKeyFor(route, authStore.sessionInfo))

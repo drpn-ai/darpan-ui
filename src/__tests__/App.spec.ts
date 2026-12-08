@@ -380,6 +380,26 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     localStorage.removeItem('darpan.preview.winterVillage')
   })
 
+  // DAR-UI-182. The day's scene plays in the village; previewing a scene occasion brings the village up with it.
+  it('lights the New Year fireworks in the village on 1 January', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 9, 0))
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.find('[data-village-fireworks]').exists()).toBe(true)
+  })
+
+  it('brings the village up out of season when a scene occasion is previewed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 6, 1, 9, 0))
+    localStorage.setItem('darpan.preview.occasion', 'new-year')
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.find('[data-winter-village]').exists()).toBe(true)
+    expect(wrapper.find('[data-village-fireworks]').exists()).toBe(true)
+    localStorage.removeItem('darpan.preview.occasion')
+  })
+
   it('gives the winter village its own ink, snow and page-colour tokens in both themes', () => {
     const dark = rootTokens()
     const light = declarationsFor(STYLE, ":root[data-theme='light']")
