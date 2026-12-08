@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installLocalStorageStub } from '../../test/localStorage'
-import { seenKey, shouldWelcome, welcomeYear } from '../newYearWelcome'
+import { READ_LIMIT_MS, seenKey, shouldWelcome, welcomeYear } from '../newYearWelcome'
 
 beforeEach(() => installLocalStorageStub())
 
@@ -48,4 +48,35 @@ describe('newYearWelcome (DAR-UI-182)', () => {
     expect(welcomeYear(day(2027, 1, 3))).toBe(2027)
     expect(welcomeYear(day(2026, 12, 8))).toBe(2027)
   })
+
+  // DAR-UI-182 review: a slow backend must not start confetti half a minute into someone's work
+  it('gives up after 5 s: a read that never answers plays nothing, and is aborted', async () => {
+    vi.useFakeTimers()
+    let seen: AbortSignal | undefined
+    const pending = shouldWelcome(day(2027, 1, 2), (signal) => {
+      seen = signal
+      return new Promise(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(READ_LIMIT_MS)
+    expect(await pending).toBe(false)
+    expect(seen?.aborted).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('a read that answers "unseen" after the limit still plays nothing', async () => {
+    vi.useFakeTimers()
+    const pending = shouldWelcome(day(2027, 1, 2), () => new Promise((resolve) => setTimeout(() => resolve(null), READ_LIMIT_MS + 1000)))
+    await vi.advanceTimersByTimeAsync(READ_LIMIT_MS + 1000)
+    expect(await pending).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('a read inside the limit decides as usual', async () => {
+    vi.useFakeTimers()
+    const pending = shouldWelcome(day(2027, 1, 2), () => new Promise((resolve) => setTimeout(() => resolve(null), READ_LIMIT_MS - 100)))
+    await vi.advanceTimersByTimeAsync(READ_LIMIT_MS - 100)
+    expect(await pending).toBe(true)
+    vi.useRealTimers()
+  })
 })
+

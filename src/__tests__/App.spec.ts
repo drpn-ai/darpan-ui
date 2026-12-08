@@ -403,6 +403,17 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(wrapper.findComponent({ name: 'NewYearWelcome' }).exists()).toBe(true)
   })
 
+  it('tells the New Year welcome while the top-centre notice is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 2, 9, 0))
+    const wrapper = mountApp()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'NewYearWelcome' }).props('noticeOpen')).toBe(false)
+    document.dispatchEvent(new CustomEvent(WORKFLOW_HINT_REQUEST_EVENT, { detail: { message: 'Saved.' } }))
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'NewYearWelcome' }).props('noticeOpen')).toBe(true)
+  })
+
   it('leaves the New Year welcome out on 16 January and for a signed-out visitor', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 0, 16, 9, 0))

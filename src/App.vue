@@ -50,7 +50,7 @@
 
   <!-- DAR-UI-182. Confetti and Tara's greeting once per person, first visit of 1-15 January; signed in only, so the
        account it is remembered on is known. -->
-  <NewYearWelcome v-if="newYearWelcomeOn && !isShelllessRoute && authStore.authenticated" />
+  <NewYearWelcome v-if="newYearWelcomeOn && !isShelllessRoute && authStore.authenticated" :notice-open="workflowHint !== null" />
 
   <CommandPalette
     v-if="!isShelllessRoute && isCommandPaletteOpen"

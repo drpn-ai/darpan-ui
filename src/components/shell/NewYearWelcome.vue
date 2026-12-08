@@ -26,7 +26,7 @@
 import { onBeforeUnmount, onMounted, ref, watch, type WatchStopHandle } from 'vue'
 import { preferenceFacade } from '../../lib/api/facade'
 import { greetingText } from '../../lib/mascotGreetings'
-import { WELCOME_MS, seenKey, shouldWelcome, welcomeYear } from '../../lib/newYearWelcome'
+import { QUIET_MS, WELCOME_MS, seenKey, shouldWelcome, welcomeYear } from '../../lib/newYearWelcome'
 import { previewOccasionKey } from '../../lib/occasions'
 import { beginShow } from '../../lib/villageShow'
 import { useMascotStore } from '../../stores/mascot'
@@ -53,6 +53,9 @@ const CONFETTI = (() => {
 
 const mascot = useMascotStore()
 /* Read once, at mount (newYearWelcome.ts). */
+/** noticeOpen: App's top-centre notice is showing; the welcome waits for it like it waits for Tara's bubble. */
+const props = withDefaults(defineProps<{ noticeOpen?: boolean }>(), { noticeOpen: false })
+
 const now = new Date()
 const year = welcomeYear(now)
 const preview = previewOccasionKey() === 'new-year-confetti'
@@ -64,6 +67,7 @@ let gone = false
 let timer: ReturnType<typeof setTimeout> | null = null
 let endShow: (() => void) | null = null
 let stopWaiting: WatchStopHandle | null = null
+let quiet: ReturnType<typeof setTimeout> | null = null
 
 function start(): void {
   if (started || gone) return
@@ -71,7 +75,7 @@ function start(): void {
   // "seen" goes on the account as it starts; if the write fails it still plays, because the read said unseen
   if (!preview) preferenceFacade.storeMyPreference(seenKey(year), new Date().toISOString()).catch(() => {})
   const words = greetingText('new-year', year)
-  if (words) mascot.nudge(words, WELCOME_MS)
+  if (words) mascot.greet(words, WELCOME_MS)
   if (moving) {
     endShow = beginShow('confetti')
     falling.value = true
@@ -86,24 +90,30 @@ function finish(): void {
 }
 
 onMounted(async () => {
-  const welcome = preview || (await shouldWelcome(now, () => preferenceFacade.getMyPreference(seenKey(year))))
+  const welcome = preview || (await shouldWelcome(now, (signal) => preferenceFacade.getMyPreference(seenKey(year), signal)))
   if (!welcome || gone) return
-  // a warning or a nudge already in Tara's bubble goes first; the welcome plays once it is clear, in this visit
+  // Tara's bubble (a warning or a nudge) and the top-centre notice go first, and so do the warnings a page raises once
+  // its data is in: the welcome starts after QUIET_MS with all of them clear, in this visit (notices never overlap)
   stopWaiting = watch(
-    () => mascot.hasWarnings || mascot.nudgeText !== null,
+    () => mascot.hasWarnings || mascot.nudgeText !== null || props.noticeOpen,
     (busy) => {
+      if (quiet) clearTimeout(quiet)
+      quiet = null
       if (busy || started) return
-      start()
-      stopWaiting?.()
+      quiet = setTimeout(() => {
+        quiet = null
+        stopWaiting?.()
+        start()
+      }, QUIET_MS)
     },
     { immediate: true },
   )
-  if (started) stopWaiting()
 })
 
 onBeforeUnmount(() => {
   gone = true
   stopWaiting?.()
+  if (quiet) clearTimeout(quiet)
   if (timer) clearTimeout(timer)
   finish()
 })
