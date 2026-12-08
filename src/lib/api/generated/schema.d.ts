@@ -15613,7 +15613,7 @@ export interface components {
         };
         /** @description The signed-in user's value for one darpan.seen.* key, or null when it was never stored. */
         GetMyPreferenceParams: {
-            /** @description darpan.seen. followed by 1-60 letters or digits. */
+            /** @description darpan.seen.newYear followed by the four-digit year, the one moment that remembers a person. */
             preferenceKey: string;
         };
         GetMyPreferenceResult: {
@@ -15643,7 +15643,7 @@ export interface components {
         };
         /** @description Stores the signed-in user's value for one darpan.seen.* key, replacing any earlier value. */
         StoreMyPreferenceParams: {
-            /** @description darpan.seen. followed by 1-60 letters or digits. */
+            /** @description darpan.seen.newYear followed by the four-digit year, the one moment that remembers a person. */
             preferenceKey: string;
             /** @description At most 255 characters (the app stores the ISO time it was shown). */
             preferenceValue: string;
