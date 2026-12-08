@@ -29,4 +29,10 @@ describe('preference facade', () => {
       { preferenceKey: 'darpan.seen.newYear2027', preferenceValue: '2027-01-01T09:00:00.000Z' },
     ])
   })
+
+  it('stores without dropping the read cache: no page reads a seen flag', async () => {
+    call.mockResolvedValueOnce({ ok: true })
+    await preferenceFacade.storeMyPreference('darpan.seen.newYear2027', 'x')
+    expect(call.mock.calls[0]?.[3]).toEqual({ keepsReadCache: true })
+  })
 })

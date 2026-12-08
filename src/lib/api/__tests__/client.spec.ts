@@ -665,6 +665,15 @@ describe('callService read-cache invalidation (DAR-UI-051)', () => {
     await callService('facade.ReconciliationFacadeServices.list#SavedRuns', {})
     expect(await readAgain()).toEqual(['cached', 'fresh'])
   })
+
+  // DAR-UI-182 review: storing a person's own seen flag changes nothing any page reads, so it keeps the cache
+  it('leaves cached reads alone for a write that says no cached read sees it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(okResponse())))
+    const { callService } = await import('../client')
+    const readAgain = await primedCache()
+    await callService('facade.UserPreferenceFacadeServices.store#MyPreference', {}, undefined, { keepsReadCache: true })
+    expect(await readAgain()).toEqual(['cached', 'fresh'])
+  })
 })
 
 // DAR-OPS-029 U13a: a refusal's reply is read through client.ts, which built it, not by casting `details` in each page.

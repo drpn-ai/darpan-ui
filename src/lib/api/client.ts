@@ -553,6 +553,11 @@ export interface CallServiceOptions {
    * errors (missing parameters, transport) still throw.
    */
   refusalIsResult?: boolean
+  /**
+   * A write no cached read can see (DAR-UI-182: a person's own darpan.seen.* flag), so it keeps the read cache instead of
+   * dropping it. Only for writes whose data no page reads through cachedRead.
+   */
+  keepsReadCache?: boolean
 }
 
 async function dispatchService<T>(
@@ -774,6 +779,7 @@ export async function callService<T>(
   // DAR-UI-051: a write can change anything a page has cached, so it drops the lot, before (reads already in
   // flight must not store) and after (reads started during it may hold the old state). A failed write too:
   // it may have half-applied.
+  if (options.keepsReadCache) return doRequest()
   invalidateReadCache()
   try {
     return await doRequest() // writes: exactly once, apart from the auth replay above

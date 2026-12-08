@@ -1045,7 +1045,8 @@ export const preferenceFacade = {
     return result.preferenceValue ?? null
   },
   async storeMyPreference(preferenceKey: string, preferenceValue: string, signal?: AbortSignal): Promise<void> {
-    await callService<StoreMyPreferenceResponse>(PREFERENCE.storeMyPreference, { preferenceKey, preferenceValue }, signal)
+    // no page reads a seen flag, so the write keeps the read cache (it lands as the person arrives)
+    await callService<StoreMyPreferenceResponse>(PREFERENCE.storeMyPreference, { preferenceKey, preferenceValue }, signal, { keepsReadCache: true })
   },
 }
 
