@@ -133,7 +133,7 @@ import { SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/win
 
 .winter-flake > i {
   display: block;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--village-flake);
   animation-name: winter-sway;
   animation-timing-function: ease-in-out;
