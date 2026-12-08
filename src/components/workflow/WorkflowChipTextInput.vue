@@ -1,15 +1,44 @@
 <template>
-  <div class="workflow-chip-text">
+  <!-- DAR-UI-181: with suggestions, focus opens a list of them under the box (the schedule's people), narrowed by what is
+       typed; a pick or Enter on a highlighted one adds it as a chip, Enter with none adds the typed text. -->
+  <div class="workflow-chip-text" :data-enter-submit="menuOpen ? 'off' : undefined">
     <input
       type="text"
-      data-testid="workflow-chip-text-input"
+      :data-testid="testId || 'workflow-chip-text-input'"
       class="wizard-answer-control workflow-chip-text-input"
       :placeholder="placeholder"
       :disabled="disabled"
       v-model="pendingValue"
-      @keydown.enter.prevent="commitPendingValue"
-      @blur="commitPendingValue"
+      :role="suggestions.length ? 'combobox' : undefined"
+      :aria-expanded="suggestions.length ? menuOpen : undefined"
+      :aria-controls="menuOpen ? listboxId : undefined"
+      :aria-activedescendant="menuOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined"
+      aria-autocomplete="list"
+      @focus="focused = true"
+      @keydown.enter.prevent="pickActiveOrCommit"
+      @keydown.down.prevent="moveActive(1)"
+      @keydown.up.prevent="moveActive(-1)"
+      @keydown.escape="closeMenu"
+      @blur="onBlur"
     />
+    <div v-if="menuOpen" :id="listboxId" class="workflow-select-menu workflow-chip-text-menu" role="listbox">
+      <button
+        v-for="(option, index) in matches"
+        :id="optionId(index)"
+        :key="option.value"
+        type="button"
+        tabindex="-1"
+        role="option"
+        class="workflow-select-option workflow-chip-text-option"
+        :class="{ 'workflow-select-option--selected': index === activeIndex }"
+        :aria-selected="index === activeIndex ? 'true' : 'false'"
+        data-testid="workflow-chip-text-option"
+        @mousedown.prevent="pick(option.value)"
+      >
+        <span v-if="option.label">{{ option.label }}</span>
+        <span :class="{ 'workflow-chip-text-option-sub': option.label }">{{ option.value }}</span>
+      </button>
+    </div>
     <div v-if="modelValue.length" class="workflow-select-chip-row">
       <span
         v-for="value in modelValue"
@@ -30,8 +59,15 @@
   </div>
 </template>
 
+<script lang="ts">
+export interface ChipSuggestion {
+  value: string
+  label?: string | null
+}
+</script>
+
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = withDefaults(
@@ -42,11 +78,17 @@ const props = withDefaults(
     testId?: string
     /** A value it refuses stays typed, and `reject` names it, rather than becoming a chip. */
     accept?: (value: string) => boolean
+    /** Values offered under the box (a label shown above the value), picked as they are; typed text still commits. */
+    suggestions?: readonly ChipSuggestion[]
+    /** Typed or pasted text splits on this into one chip per part (a list of addresses); one refused part adds none. */
+    splitOn?: RegExp
   }>(),
   {
     disabled: false,
     testId: '',
     accept: () => true,
+    suggestions: () => [],
+    splitOn: undefined,
   },
 )
 
@@ -57,6 +99,53 @@ const emit = defineEmits<{
 }>()
 
 const pendingValue = ref('')
+const focused = ref(false)
+const dismissed = ref(false)
+const activeIndex = ref(-1)
+const listboxId = useId()
+
+/** The suggestions not yet chosen whose value or label holds the typed text, case aside. */
+const matches = computed(() => {
+  const typed = pendingValue.value.trim().toLowerCase()
+  return props.suggestions.filter((option) => !props.modelValue.includes(option.value)
+    && (!typed || option.value.toLowerCase().includes(typed) || Boolean(option.label?.toLowerCase().includes(typed))))
+})
+const menuOpen = computed(() => focused.value && !dismissed.value && !props.disabled && matches.value.length > 0)
+
+const optionId = (index: number) => `${listboxId}-${index}`
+
+// Typing reopens a list Escape closed, and a new set of matches starts with none highlighted.
+watch(pendingValue, () => { dismissed.value = false })
+watch(matches, () => { activeIndex.value = -1 })
+
+function moveActive(step: number): void {
+  if (!menuOpen.value) { dismissed.value = false; return }
+  const count = matches.value.length
+  activeIndex.value = activeIndex.value < 0 ? (step > 0 ? 0 : count - 1) : (activeIndex.value + step + count) % count
+}
+
+function closeMenu(event: KeyboardEvent): void {
+  if (!menuOpen.value) return
+  event.preventDefault()
+  dismissed.value = true
+}
+
+function pick(value: string): void {
+  emit('update:modelValue', [...props.modelValue, value])
+  pendingValue.value = ''
+}
+
+function pickActiveOrCommit(): void {
+  const option = menuOpen.value ? matches.value[activeIndex.value] : undefined
+  if (option) pick(option.value)
+  else commitPendingValue()
+}
+
+function onBlur(): void {
+  focused.value = false
+  dismissed.value = false
+  commitPendingValue()
+}
 
 // Report uncommitted text upward so a step can tell "typed but not Entered" apart from "empty".
 // Without this the wizard's canProceed sees only committed chips, disables its own OK button, and
@@ -67,13 +156,19 @@ watch(pendingValue, (value) => emit('update:pending', value))
 // False when typed text was refused and is still in the box, so a parent's save can stop on it.
 function commitPendingValue(): boolean {
   const trimmed = pendingValue.value.trim()
-  if (!trimmed || props.modelValue.includes(trimmed)) return true
-  if (!props.accept(trimmed)) {
-    emit('reject', trimmed)
+  const parts = (props.splitOn ? trimmed.split(props.splitOn) : [trimmed]).map((part) => part.trim())
+  const fresh = [...new Set(parts.filter((part) => part && !props.modelValue.includes(part)))]
+  if (!fresh.length) {
+    pendingValue.value = trimmed && props.splitOn ? '' : pendingValue.value
+    return true
+  }
+  const refused = fresh.find((part) => !props.accept(part))
+  if (refused) {
+    emit('reject', refused)
     return false
   }
 
-  emit('update:modelValue', [...props.modelValue, trimmed])
+  emit('update:modelValue', [...props.modelValue, ...fresh])
   pendingValue.value = ''
   return true
 }
@@ -92,8 +187,27 @@ defineExpose({ commitPendingValue })
 
 <style scoped>
 .workflow-chip-text {
+  position: relative;
   display: grid;
   gap: var(--space-00);
+}
+
+/* Panel and option look in style.css (the selects' menu); this one hangs under the box and scrolls itself. */
+.workflow-chip-text-menu {
+  top: calc(2.6rem + 0.35rem);
+  display: grid;
+  max-height: min(16rem, 40vh);
+  overflow: auto;
+}
+
+.workflow-chip-text-option {
+  display: grid;
+  gap: var(--space-00);
+}
+
+.workflow-chip-text-option-sub {
+  color: var(--text-dim);
+  font-size: var(--type-meta-size);
 }
 
 .workflow-chip-text-input {

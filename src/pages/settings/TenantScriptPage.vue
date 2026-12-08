@@ -391,17 +391,31 @@
           </label>
           <label class="wizard-input-shell">
             <span v-explain="'scriptEmailTo'" class="workflow-context-label">Email to</span>
-            <input
+            <WorkflowChipTextInput
+              ref="emailToInput"
               v-model="scheduleForm.emailTo"
-              class="wizard-answer-control"
-              type="text"
-              placeholder="ops@example.com, finance@example.com"
-              data-testid="script-schedule-email-to"
-            >
+              placeholder="name@company.com"
+              test-id="script-schedule-email-to"
+              :suggestions="memberSuggestions"
+              :split-on="RECIPIENT_SEPARATORS"
+              :accept="isEmailAddress"
+              @reject="popupError = `${$event} is not an email address.`"
+              @update:pending="popupError = ''"
+            />
           </label>
           <label class="wizard-input-shell">
             <span class="workflow-context-label">Cc</span>
-            <input v-model="scheduleForm.emailCc" class="wizard-answer-control" type="text" data-testid="script-schedule-email-cc">
+            <WorkflowChipTextInput
+              ref="emailCcInput"
+              v-model="scheduleForm.emailCc"
+              placeholder="name@company.com"
+              test-id="script-schedule-email-cc"
+              :suggestions="memberSuggestions"
+              :split-on="RECIPIENT_SEPARATORS"
+              :accept="isEmailAddress"
+              @reject="popupError = `${$event} is not an email address.`"
+              @update:pending="popupError = ''"
+            />
           </label>
           <div class="script-popup-toggle">
             <AppToggleSwitch v-model="scheduleForm.isActive" label="On schedule" test-id="script-schedule-active" />
@@ -506,6 +520,7 @@ import StaticFactStrip, { type StaticFact } from '../../components/ui/StaticFact
 import StaticPageFrame from '../../components/ui/StaticPageFrame.vue'
 import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
+import WorkflowChipTextInput, { type ChipSuggestion } from '../../components/workflow/WorkflowChipTextInput.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
@@ -513,10 +528,10 @@ import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../co
 import { WHEN_OPTIONS, querySchedules, useQuerySchedule, type ScheduleTarget } from '../../composables/useQuerySchedule'
 import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
-import { automations as automationList, chatSpaceNames, tenantQueries } from '../../lib/api/queries'
+import { automations as automationList, chatSpaceNames, tenantMembers, tenantQueries } from '../../lib/api/queries'
 import { cachedRead, readQueryOnce } from '../../lib/api/readCache'
 import type { QueryScheduleOutcome, TenantQuery } from '../../lib/api/scriptTypes'
-import type { TenantChatSpace } from '../../lib/api/types'
+import type { TenantChatSpace, TenantMember } from '../../lib/api/types'
 import {
   MAX_INPUTS,
   describeInput,
@@ -527,8 +542,9 @@ import {
   type QueryCatalog,
   type ReadInput,
 } from '../../lib/queryRead'
-import { statusWords } from '../../lib/scriptDeployment'
+import { RECIPIENT_SEPARATORS, statusWords } from '../../lib/scriptDeployment'
 import { formatDateTime } from '../../lib/utils/date'
+import { isEmailAddress } from '../../lib/utils/strings'
 import { hintsFor } from '../../lib/mascotHints'
 import { useAuthStore } from '../../stores/auth'
 import { useMascotStore } from '../../stores/mascot'
@@ -594,6 +610,11 @@ const routeQueryId = computed(() => String(route.params.tenantScriptId ?? ''))
 const saved = ref<TenantQuery | null>(null)
 const timeZone = ref('')
 const chatSpaces = ref<TenantChatSpace[]>([])
+// DAR-UI-181: the tenant's people, offered under the schedule's Email to and Cc.
+const members = ref<TenantMember[]>([])
+const memberSuggestions = computed<ChipSuggestion[]>(() => members.value.map((member) => ({ value: member.email, label: member.name })))
+const emailToInput = ref<InstanceType<typeof WorkflowChipTextInput> | null>(null)
+const emailCcInput = ref<InstanceType<typeof WorkflowChipTextInput> | null>(null)
 const loading = ref(false)
 const pageError = ref('')
 
@@ -823,9 +844,14 @@ function openSchedule(): void {
   if (!canSchedule.value) return
   fillForm()
   openPopup('schedule')
+  // DAR-UI-181: the people offered under Email to and Cc. Unread, the boxes still take any address.
+  readQueryOnce(tenantMembers).then((out) => { members.value = out.members ?? [] }).catch(() => { members.value = [] })
 }
 
 function saveSchedule(): void {
+  // Text typed but not Entered is a recipient too; a refused one keeps the popup open on its error.
+  const flushed = [emailToInput.value, emailCcInput.value].map((input) => input?.commitPendingValue() ?? true)
+  if (flushed.includes(false)) return
   const refusal = stageForm()
   if (refusal) popupError.value = refusal
   else closePopup()

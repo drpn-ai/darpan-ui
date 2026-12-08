@@ -60,8 +60,11 @@ export function isFailedStatus(status: string | null | undefined): boolean {
 }
 
 /** "a@x.com; b@y.com,  c@z.com" -> ["a@x.com", "b@y.com", "c@z.com"] (commas, semicolons, spaces or new lines). */
+/** What separates the addresses of a stored or pasted recipient list. */
+export const RECIPIENT_SEPARATORS = /[\s,;]+/
+
 export function parseRecipients(text: string | null | undefined): string[] {
-  return (text ?? '').split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean)
+  return (text ?? '').split(RECIPIENT_SEPARATORS).map((part) => part.trim()).filter(Boolean)
 }
 
 /** The list the backend stores: comma-separated, no duplicates (case-insensitive). */

@@ -163,6 +163,15 @@ export function peakPeriod(peakPeriodId: string) {
 }
 
 /**
+ * DAR-UI-181. The tenant's current members, offered as a query schedule's recipients. Tenant admins only (who can
+ * schedule); the popup is an edit form, so it reads this fresh (readQueryOnce), never a kept copy.
+ */
+export const tenantMembers: ReadQuery<Awaited<ReturnType<typeof settingsFacade.listTenantMembers>>> = {
+  key: 'tenant.members',
+  fetch: (signal?: AbortSignal) => settingsFacade.listTenantMembers(signal),
+}
+
+/**
  * The tenant's chat spaces for pickers and names. For an editor the API answers each space's webhook URL in clear text;
  * a webhook URL is a secret, so this copy drops it before anything is kept. The page that edits a space
  * (NotificationsPage) reads the full list live and never through here.

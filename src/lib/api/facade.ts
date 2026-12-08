@@ -134,6 +134,7 @@ import type {
   ListSftpServersResponse,
   ListSourceConfigEndpointsResponse,
   ListTenantChatSpacesResponse,
+  ListTenantMembersResponse,
   LoginSessionResponse,
   LogoutSessionResponse,
   RevokeConfigTenantAccessResponse,
@@ -376,6 +377,7 @@ const SETTINGS = {
   getTenantSettings: 'facade.SettingsFacadeServices.get#TenantSettings',
   saveTenantSettings: 'facade.SettingsFacadeServices.save#TenantSettings',
   listTenantChatSpaces: 'facade.SettingsFacadeServices.list#TenantChatSpaces',
+  listTenantMembers: 'facade.SettingsFacadeServices.list#TenantMembers',
   saveTenantChatSpace: 'facade.SettingsFacadeServices.save#TenantChatSpace',
   deleteTenantChatSpace: 'facade.SettingsFacadeServices.delete#TenantChatSpace',
   beginSlackInstall: 'facade.SlackFacadeServices.begin#SlackInstall',
@@ -620,6 +622,9 @@ export const settingsFacade = {
   },
   listTenantChatSpaces(signal?: AbortSignal): Promise<ListTenantChatSpacesResponse> {
     return callService<ListTenantChatSpacesResponse>(SETTINGS.listTenantChatSpaces, {}, signal)
+  },
+  listTenantMembers(signal?: AbortSignal): Promise<ListTenantMembersResponse> {
+    return callService<ListTenantMembersResponse>(SETTINGS.listTenantMembers, {}, signal)
   },
   saveTenantChatSpace(payload: SaveTenantChatSpacePayload, signal?: AbortSignal): Promise<SaveTenantChatSpaceResponse> {
     return callService<SaveTenantChatSpaceResponse>(SETTINGS.saveTenantChatSpace, payload, signal)

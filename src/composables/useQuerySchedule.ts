@@ -61,8 +61,9 @@ export interface ScheduleForm {
   time: string
   afterAuditId: string
   afterAutomationId: string
-  emailTo: string
-  emailCc: string
+  /** One address per pill (DAR-UI-181). */
+  emailTo: string[]
+  emailCc: string[]
   chatSpaceId: string
   isActive: boolean
 }
@@ -100,8 +101,8 @@ export interface QueryScheduleOptions {
 export function useQuerySchedule(options: QueryScheduleOptions) {
   const savedSchedule = ref<TenantQuerySchedule | null>(null)
   const schedule = ref<StagedSchedule | null>(null)
-  const scheduleForm = ref<ScheduleForm>({ when: 'time', time: '', afterAuditId: '', afterAutomationId: '', emailTo: '',
-    emailCc: '', chatSpaceId: '', isActive: false })
+  const scheduleForm = ref<ScheduleForm>({ when: 'time', time: '', afterAuditId: '', afterAutomationId: '', emailTo: [],
+    emailCc: [], chatSpaceId: '', isActive: false })
 
   const isOwner = computed(() => Boolean(savedSchedule.value?.ownerUserId) && savedSchedule.value?.ownerUserId === options.userId())
 
@@ -182,8 +183,9 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
       ? { when: current.trigger,
           time: current.trigger === 'time' ? timeFromCron(current.cronExpression) ?? '' : '09:00',
           afterAuditId: current.afterAuditId, afterAutomationId: current.afterAutomationId,
-          emailTo: current.emailTo, emailCc: current.emailCc, chatSpaceId: current.chatSpaceId, isActive: current.isActive }
-      : { when: 'time', time: '09:00', afterAuditId: '', afterAutomationId: '', emailTo: '', emailCc: '', chatSpaceId: '',
+          emailTo: parseRecipients(current.emailTo), emailCc: parseRecipients(current.emailCc), chatSpaceId: current.chatSpaceId,
+          isActive: current.isActive }
+      : { when: 'time', time: '09:00', afterAuditId: '', afterAutomationId: '', emailTo: [], emailCc: [], chatSpaceId: '',
           isActive: false }
   }
 
@@ -209,8 +211,8 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
   /** Stage what the popup holds. Returns the refusal to show, or null once it is staged. */
   function stageForm(): string | null {
     const form = scheduleForm.value
-    const to = parseRecipients(form.emailTo)
-    const cc = parseRecipients(form.emailCc)
+    const to = form.emailTo
+    const cc = form.emailCc
     const bad = badRecipient([...to, ...cc])
     if (bad) return `${bad} is not an email address.`
     if (!to.length && !form.chatSpaceId) return 'Send it somewhere: an email address or a chat space.'

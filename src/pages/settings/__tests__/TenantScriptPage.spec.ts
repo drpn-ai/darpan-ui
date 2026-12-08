@@ -14,6 +14,7 @@ const saveTenantQuerySchedule = vi.hoisted(() => vi.fn())
 const runTenantQuerySchedule = vi.hoisted(() => vi.fn())
 const sendAgentQueryTurn = vi.hoisted(() => vi.fn())
 const listTenantChatSpaces = vi.hoisted(() => vi.fn())
+const listTenantMembers = vi.hoisted(() => vi.fn())
 const getAgentStatus = vi.hoisted(() => vi.fn())
 const getTenantQueryCatalog = vi.hoisted(() => vi.fn())
 const listAutomations = vi.hoisted(() => vi.fn())
@@ -28,7 +29,7 @@ vi.mock('../../../lib/api/facade', () => ({
     listTenantQueries, saveTenantQuery, deleteTenantQuery, runTenantQuery,
     listTenantQuerySchedules, saveTenantQuerySchedule, runTenantQuerySchedule, sendAgentQueryTurn, getTenantQueryCatalog,
   },
-  settingsFacade: { listTenantChatSpaces },
+  settingsFacade: { listTenantChatSpaces, listTenantMembers },
   agentFacade: { getAgentStatus },
   reconciliationFacade: { listAutomations },
 }))
@@ -115,6 +116,8 @@ describe('TenantScriptPage (query)', () => {
     document.body.replaceChildren()
     listTenantQueries.mockResolvedValue({ queries: [query()], library: [], limits: {} })
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule()], timeZone: 'UTC' })
+    listTenantMembers.mockResolvedValue({ members: [{ name: 'Mia Member', email: 'mia@krewe.example' },
+      { name: null, email: 'cfo@krewe.example' }] })
     listTenantChatSpaces.mockResolvedValue({ chatSpaces: [
       { chatSpaceId: 'C1', spaceName: '#ops-daily', chatProviderLabel: 'Slack', isActive: 'Y' },
       { chatSpaceId: 'C2', spaceName: '#finance', chatProviderLabel: 'Slack', isActive: 'Y' },
@@ -366,6 +369,42 @@ describe('TenantScriptPage (query)', () => {
     expect(text(wrapper, 'script-schedule-error')).toBe('ops is not an email address.')
   })
 
+  // DAR-UI-181. Email to and Cc: each address a pill; the tenant's people offered under the box, any address typed in.
+  const pills = (wrapper: Awaited<ReturnType<typeof mountPage>>, testId: string) =>
+    wrapper.get(`[data-testid="${testId}"]`).element.closest('.workflow-chip-text')!
+      .querySelectorAll('[data-testid="workflow-chip-text-chip"]')
+  const pillTexts = (wrapper: Awaited<ReturnType<typeof mountPage>>, testId: string) =>
+    [...pills(wrapper, testId)].map((pill) => pill.textContent?.trim())
+
+  it('opens the saved recipients as pills and offers the tenant’s people under Email to and Cc', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    await flushPromises()
+    expect(listTenantMembers).toHaveBeenCalledTimes(1)
+    expect(pillTexts(wrapper, 'script-schedule-email-to')).toEqual(['ops@krewe.example', 'cfo@krewe.example'])
+
+    const cc = wrapper.get('[data-testid="script-schedule-email-cc"]')
+    await cc.trigger('focus')
+    const offered = wrapper.findAll('[data-testid="workflow-chip-text-option"]').map((option) => option.text())
+    expect(offered, 'To and Cc pick apart').toEqual(['Mia Membermia@krewe.example', 'cfo@krewe.example'])
+    await wrapper.findAll('[data-testid="workflow-chip-text-option"]')[0]!.trigger('mousedown')
+    expect(pillTexts(wrapper, 'script-schedule-email-cc')).toEqual(['mia@krewe.example'])
+
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ emailTo: 'ops@krewe.example, cfo@krewe.example',
+      emailCc: 'mia@krewe.example' }))
+  })
+
+  it('reads no people for someone who cannot schedule', async () => {
+    permissions.canScheduleQueries = false
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    await flushPromises()
+    expect(listTenantMembers).not.toHaveBeenCalled()
+  })
+
   // DAR-BE-452. A schedule runs at a time, after an audit or after a run automation; the popup sends exactly one.
   function sentTrigger(): Record<string, unknown> {
     const payload = saveTenantQuerySchedule.mock.calls.at(-1)![0] as Record<string, unknown>
@@ -383,7 +422,8 @@ describe('TenantScriptPage (query)', () => {
     expect(wrapper.find('[data-testid="script-schedule-time"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="script-schedule-save"]').attributes('disabled')).toBeUndefined()
 
-    await wrapper.find('[data-testid="script-schedule-email-to"]').setValue('ops@krewe.example')
+    // The email changes by taking the cfo pill off (DAR-UI-181: each address a pill).
+    await wrapper.get('[aria-label="Remove cfo@krewe.example"]').trigger('click')
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
     expect(wrapper.find('[data-testid="script-schedule-error"]').exists()).toBe(false)
     await wrapper.find('[data-testid="script-save"]').trigger('click')

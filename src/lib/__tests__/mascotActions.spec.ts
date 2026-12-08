@@ -191,6 +191,8 @@ describe('every button in the app has an answer', () => {
     'components/shell/CommandPalette.vue': 'rows are named by the command list, and are navigation rather than an action on data',
     'components/shell/MascotDock.vue': 'the mascot itself: hovering it shows its own label, not an explanation of it',
     'components/shell/MascotWarningPopup.vue': 'a warning action\'s label comes from the page that raised it, and Dismiss is entered',
+    // DAR-UI-181: a suggestion under the box (a schedule recipient) is a person and their address, as a select's option is a value.
+    'components/workflow/WorkflowChipTextInput.vue': 'each suggestion IS a value (a person and their address), not vocabulary; its chip button is covered by the remove pattern',
     'components/workflow/WorkflowSelect.vue': 'ariaLabel is supplied per caller; its chip button is covered by the remove pattern',
     'components/workflow/WorkflowStepForm.vue': 'primaryLabel is the step\'s own verb, supplied by each workflow',
     'components/workflow/WorkflowShortcutChoiceCards.vue': 'a choice card is named by the choice, which is data',

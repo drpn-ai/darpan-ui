@@ -90,4 +90,104 @@ describe('WorkflowChipTextInput', () => {
 
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['product_id'])
   })
+
+  it('splits a pasted list into one chip per part, and adds none while one part is refused', async () => {
+    const wrapper = mount(WorkflowChipTextInput, {
+      props: { modelValue: ['a@x.example'], placeholder: '', splitOn: /[\s,;]+/, accept: (value: string) => value.includes('@') },
+    })
+    const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+    await input.setValue('b@x.example; a@x.example, finance  c@x.example')
+    await input.trigger('keydown.enter')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('reject')?.[0]).toEqual(['finance'])
+    expect((input.element as HTMLInputElement).value).toBe('b@x.example; a@x.example, finance  c@x.example')
+
+    await input.setValue('b@x.example; a@x.example,  c@x.example b@x.example')
+    await input.trigger('keydown.enter')
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['a@x.example', 'b@x.example', 'c@x.example'])
+    expect((input.element as HTMLInputElement).value).toBe('')
+  })
+
+  // DAR-UI-181: the schedule's recipients pick from the tenant's people as well as take any typed address.
+  describe('with suggestions', () => {
+    const people = [
+      { value: 'mia@krewe.example', label: 'Mia Member' },
+      { value: 'noname@krewe.example' },
+      { value: 'ops@krewe.example', label: 'Ops Desk' },
+    ]
+    const mountWith = (modelValue: string[] = ['ops@krewe.example']) => mount(WorkflowChipTextInput, {
+      props: { modelValue, placeholder: 'name@company.com', suggestions: people },
+      attachTo: document.body,
+    })
+    const optionTexts = (wrapper: ReturnType<typeof mountWith>) =>
+      wrapper.findAll('[data-testid="workflow-chip-text-option"]').map((option) => option.findAll('span').map((part) => part.text()).join(' '))
+
+    it('lists the people not yet chosen on focus, by name and address, and narrows as you type', async () => {
+      const wrapper = mountWith()
+      const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+      expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+      await input.trigger('focus')
+      expect(optionTexts(wrapper)).toEqual(['Mia Member mia@krewe.example', 'noname@krewe.example'])
+      expect(input.attributes('aria-expanded')).toBe('true')
+      await input.setValue('MIA')
+      expect(optionTexts(wrapper)).toEqual(['Mia Member mia@krewe.example'])
+      await input.setValue('member')
+      expect(optionTexts(wrapper), 'matches the name too').toEqual(['Mia Member mia@krewe.example'])
+      wrapper.unmount()
+    })
+
+    it('adds a person as a pill on click, without committing the typed text', async () => {
+      const wrapper = mountWith()
+      const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+      await input.trigger('focus')
+      await input.setValue('mi')
+      await wrapper.get('[data-testid="workflow-chip-text-option"]').trigger('mousedown')
+      expect(wrapper.emitted('update:modelValue')).toEqual([[['ops@krewe.example', 'mia@krewe.example']]])
+      expect((input.element as HTMLInputElement).value).toBe('')
+      wrapper.unmount()
+    })
+
+    it('arrows move through the people and Enter adds the highlighted one; Enter with none adds the typed address', async () => {
+      const wrapper = mountWith([])
+      const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+      await input.trigger('focus')
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      await input.trigger('keydown', { key: 'ArrowUp' })
+      const options = wrapper.findAll('[data-testid="workflow-chip-text-option"]')
+      expect(input.attributes('aria-activedescendant')).toBe(options[0]!.attributes('id'))
+      expect(options[0]!.attributes('aria-selected')).toBe('true')
+      await input.trigger('keydown.enter')
+      expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['mia@krewe.example'])
+
+      await wrapper.setProps({ modelValue: ['mia@krewe.example'] })
+      await input.setValue('finance@other.example')
+      await input.trigger('keydown.enter')
+      expect(wrapper.emitted('update:modelValue')?.[1]?.[0]).toEqual(['mia@krewe.example', 'finance@other.example'])
+      wrapper.unmount()
+    })
+
+    it('Escape closes the list and stops there, so the popup around it stays open', async () => {
+      const wrapper = mountWith()
+      const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+      await input.trigger('focus')
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      input.element.dispatchEvent(escape)
+      await wrapper.vm.$nextTick()
+      expect(escape.defaultPrevented).toBe(true)
+      expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('shows no list when every person is chosen or nothing matches', async () => {
+      const wrapper = mountWith(people.map((person) => person.value))
+      const input = wrapper.get('[data-testid="workflow-chip-text-input"]')
+      await input.trigger('focus')
+      expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+      await wrapper.setProps({ modelValue: [] })
+      await input.setValue('zzz')
+      expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+  })
 })

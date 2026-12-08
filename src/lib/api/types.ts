@@ -332,6 +332,16 @@ export interface ListTenantChatSpacesResponse extends ApiEnvelope {
   chatSpaces?: TenantChatSpace[]
 }
 
+/** DAR-UI-181. One of the active tenant's current members an email can go to (list#TenantMembers, tenant admins only). */
+export interface TenantMember {
+  name?: string | null
+  email: string
+}
+
+export interface ListTenantMembersResponse extends ApiEnvelope {
+  members?: TenantMember[]
+}
+
 export interface SaveTenantChatSpaceResponse extends ApiEnvelope {
   chatSpace?: TenantChatSpace
 }
