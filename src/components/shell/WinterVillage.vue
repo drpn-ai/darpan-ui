@@ -65,13 +65,16 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, type Component } from 'vue'
 import { PAGE_COLUMN_WIDTH, SNOWFLAKES, WINTER_VILLAGE, WINTER_VILLAGE_HEIGHT } from '../../lib/winterVillage'
 import type { VillageScene } from '../../lib/occasions'
 import { beginShow, showPlaying } from '../../lib/villageShow'
 import VillageFireworks from './VillageFireworks.vue'
-// Only on Sankranti, so its timeline (some 40 KB) loads only then.
-const VillageKitePlay = defineAsyncComponent(() => import('./VillageKitePlay.vue'))
+// Only on Sankranti, so its timeline (some 40 KB) loads only then. A chunk that fails to load (a tab open across a
+// deploy) costs only the decoration: the village draws no kites and raises no error.
+const NO_SCENE: Component = { render: () => null }
+const VillageKitePlay = defineAsyncComponent<Component>(() =>
+  import('./VillageKitePlay.vue').then((module) => module.default as Component, () => NO_SCENE))
 
 const props = withDefaults(defineProps<{
   /** DAR-UI-182. The day's occasion scene, read once at app start (App.vue); none most days. */
