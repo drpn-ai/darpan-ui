@@ -67,7 +67,7 @@ export const useMascotStore = defineStore('mascot', () => {
     const found = lookupGlossary(term.value)
     if (!found) return null
     if (!found.body.includes('{detail}')) return found
-    return { ...found, body: found.body.replaceAll('{detail}', detail.value ?? 'your local time') }
+    return { ...found, body: found.body.split('{detail}').join(detail.value ?? 'your local time') }
   })
   /** A term with no phrase written for it: say so rather than open an empty bubble. */
   const isStumped = computed(() => mode.value === 'explain' && entry.value === null)

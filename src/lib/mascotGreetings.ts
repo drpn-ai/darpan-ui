@@ -15,5 +15,5 @@ export function greetingText(key: string, year: number): string | null {
   if (bundled === undefined) return null
   const edit = editFor('MASCOT_GREETING', key)
   if (edit?.hidden) return null
-  return (edit?.body ?? bundled).replaceAll('{year}', String(year))
+  return (edit?.body ?? bundled).split('{year}').join(String(year))
 }
