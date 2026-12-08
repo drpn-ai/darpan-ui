@@ -25,6 +25,7 @@ import type {
   SessionTenantOption,
   VerifyOwnPasswordResponse,
 } from '../lib/api/types'
+import { keepDeviceToken, readDeviceToken, withDeviceToken } from '../lib/deviceToken'
 import { resolveInternalRedirectTarget } from '../lib/navigation'
 import { setDefaultDisplayTimeZone } from '../lib/utils/date'
 import {
@@ -77,7 +78,7 @@ interface TwoFactorChallenge {
 
 /** A two-factor reply: refused with an envelope, ending its challenge or not; or signed in with a fresh key. */
 type TwoFactorCallReply = TwoFactorReply & { challengeEnded?: boolean | null }
-type SignInReply = AuthTokenContract & { authenticated?: boolean; sessionInfo?: SessionInfo | null }
+type SignInReply = AuthTokenContract & { authenticated?: boolean; sessionInfo?: SessionInfo | null; deviceToken?: string }
 
 const SETUP_NOT_STARTED_TEXT = 'Setup did not start. Try again.'
 
@@ -319,6 +320,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function _adoptSignIn(reply: SignInReply, challenge: TwoFactorChallenge | null): void {
     _setTwoFactorChallenge(null)
+    keepDeviceToken(reply.deviceToken)
     if (challenge) {
       _applySignInReply(reply)
       return
@@ -478,7 +480,7 @@ export const useAuthStore = defineStore('auth', () => {
     _setTwoFactorChallenge(null)
 
     try {
-      const response = await authFacade.loginSession(usernameArg, password)
+      const response = await authFacade.loginSession(usernameArg, password, readDeviceToken())
       if (response.twoFactorRequired === true || response.twoFactorSetupRequired === true) {
         // DAR-BE-264: the password was right; the session waits for a code (or for a first setup).
         const token = response.challengeToken?.toString()?.trim()
@@ -510,6 +512,7 @@ export const useAuthStore = defineStore('auth', () => {
         const authToken = response.authToken?.toString()?.trim()
         if (!authToken) throw new Error('Authenticated login response missing authToken')
         setAuthTokenContract(response)
+        keepDeviceToken(response.deviceToken)
         // Clear any stale tenant cache before fan-out so the new session
         // starts from a clean slate.
         clearApiResponseCache()
@@ -543,7 +546,7 @@ export const useAuthStore = defineStore('auth', () => {
   ): Promise<TwoFactorVerifyOutcome> {
     const challenge = _challengeFor('code')
     if (!challenge) return _endTwoFactorChallenge()
-    return _twoFactorCall(challenge, () => authFacade.verifySignInCode({ challengeToken: challenge.token, ...input }), (reply) => {
+    return _twoFactorCall(challenge, () => authFacade.verifySignInCode(withDeviceToken({ challengeToken: challenge.token, ...input })), (reply) => {
       if (!_holdsSignIn(reply)) return null
       _adoptSignIn(reply, challenge)
       return { outcome: 'signedIn', recoveryCodesLeft: reply.recoveryCodesLeft ?? null } as const
@@ -566,7 +569,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** confirm#TwoFactorSetup. Always answers with a fresh sign-in (see _adoptSignIn) and the recovery codes. */
   async function confirmTwoFactorSetup(code: string): Promise<TwoFactorConfirmOutcome> {
     const challenge = _challengeFor('setup')
-    return _twoFactorCall(challenge, () => authFacade.confirmTwoFactorSetup(challenge ? { code, challengeToken: challenge.token } : { code }), (reply) => {
+    return _twoFactorCall(challenge, () => authFacade.confirmTwoFactorSetup(withDeviceToken(challenge ? { code, challengeToken: challenge.token } : { code })), (reply) => {
       if (!_holdsSignIn(reply)) return null
       _adoptSignIn(reply, challenge)
       return { outcome: 'confirmed', recoveryCodes: reply.recoveryCodes ?? [] } as const
@@ -599,9 +602,10 @@ export const useAuthStore = defineStore('auth', () => {
    *  verify#SignInCode's. Any refusal has used the token up. */
   async function finishPasskeyFirstSignIn(challengeToken: string, passkeyAssertion: string): Promise<PasskeyFirstFinishOutcome> {
     try {
-      const reply = await authFacade.finishPasskeyFirstSignIn({ challengeToken, passkeyAssertion })
+      const reply = await authFacade.finishPasskeyFirstSignIn(withDeviceToken({ challengeToken, passkeyAssertion }))
       if (_holdsSignIn(reply)) {
         _setTwoFactorChallenge(null)
+        keepDeviceToken(reply.deviceToken)
         _applySignInReply(reply)
         return { outcome: 'signedIn' }
       }
@@ -633,7 +637,7 @@ export const useAuthStore = defineStore('auth', () => {
     const challenge = _challengeFor('setup')
     return _twoFactorCall(
       challenge,
-      () => authFacade.finishPasskeyRegistration(challenge ? { credential, challengeToken: challenge.token } : { credential }),
+      () => authFacade.finishPasskeyRegistration(withDeviceToken(challenge ? { credential, challengeToken: challenge.token } : { credential })),
       (reply) => {
         if (reply.ok === false || !reply.passkeyId) return null
         if (_holdsSignIn(reply)) _adoptSignIn(reply, challenge)

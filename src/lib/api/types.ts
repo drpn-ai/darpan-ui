@@ -130,6 +130,8 @@ export interface LoginSessionResponse extends ApiEnvelope, AuthTokenContract {
   twoFactorMethods?: string[]
   /** DAR-BE-270: with a challenge, whether this instance offers passkeys (a forced setup offers one beside the app). */
   passkeysAvailable?: boolean
+  /** DAR-BE-459: with a completed sign-in, the device token this browser keeps and sends with its next sign-in. */
+  deviceToken?: string
 }
 
 // DAR-BE-264. Hand-typed rather than Schemas['VerifySignInCodeResult'] / ['ConfirmTwoFactorSetupResult']: the
@@ -142,6 +144,8 @@ export interface VerifySignInCodeResponse extends ApiEnvelope, AuthTokenContract
   recoveryCodesLeft?: number
   /** On a refusal (ok false): true when the challenge can no longer be used; back to the password. */
   challengeEnded?: boolean
+  /** DAR-BE-459: with a completed sign-in, the device token this browser keeps and sends with its next sign-in. */
+  deviceToken?: string
 }
 
 /** DAR-BE-301: finish#PasskeyFirstSignIn answers a success as verify#SignInCode does; a refusal carries `reason`. */
@@ -149,6 +153,8 @@ export interface FinishPasskeyFirstSignInResponse extends ApiEnvelope, AuthToken
   authenticated?: boolean
   sessionInfo?: SessionInfo | null
   reason?: string
+  /** DAR-BE-459: with a completed sign-in, the device token this browser keeps and sends with its next sign-in. */
+  deviceToken?: string
 }
 
 export interface ConfirmTwoFactorSetupResponse extends ApiEnvelope, AuthTokenContract {
@@ -157,6 +163,8 @@ export interface ConfirmTwoFactorSetupResponse extends ApiEnvelope, AuthTokenCon
   /** 10 codes, xxxx-xxxx-xxxx-xxxx, in this reply only. */
   recoveryCodes?: string[]
   challengeEnded?: boolean
+  /** DAR-BE-459: with a completed sign-in, the device token this browser keeps and sends with its next sign-in. */
+  deviceToken?: string
 }
 
 // The generated result types are right for these: flat fields, no sessionInfo.
@@ -192,6 +200,8 @@ export interface FinishPasskeyRegistrationResponse extends ApiEnvelope, AuthToke
   sessionInfo?: SessionInfo | null
   recoveryCodes?: string[]
   challengeEnded?: boolean
+  /** DAR-BE-459: with a completed sign-in, the device token this browser keeps and sends with its next sign-in. */
+  deviceToken?: string
 }
 
 export interface ChangeExpiredPasswordResponse extends ApiEnvelope {

@@ -493,8 +493,9 @@ const RECONCILIATION = {
 }
 
 export const authFacade = {
-  loginSession(username: string, password: string, signal?: AbortSignal): Promise<LoginSessionResponse> {
-    return callService<LoginSessionResponse>(AUTH.loginSession, { username, password }, signal)
+  /** DAR-BE-459: `deviceToken` is this browser's, from an earlier sign-in reply (lib/deviceToken); sent only when kept. */
+  loginSession(username: string, password: string, deviceToken?: string | null, signal?: AbortSignal): Promise<LoginSessionResponse> {
+    return callService<LoginSessionResponse>(AUTH.loginSession, { username, password, ...(deviceToken ? { deviceToken } : {}) }, signal)
   },
   getSessionInfo(signal?: AbortSignal): Promise<SessionInfoResponse> {
     return callService<SessionInfoResponse>(AUTH.getSessionInfo, {}, signal)

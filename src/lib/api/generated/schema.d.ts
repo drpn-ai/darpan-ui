@@ -6066,6 +6066,11 @@ export interface components {
             code: string;
             /** @description The setup challenge from login#Session; leave out when signed in. */
             challengeToken?: string;
+            /**
+             * @description DAR-BE-459. The browser's device token from an earlier sign-in reply (kept in localStorage), or
+             *                         none. A completed sign-in from a token this person has not used before emails them.
+             */
+            deviceToken?: string;
         };
         ConfirmTwoFactorSetupResult: {
             /** @description True when the call completed without facade errors. */
@@ -6136,6 +6141,11 @@ export interface components {
              *                     PASSKEY_LIMIT, PASSKEY_EXISTS, ACCOUNT_CANNOT_SIGN_IN or SIGN_IN_FIRST.
              */
             reason?: string;
+            /**
+             * @description DAR-BE-459. With a completed sign-in: the device token this browser keeps and sends with its
+             *                         next sign-in (the one sent when usable, else a new one). Absent when no sign-in completed.
+             */
+            deviceToken?: string;
         };
         /** @description JSON-RPC request envelope for facade.AuthFacadeServices.confirm#TwoFactorSetup */
         ConfirmTwoFactorSetupRequest: {
@@ -6321,6 +6331,11 @@ export interface components {
              *                     navigator.credentials.get() result for begin#PasskeyFirstSignIn's publicKeyOptions.
              */
             passkeyAssertion?: string;
+            /**
+             * @description DAR-BE-459. The browser's device token from an earlier sign-in reply (kept in localStorage), or
+             *                         none. A completed sign-in from a token this person has not used before emails them.
+             */
+            deviceToken?: string;
         };
         FinishPasskeyFirstSignInResult: {
             /** @description True when the call completed without facade errors. */
@@ -6384,6 +6399,11 @@ export interface components {
                 /** @description Timestamp — ISO-8601 string or epoch milliseconds */
                 twoFactorDueDate?: string | number;
             };
+            /**
+             * @description DAR-BE-459. With a completed sign-in: the device token this browser keeps and sends with its
+             *                         next sign-in (the one sent when usable, else a new one). Absent when no sign-in completed.
+             */
+            deviceToken?: string;
         };
         /** @description JSON-RPC request envelope for facade.AuthFacadeServices.finish#PasskeyFirstSignIn */
         FinishPasskeyFirstSignInRequest: {
@@ -6417,6 +6437,11 @@ export interface components {
             name?: string;
             /** @description The setup challenge from login#Session; leave out when signed in. */
             challengeToken?: string;
+            /**
+             * @description DAR-BE-459. The browser's device token from an earlier sign-in reply (kept in localStorage), or
+             *                         none. A completed sign-in from a token this person has not used before emails them.
+             */
+            deviceToken?: string;
         };
         FinishPasskeyRegistrationResult: {
             /** @description True when the call completed without facade errors. */
@@ -6486,6 +6511,11 @@ export interface components {
              *                     PASSKEY_LIMIT, PASSKEY_EXISTS, ACCOUNT_CANNOT_SIGN_IN or SIGN_IN_FIRST.
              */
             reason?: string;
+            /**
+             * @description DAR-BE-459. With a completed sign-in: the device token this browser keeps and sends with its
+             *                         next sign-in (the one sent when usable, else a new one). Absent when no sign-in completed.
+             */
+            deviceToken?: string;
         };
         /** @description JSON-RPC request envelope for facade.AuthFacadeServices.finish#PasskeyRegistration */
         FinishPasskeyRegistrationRequest: {
@@ -6672,6 +6702,11 @@ export interface components {
             username: string;
             /** @description Account password used for login. */
             password: string;
+            /**
+             * @description DAR-BE-459. The browser's device token from an earlier sign-in reply (kept in localStorage), or
+             *                         none. A completed sign-in from a token this person has not used before emails them.
+             */
+            deviceToken?: string;
         };
         LoginSessionResult: {
             /** @description True when the login attempt completed without facade errors. */
@@ -6771,6 +6806,11 @@ export interface components {
              *                     offers passkeys (an rpId and an allowed origin), so a forced setup knows to offer one beside the app.
              */
             passkeysAvailable?: boolean;
+            /**
+             * @description DAR-BE-459. With a completed sign-in: the device token this browser keeps and sends with its
+             *                         next sign-in (the one sent when usable, else a new one). Absent when no sign-in completed.
+             */
+            deviceToken?: string;
         };
         /** @description JSON-RPC request envelope for facade.AuthFacadeServices.login#Session */
         LoginSessionRequest: {
@@ -7262,6 +7302,11 @@ export interface components {
              *                     navigator.credentials.get() result for begin#PasskeySignIn's publicKeyOptions.
              */
             passkeyAssertion?: string;
+            /**
+             * @description DAR-BE-459. The browser's device token from an earlier sign-in reply (kept in localStorage), or
+             *                         none. A completed sign-in from a token this person has not used before emails them.
+             */
+            deviceToken?: string;
         };
         VerifySignInCodeResult: {
             /** @description True when the call completed without facade errors. */
@@ -7329,6 +7374,11 @@ export interface components {
              *                     PASSKEY_LIMIT, PASSKEY_EXISTS, ACCOUNT_CANNOT_SIGN_IN or SIGN_IN_FIRST.
              */
             reason?: string;
+            /**
+             * @description DAR-BE-459. With a completed sign-in: the device token this browser keeps and sends with its
+             *                         next sign-in (the one sent when usable, else a new one). Absent when no sign-in completed.
+             */
+            deviceToken?: string;
         };
         /** @description JSON-RPC request envelope for facade.AuthFacadeServices.verify#SignInCode */
         VerifySignInCodeRequest: {

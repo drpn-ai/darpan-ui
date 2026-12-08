@@ -129,6 +129,24 @@ describe('login#Session → LoginSessionResponse', () => {
     expect(typeof si!.canManageDarpanCore).toBe('boolean')
     expect(typeof si!.isSuperAdmin).toBe('boolean')
   })
+
+  it('DAR-BE-459: sends deviceToken only when one is given, and reads it off the reply', async () => {
+    const token = 'd'.repeat(43)
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(
+      rpcSuccess({ ok: true, messages: [], errors: [], authenticated: true, authToken: 'tok', deviceToken: token }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const { authFacade } = await import('../facade')
+    const sentParams = (call: number) => JSON.parse(String((fetchMock.mock.calls[call]?.[1] as RequestInit).body)).params
+
+    const result = await authFacade.loginSession('ada', 'pw', token)
+    await authFacade.loginSession('ada', 'pw', null)
+
+    expect(sentParams(0)).toEqual({ username: 'ada', password: 'pw', deviceToken: token })
+    expect(sentParams(1)).toEqual({ username: 'ada', password: 'pw' })
+    expect(result.deviceToken).toBe(token)
+  })
 })
 
 // ────────────────────────────────────────────────────────────────────────────
