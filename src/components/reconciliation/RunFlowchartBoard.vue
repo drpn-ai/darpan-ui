@@ -112,6 +112,7 @@ const BADGES: Record<QuestionRunState, { label: string; tone: Tone }> = {
   waiting: { label: 'Waiting', tone: 'neutral' },
   running: { label: 'Running', tone: 'neutral' },
   done: { label: 'Done', tone: 'success' },
+  partial: { label: 'Partial', tone: 'warning' },
   nothing: { label: 'Nothing to ask', tone: 'neutral' },
   failed: { label: 'Failed', tone: 'danger' },
   'not-run': { label: 'Not run', tone: 'warning' },

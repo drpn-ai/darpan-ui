@@ -755,6 +755,8 @@ const { showCancelRun, cancelRequested, cancelConfirming, cancelError, cancelRun
 const TERMINAL_RUN_NOTES: Record<string, string> = {
   AUT_STAT_CANCELLED: 'Run cancelled.',
   AUT_STAT_NO_DATA: 'Run finished with no data to compare.',
+  // DAR-BE-415: the steps say which records and why
+  AUT_STAT_PARTIAL: 'Run finished, but some records were left unchecked.',
   AUT_STAT_SKIP_DUP: 'Run skipped — this window was already processed.',
 }
 const runNote = computed(() => {
@@ -998,6 +1000,7 @@ const RUN_STATUS_WORDS: Record<string, string> = {
   AUT_STAT_NO_DATA: 'No data',
   AUT_STAT_CANCELLED: 'Cancelled',
   AUT_STAT_SKIP_DUP: 'Skipped',
+  AUT_STAT_PARTIAL: 'Partial',
 }
 const runDuration = computed(() => formatRunStepDuration(runStatus.value?.startedDate, runStatus.value?.completedDate))
 // The mockup's line under Run health: "done · 8 steps · 1m 16s", "running · Extracting NetSuite", "failed at Comparing records".
@@ -1258,7 +1261,7 @@ function writeQuery(changes: Record<string, string | undefined>): void {
 const pickedStepIndex = ref<number | null>(null)
 const focusStepIndex = computed(() => {
   const steps = displayedRunSteps.value
-  for (const status of ['AUT_STAT_FAILED', 'AUT_STAT_RUNNING', 'AUT_STAT_CANCELLED', 'AUT_STAT_NO_DATA']) {
+  for (const status of ['AUT_STAT_FAILED', 'AUT_STAT_RUNNING', 'AUT_STAT_CANCELLED', 'AUT_STAT_PARTIAL', 'AUT_STAT_NO_DATA']) {
     const index = steps.findIndex((step) => step.statusEnumId === status)
     if (index >= 0) return index
   }

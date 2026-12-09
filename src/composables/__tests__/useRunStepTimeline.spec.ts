@@ -69,6 +69,11 @@ describe('useRunStepTimeline', () => {
     expect(mountTimeline([{ stageCode: 'COMPARE', statusEnumId: 'AUT_STAT_SUCCESS' }]).timeline.failedStepStageLabel.value).toBe('')
   })
 
+  it('labels a step that left records unchecked Partial, never Done (DAR-BE-415)', () => {
+    const { timeline } = mountTimeline([])
+    expect(timeline.stepStatusLabel({ statusEnumId: 'AUT_STAT_PARTIAL' })).toBe('Partial')
+  })
+
   it('labels an unknown step status by its id rather than as a known one', () => {
     const { timeline } = mountTimeline([])
     expect(timeline.stepStatusLabel({ statusEnumId: 'AUT_STAT_NOT_RUN' })).toBe('AUT_STAT_NOT_RUN')

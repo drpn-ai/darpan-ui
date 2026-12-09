@@ -12,6 +12,8 @@ const RUN_STATUS_TONES: Record<string, RunStatusTone> = {
   AUT_STAT_FAILED: 'danger',
   AUT_STAT_DEAD_LETTER: 'danger',
   AUT_STAT_CANCELLED: 'danger',
+  // DAR-BE-415: finished, but records were left unchecked
+  AUT_STAT_PARTIAL: 'warning',
 }
 
 export function runStatusTone(statusEnumId: unknown): RunStatusTone {
@@ -25,6 +27,7 @@ const UNCLEAN_RUN_OUTCOME_LABELS: Record<string, string> = {
   AUT_STAT_DEAD_LETTER: 'Failed',
   AUT_STAT_CANCELLED: 'Cancelled',
   AUT_STAT_NO_DATA: 'No data',
+  AUT_STAT_PARTIAL: 'Partial',
 }
 
 /** The badge a finished run's result carries when the run did not end cleanly; null for a clean or live run. */

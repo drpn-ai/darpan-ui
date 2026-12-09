@@ -322,7 +322,7 @@ const outlinePlaces = computed(() => board.value.stages.flatMap((st) => st.place
   stageLabel: st.label, label: p.label, finding: isFindingPlace(p, notFinding.value), kind: p.kind }))))
 
 const STATE_WORDS: Record<string, string> = {
-  waiting: 'Waiting', running: 'Running', done: 'Done', nothing: 'Nothing to ask', failed: 'Failed', 'not-run': 'Not run', cancelled: 'Cancelled',
+  waiting: 'Waiting', running: 'Running', done: 'Done', partial: 'Partial', nothing: 'Nothing to ask', failed: 'Failed', 'not-run': 'Not run', cancelled: 'Cancelled',
 }
 
 function labelOf(id: string): string {
@@ -339,7 +339,7 @@ const questionRuns = computed(() => {
     const entry = s[id]!
     const row = entry.row!
     const counts = typeof row.yesCount === 'number' ? ` · yes ${countFormat.format(row.yesCount)} · no ${countFormat.format(row.noCount ?? 0)}` : ''
-    const reason = row.errorMessage?.trim() && ['failed', 'not-run', 'cancelled'].includes(entry.state) ? ` · ${row.errorMessage.trim()}` : ''
+    const reason = row.errorMessage?.trim() && ['failed', 'partial', 'not-run', 'cancelled'].includes(entry.state) ? ` · ${row.errorMessage.trim()}` : ''
     return {
       questionId: id,
       title: labelOf(id),

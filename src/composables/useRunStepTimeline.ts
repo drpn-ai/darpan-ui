@@ -26,6 +26,8 @@ const STEP_STATUS_LABELS: Record<string, string> = {
   AUT_STAT_FAILED: 'Failed',
   AUT_STAT_NO_DATA: 'No data',
   AUT_STAT_CANCELLED: 'Cancelled',
+  // DAR-BE-415: the step left records unchecked; its message says why
+  AUT_STAT_PARTIAL: 'Partial',
 }
 
 /**

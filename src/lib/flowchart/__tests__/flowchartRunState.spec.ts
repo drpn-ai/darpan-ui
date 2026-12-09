@@ -29,6 +29,11 @@ describe('question states', () => {
     ])
     expect([s.a?.state, s.b?.state, s.c?.state, s.d?.state, s.e?.state]).toEqual(['done', 'nothing', 'failed', 'not-run', 'cancelled'])
   })
+  it('a question that left records unchecked is partial, and finished (DAR-BE-415)', () => {
+    const rows = [{ reconciliationRunResultId: '1', reconciliationRunId: 'S', statusEnumId: 'AUT_STAT_PARTIAL' }]
+    expect(questionStates(['S'], rows)).toMatchObject({ S: { state: 'partial' } })
+    expect(isExecutionDone(['S'], rows)).toBe(true)
+  })
   it('is done only when every walkable question has a terminal row', () => {
     const rows = [{ reconciliationRunResultId: '1', reconciliationRunId: 'S', statusEnumId: 'AUT_STAT_SUCCESS' }]
     expect(isExecutionDone(walk, rows)).toBe(false)

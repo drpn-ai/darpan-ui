@@ -17,18 +17,20 @@ export function buildRunPayload(reconciliationId: string, window: { startDate: D
   }
 }
 
-export type QuestionRunState = 'waiting' | 'running' | 'done' | 'nothing' | 'failed' | 'not-run' | 'cancelled'
+export type QuestionRunState = 'waiting' | 'running' | 'done' | 'partial' | 'nothing' | 'failed' | 'not-run' | 'cancelled'
 
 const STATE_BY_STATUS: Record<string, QuestionRunState> = {
   AUT_STAT_PENDING: 'running',
   AUT_STAT_RUNNING: 'running',
   AUT_STAT_SUCCESS: 'done',
+  // DAR-BE-415: finished and split its records, but left some unchecked
+  AUT_STAT_PARTIAL: 'partial',
   AUT_STAT_NO_DATA: 'nothing',
   AUT_STAT_FAILED: 'failed',
   AUT_STAT_NOT_RUN: 'not-run',
   AUT_STAT_CANCELLED: 'cancelled',
 }
-const TERMINAL: QuestionRunState[] = ['done', 'nothing', 'failed', 'not-run', 'cancelled']
+const TERMINAL: QuestionRunState[] = ['done', 'partial', 'nothing', 'failed', 'not-run', 'cancelled']
 
 export function questionStates(walkable: string[], rows: FlowchartExecutionRow[]): Record<string, { state: QuestionRunState; row?: FlowchartExecutionRow }> {
   const byQuestion = new Map<string, FlowchartExecutionRow>()

@@ -179,6 +179,8 @@ describe('runStatusTone', () => {
     expect(runStatusTone('AUT_STAT_NOT_RUN')).toBe('neutral')
     expect(runStatusTone('AUT_STAT_SKIP_DUP')).toBe('neutral')
     expect(runStatusTone('AUT_STAT_NO_DATA')).toBe('neutral')
+    // DAR-BE-415: a run that left records unchecked is not clean
+    expect(runStatusTone('AUT_STAT_PARTIAL')).toBe('warning')
     expect(runStatusTone(undefined)).toBe('neutral')
   })
 })
@@ -189,6 +191,8 @@ describe('uncleanRunOutcome', () => {
     expect(uncleanRunOutcome('AUT_STAT_DEAD_LETTER')).toEqual({ label: 'Failed', tone: 'danger' })
     expect(uncleanRunOutcome('AUT_STAT_CANCELLED')).toEqual({ label: 'Cancelled', tone: 'danger' })
     expect(uncleanRunOutcome('AUT_STAT_NO_DATA')).toEqual({ label: 'No data', tone: 'neutral' })
+    // DAR-BE-415: its counts never read as a clean run's
+    expect(uncleanRunOutcome('AUT_STAT_PARTIAL')).toEqual({ label: 'Partial', tone: 'warning' })
     expect(uncleanRunOutcome('AUT_STAT_SUCCESS')).toBeNull()
     expect(uncleanRunOutcome('AUT_STAT_RUNNING')).toBeNull()
     // Older descriptors carry no status: a result without one is a finished, clean run.
