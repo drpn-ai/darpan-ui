@@ -459,6 +459,8 @@ export interface RunEmailSettings {
 
 export interface AuditSettings {
   audit: { id: string; name: string; period: string | null }
+  /** DAR-BE-314. A new statement's category choices: the AuditCategory rows, in order. */
+  categories?: { id: string; label: string }[]
   /** The earliest day a play can record today, YYYY-MM-DD. */
   playableFrom?: string | null
   /** DAR-BE-328. When peak hours end, an ISO instant; present only while now is inside them. */

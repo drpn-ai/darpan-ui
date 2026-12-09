@@ -474,14 +474,10 @@ const statementText = ref('')
 const editingReasonConclusion = ref<string | null>(null)
 // The level picked in the priority popups; null is a reason's "Same as" its statement.
 const levelDraft = ref<AuditLevel | null>(null)
-const newForm = ref<{ text: string; category: string; weight: 'firm' | 'derived' }>({ text: '', category: 'orders', weight: 'derived' })
+const newForm = ref<{ text: string; category: string; weight: 'firm' | 'derived' }>({ text: '', category: '', weight: 'derived' })
 
-const categoryOptions = [
-  { value: 'orders', label: 'Orders' },
-  { value: 'refundsAndCredits', label: 'Refunds and credits' },
-  { value: 'returns', label: 'Returns' },
-  { value: 'exchangesAndWarranty', label: 'Exchanges and warranty' },
-]
+// DAR-BE-314: the categories are data (the backend's AuditCategory rows, in its order), sent with the settings.
+const categoryOptions = computed(() => (settings.value?.categories ?? []).map((c) => ({ value: c.id, label: c.label })))
 const weightOptions = [
   { value: 'derived', label: 'Derived' },
   { value: 'firm', label: 'Firm' },
@@ -887,7 +883,7 @@ async function removeCheck(check: AuditSettingsCheck) {
 // DAR-UI-078: a new statement is saved on its own, at once, and joins the list as saved. Enter saves it (Shift+Enter
 // is a new line); an audit with no statements opens with this popup ready, as that is its next step.
 function openNewStatement() {
-  newForm.value = { text: '', category: 'orders', weight: 'derived' }
+  newForm.value = { text: '', category: categoryOptions.value[0]?.value ?? '', weight: 'derived' }
   openPopup('newStatement')
 }
 

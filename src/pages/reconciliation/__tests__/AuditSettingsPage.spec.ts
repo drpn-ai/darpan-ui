@@ -432,6 +432,23 @@ describe('AuditSettingsPage', () => {
     w.unmount()
   })
 
+  // DAR-BE-314. The category choices are the backend's AuditCategory rows, in its order; a new statement takes the first.
+  it('offers the categories the settings read sends, and starts a new statement on the first', async () => {
+    f.getAuditSettings.mockResolvedValueOnce({ ok: true, settings: { ...settings(),
+      categories: [{ id: 'inventory', label: 'Inventory' }, { id: 'orders', label: 'Orders' }] } } as never)
+    f.addAuditStatement.mockResolvedValue({ ok: true,
+      statement: { id: 'ST4', code: 'R5', text: 'Stock counts match.', active: true, checks: [] } } as never)
+    const w = await mountPage()
+    await click(w, 'audit-settings-new-open')
+    expect(select(w, 'audit-settings-new-category').props('options')).toEqual([
+      { value: 'inventory', label: 'Inventory' }, { value: 'orders', label: 'Orders' }])
+    await get(w, 'audit-settings-new-text').setValue('Stock counts match.')
+    await click(w, 'audit-settings-new-save')
+    expect(f.addAuditStatement).toHaveBeenCalledWith({ audit: 'month-close', text: 'Stock counts match.',
+      category: 'inventory', weight: 'derived' })
+    w.unmount()
+  })
+
   // DAR-UI-078. A new audit gets its statements here: saved at once, listed as saved, so a check can be added to it.
   it('adds a new statement from the create tile', async () => {
     f.addAuditStatement.mockResolvedValue({ ok: true,
