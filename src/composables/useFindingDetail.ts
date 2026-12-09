@@ -3,6 +3,7 @@ import type { StaticFact } from '../components/ui/StaticFactStrip.vue'
 import type {
   AuditAcknowledgement,
   AuditFindingDocument,
+  AuditFindingHint,
   AuditFindingSummary,
   AuditLevel,
   AuditMoney,
@@ -82,6 +83,21 @@ export interface FindingDetail {
   canAcknowledge: ComputedRef<boolean>
   detailBadge: ComputedRef<Badge>
   ackCardLine: ComputedRef<string>
+  /** DAR-BE-349. The statement's hints on this finding: yes, no, or unknown when it could not be judged. */
+  hints: ComputedRef<FindingHintRow[]>
+}
+
+export interface FindingHintRow {
+  id: string
+  label: string
+  why: string
+  state: 'yes' | 'no' | 'unknown'
+}
+
+// DAR-BE-349. A hint that could not be judged reads unknown, never no; a broken one (problem) too, never naming its fault.
+function hintState(hint: AuditFindingHint): FindingHintRow['state'] {
+  if (hint.problem || hint.passed === null || hint.passed === undefined) return 'unknown'
+  return hint.passed ? 'yes' : 'no'
 }
 
 // DAR-UI-075. Why a line is in its order's finding: its own cause, or held by the line holding the order up.
@@ -241,8 +257,12 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
     return `Acknowledged ${days} ${days === 1 ? 'day' : 'days'} ago by ${ackWho(ack)}, still open`
   })
 
+  const hints = computed(() => (finding()?.hints ?? []).map((hint) => ({
+    id: hint.id, label: hint.label, why: hint.why ?? '', state: hintState(hint),
+  })))
+
   return {
-    records, comparedSystems, lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner,
+    hints, records, comparedSystems, lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner,
     passesWhen, whyLine, sinceLine, evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
   }
 }

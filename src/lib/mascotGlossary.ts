@@ -448,6 +448,11 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     title: 'Evidence',
     body: 'the tests run on this one record, passed out of total. The failed ones are why it is a finding; they show only when no cause explains it.',
   },
+  // DAR-BE-349. The statement's yes/no hints, judged on the finding's stored records.
+  auditHints: {
+    title: 'Hints',
+    body: 'yes-or-no facts this statement asks of the record, read from what the check already pulled; unknown means these records could not tell, never a no.',
+  },
   // D11 (OC53). The group of a check's rows no rule of it targets.
   auditNotCoveredByAnyRule: {
     title: 'Not covered by any rule',

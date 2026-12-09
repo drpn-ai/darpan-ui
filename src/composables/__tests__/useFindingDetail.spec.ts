@@ -41,6 +41,29 @@ function detail(input: { doc?: AuditFindingDocument; orderUnit?: AuditFindingSum
 }
 
 describe('useFindingDetail', () => {
+  // DAR-BE-349. Each hint as yes, no or unknown. A hint that could not be judged (no record held its field, or the hint
+  // is broken) is unknown, never no; a broken one says nothing of why.
+  it('reads each hint as yes, no or unknown, a broken one quietly unknown', () => {
+    const hints = [
+      { id: 'posted', label: 'Credit memo is posted', why: 'A posted memo closes it', passed: true, problem: null },
+      { id: 'opp', label: 'Has a payment preference', why: null, passed: false, problem: null },
+      { id: 'held', label: 'Field is read', why: 'No record holds it', passed: null, problem: null },
+      { id: 'bad', label: 'Broken hint', why: null, passed: true, problem: 'Unsupported conclusion operator EXPLODE' },
+    ]
+    const { view } = detail({ doc: doc({ hints }) })
+    expect(view.hints.value).toEqual([
+      { id: 'posted', label: 'Credit memo is posted', why: 'A posted memo closes it', state: 'yes' },
+      { id: 'opp', label: 'Has a payment preference', why: '', state: 'no' },
+      { id: 'held', label: 'Field is read', why: 'No record holds it', state: 'unknown' },
+      { id: 'bad', label: 'Broken hint', why: '', state: 'unknown' },
+    ])
+  })
+
+  it('has no hints when the statement has none or the server sends none', () => {
+    expect(detail({ doc: doc({ hints: [] }) }).view.hints.value).toEqual([])
+    expect(detail().view.hints.value).toEqual([])
+  })
+
   it('leads with what is wrong, the record moved up beside the statement', () => {
     const { view } = detail()
     expect(view.lead.value).toBe('Not invoiced')

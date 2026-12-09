@@ -293,6 +293,18 @@ export interface AuditFindingEvent {
   by: { type: string; id: string | null; label: string | null }
 }
 
+/**
+ * DAR-BE-349. One of the statement's hints, judged on the finding's stored records: passed is null when it could not be
+ * judged (no record holds its field, or the hint is broken, when problem says why).
+ */
+export interface AuditFindingHint {
+  id: string
+  label: string
+  why: string | null
+  passed: boolean | null
+  problem: string | null
+}
+
 export interface AuditFindingDocument {
   schema: 'darpan.audit.finding/v1'
   finding: {
@@ -335,6 +347,8 @@ export interface AuditFindingDocument {
     /** DAR-UI-144. */
     acknowledgement?: AuditAcknowledgement | null
     feedback?: { recentCount: number }
+    /** DAR-BE-349. Absent from servers before it. */
+    hints?: AuditFindingHint[]
   }
   access: { mode: string; note: string }
 }

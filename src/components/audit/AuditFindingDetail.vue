@@ -84,6 +84,36 @@
       </ul>
     </template>
 
+    <!-- DAR-BE-349. The statement's hints, judged on this finding's records: yes, no, or unknown (a dashed ring, never the
+         no mark) when no record held the field or the hint is broken. The why shows on hover, and a tap opens it under the
+         row, so it never covers the list. -->
+    <section v-if="hints.length" class="audit-hints" aria-label="Hints" data-testid="audit-hints">
+      <h3 class="micro-label">Hints <span class="audit-fold-count">{{ hints.length }}</span></h3>
+      <ul class="audit-hint-list">
+        <li v-for="hint in hints" :key="hint.id" class="audit-hint" :data-state="hint.state" data-testid="audit-hint">
+          <span class="audit-hint-mark" :class="`audit-hint-mark--${hint.state}`" aria-hidden="true">
+            <AppIcon v-if="hint.state === 'yes'" name="check" />
+            <AppIcon v-else-if="hint.state === 'no'" name="cancel" />
+          </span>
+          <button
+            v-if="hint.why"
+            type="button"
+            class="audit-hint-toggle"
+            :title="hint.why"
+            :aria-expanded="openHint === hint.id"
+            :aria-controls="openHint === hint.id ? `audit-hint-why-${hint.id}` : undefined"
+            data-testid="audit-hint-toggle"
+            @click="toggleHint(hint.id)"
+          >
+            {{ hint.label }}
+          </button>
+          <span v-else>{{ hint.label }}</span>
+          <span class="audit-row-sub" data-testid="audit-hint-answer">{{ HINT_ANSWER[hint.state] }}</span>
+          <p v-if="hint.why && openHint === hint.id" :id="`audit-hint-why-${hint.id}`" class="audit-hint-why audit-row-sub" data-testid="audit-hint-why">{{ hint.why }}</p>
+        </li>
+      </ul>
+    </section>
+
     <p v-if="whyLine && !findingDoc.finding.fix.action" class="audit-body audit-muted">{{ whyLine }}</p>
 
     <div v-if="stuckOn || findingDoc.finding.fix.action" class="audit-verdict" data-testid="audit-finding-verdict">
@@ -208,7 +238,7 @@ import StaticFactStrip from '../ui/StaticFactStrip.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
 import AuditAcknowledgePopover from './AuditAcknowledgePopover.vue'
 import AuditFeedbackBubble from './AuditFeedbackBubble.vue'
-import { lineFulfillments, lineLocation, lineWhy, useFindingDetail } from '../../composables/useFindingDetail'
+import { lineFulfillments, lineLocation, lineWhy, useFindingDetail, type FindingHintRow } from '../../composables/useFindingDetail'
 import type { AuditAcknowledgement, AuditFindingDocument, AuditFindingSummary, AuditStatement, AuditWaitingFinding } from '../../lib/api/auditTypes'
 import { ackNoteParagraphs, eventLabel, shortDate } from '../../lib/auditReport'
 import { lineLabel, otherLineLabel, otherLineWhy } from '../../lib/auditColumns'
@@ -249,7 +279,7 @@ const emit = defineEmits<{ verify: []; export: []; acknowledge: [note: string, r
 const findingId = computed(() => props.findingDoc?.finding.id ?? props.finding)
 const {
   lead, eyebrow, levelLine, basics, money, kind, details, recordLines, chain, stuckOn, fixOwner, passesWhen, whyLine, sinceLine,
-  evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine,
+  evidenceFailed, evidenceLine, otherLines, omittedLines, feedbackRecord, canAcknowledge, detailBadge, ackCardLine, hints,
 } = useFindingDetail({
   findingDoc: () => props.findingDoc,
   orderUnit: () => props.orderUnit,
@@ -263,7 +293,13 @@ const {
 const ackEditing = ref<'new' | 'edit' | null>(null)
 // DAR-UI-175. The acknowledgement's note, folded until its line is clicked; another finding starts folded.
 const ackOpen = ref(false)
-watch(() => props.finding, () => { ackEditing.value = null; ackOpen.value = false })
+// DAR-BE-349. The hint whose why is open under it; another finding starts with none open.
+const openHint = ref<string | null>(null)
+const HINT_ANSWER: Record<FindingHintRow['state'], string> = { yes: 'Yes', no: 'No', unknown: 'Unknown' }
+function toggleHint(id: string): void {
+  openHint.value = openHint.value === id ? null : id
+}
+watch(() => props.finding, () => { ackEditing.value = null; ackOpen.value = false; openHint.value = null })
 const ackParagraphs = computed(() => ackNoteParagraphs(props.acknowledgement?.note))
 function toggleAck(kind: 'new' | 'edit'): void {
   ackEditing.value = ackEditing.value === kind ? null : kind
@@ -608,6 +644,79 @@ function reopenAck(): void {
 
 .audit-history {
   gap: var(--space-1);
+}
+
+/* DAR-BE-349. A hint per row, the evidence list's grid: its mark, its label (the why's toggle when it has one), the answer
+   in words. Greys only: no is the solid cross in the text colour, yes the soft tick, unknown an empty dashed ring (dashed =
+   nothing to go on), so an unknown never reads as a no. */
+.audit-hint-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-label-size);
+}
+
+.audit-hint {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.audit-hint-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.audit-hint-mark :deep(svg) {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.audit-hint-mark--yes {
+  color: var(--text-soft);
+}
+
+.audit-hint-mark--no {
+  color: var(--text);
+}
+
+.audit-hint-mark--unknown::before {
+  content: '';
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1px dashed var(--text-dim);
+  border-radius: var(--radius-pill);
+}
+
+.audit-hint[data-state='unknown'] {
+  color: var(--text-muted);
+}
+
+/* The ack toggle's look: plain text, a step softer on hover, no tween. */
+.audit-hint-toggle {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit-hint-toggle:hover {
+  color: var(--text-soft);
+}
+
+.audit-hint-why {
+  grid-column: 2 / -1;
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
 }
 
 .audit-history li {
