@@ -13,7 +13,6 @@ import type {
 import { LEVEL_LABEL } from '../lib/api/auditTypes'
 import {
   basicFacts,
-  FIX_WHERE_LABELS,
   findingStateBadge,
   heldChain,
   orderLineRows,
@@ -187,7 +186,7 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
 
   const fixWhere = computed(() => {
     const where = finding()?.fix.where
-    return where ? (FIX_WHERE_LABELS[where] ?? where) : ''
+    return where ? systemLabel(where) : ''
   })
   const fixOwner = computed(() => finding()?.fix.owner || fixWhere.value)
   // DAR-UI-169. The check's "passes when" line, filled whole by the backend, or none.

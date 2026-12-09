@@ -10,6 +10,8 @@ import {
   darpanSystemNameFromLabel,
   darpanSystemNamePair,
   darpanSystemParentOptions,
+  resetDarpanSystemLabelsForTests,
+  setDarpanSystemLabels,
   deduplicateDarpanSystemOptions,
   excludeApiOnlyEndpointOptions,
   darpanSystemFamily,
@@ -222,5 +224,34 @@ describe('system names for result count labels', () => {
       file1: 'Acme Feed Extract',
       file2: 'HotWax',
     })
+  })
+})
+
+// DAR-BE-314. A system's name is data: the DarpanSystemSource rows list#AutomationSourceOptions sends, not a literal.
+describe('system names come from the server rows (DAR-BE-314)', () => {
+  it('names a system as its row says, from the top-level rows only', () => {
+    setDarpanSystemLabels([
+      { enumId: 'OMS', description: 'HotWax Commerce' },
+      { enumId: 'OMS_GQL', description: 'HotWax sales orders', parentEnumId: 'OMS' },
+      { enumId: 'DARSYSSHOPIFY', description: 'Old Shopify' },
+      { enumId: 'SHOPIFY', label: 'Shopify Plus', description: 'Shopify' },
+    ])
+    expect(darpanSystemDisplayLabel('OMS')).toBe('HotWax Commerce')
+    expect(darpanSystemDisplayLabel('shopify')).toBe('Shopify Plus')
+    expect(canonicalDarpanSystemEnumId('HotWax Commerce')).toBe('OMS')
+    expect(darpanSystemNameFromLabel('HotWax Commerce returns')).toBe('HotWax Commerce')
+  })
+
+  it('reads a system as its own id, or the caller\'s fallback, before the rows land', () => {
+    resetDarpanSystemLabelsForTests()
+    expect(darpanSystemDisplayLabel('OMS')).toBe('OMS')
+    expect(darpanSystemDisplayLabel('SHOPIFY', 'Shopify orders')).toBe('Shopify orders')
+    expect(darpanSystemNameFromLabel('HotWax sales orders')).toBe('HotWax sales orders')
+    expect(canonicalDarpanSystemEnumId('DARSYSNETSUITE')).toBe('NETSUITE')
+  })
+
+  it('keeps no system name of its own', () => {
+    const source = readFileSync(resolve(__dirname, '../utils/darpanSystems.ts'), 'utf8')
+    expect(source).not.toMatch(/'HotWax'|'NetSuite'|'Shopify'/)
   })
 })

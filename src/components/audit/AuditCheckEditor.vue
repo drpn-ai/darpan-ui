@@ -267,7 +267,7 @@ import type {
   AuditCheckStatementLink,
   AuditDiffType,
 } from '../../lib/api/authoringTypes'
-import { FIX_WHERE_LABELS } from '../../lib/auditReport'
+import { systemLabel } from '../../lib/auditReport'
 
 // The run builder; scope=EVALUATE builds a run that reads one system.
 const NEW_RUN_LINK = { path: '/reconciliation/create' }
@@ -359,7 +359,7 @@ const conclusionOptions = computed<AppSelectOption[]>(() =>
 )
 const fixWhereOptions = computed<AppSelectOption[]>(() => [
   { value: '', label: 'None' },
-  ...(options.value?.fixWhere ?? []).map((value) => ({ value, label: FIX_WHERE_LABELS[value] ?? value })),
+  ...(options.value?.fixWhere ?? []).map((value) => ({ value, label: systemLabel(value) })),
 ])
 
 /** A run side by its system (HotWax, NetSuite, Shopify); numbered when both sides read one system, "file N" before a run. */
@@ -367,7 +367,7 @@ function sideName(side: 'FILE_1' | 'FILE_2'): string {
   const sides = run.value?.sides ?? []
   const system = sides.find((item) => item.side === side)?.system
   if (!system) return side === 'FILE_1' ? 'file 1' : 'file 2'
-  const label = FIX_WHERE_LABELS[system] ?? system
+  const label = systemLabel(system)
   return sides.filter((item) => item.system === system).length > 1 ? `${label} ${side === 'FILE_1' ? 1 : 2}` : label
 }
 

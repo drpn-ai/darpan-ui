@@ -12,6 +12,15 @@ import { ALL_RULE_FILTER_KEY, DIFF_BUCKET_ORDER, DIFF_DETAILS_PAGE_SIZE } from '
 
 type Scope = 'STAGE' | 'FINDING' | undefined
 
+/**
+ * DAR-BE-314. The systems and their names (DarpanSystemSource rows), read once a session by loadDarpanSystemLabels:
+ * every page names a system from these, never from a literal.
+ */
+export const systemSourceOptions: ReadQuery<Awaited<ReturnType<typeof reconciliationFacade.listAutomationSourceOptions>>> = {
+  key: 'systems.sourceOptions',
+  fetch: (signal) => reconciliationFacade.listAutomationSourceOptions(signal),
+}
+
 /** Home: every run, grouped and counted on the page. */
 export const homeSavedRuns: ReadQuery<Awaited<ReturnType<typeof reconciliationFacade.listSavedRuns>>> = {
   key: 'home.listSavedRuns',

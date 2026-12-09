@@ -4,6 +4,7 @@ import { prefetchQuery, readQueryOnce } from '../lib/api/readCache'
 import { warmLifecycleRuleOptions } from '../lib/useLifecycleRuleOptions'
 import { whenIdle } from './prefetchRoutes'
 import { usePermissionsStore } from '../stores/permissions'
+import { loadDarpanSystemLabels } from '../lib/darpanSystemLabels'
 
 /**
  * DAR-UI-051. Warms the read cache before a page opens, so a first visit draws as fast as a revisit.
@@ -165,6 +166,8 @@ export function installDataPrefetch(router: Router, isAuthenticated: () => boole
 
   const stopSessionPreload = router.afterEach(() => {
     if (!isAuthenticated()) return
+    // DAR-BE-314: every page names systems from these rows, so they are asked at once, not when the browser idles.
+    void loadDarpanSystemLabels()
     whenIdle(() => {
       if (!isAuthenticated()) return
       void prefetchQuery(q.homeSavedRuns, SESSION_PRELOAD_FRESH_MS)

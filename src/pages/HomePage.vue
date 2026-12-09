@@ -113,6 +113,7 @@ import StaticPageTile from '../components/ui/StaticPageTile.vue'
 import InlineValidation from '../components/ui/InlineValidation.vue'
 import { useAuthStore, buildAuthRedirect } from '../stores/auth'
 import { useReconciliationDraftStore } from '../stores/reconciliationDraft'
+import { darpanSystemKnownLabel } from '../lib/utils/darpanSystems'
 import { usePermissionsStore } from '../stores/permissions'
 import { errorMessage, isAbortError } from '../lib/api/client'
 import { auditFacade, reconciliationFacade } from '../lib/api/facade'
@@ -146,8 +147,6 @@ const savedRunTitleOverrides: Record<string, string> = {
   ID: 'ID',
   JSON: 'JSON',
   LLM: 'LLM',
-  NETSUITE: 'NetSuite',
-  OMS: 'HotWax',
   PWA: 'PWA',
   SAPI: 'SAPI',
   SFTP: 'SFTP',
@@ -158,7 +157,8 @@ const savedRunTitleOverrides: Record<string, string> = {
 }
 
 function titleizeSavedRunToken(token: string): string {
-  const override = savedRunTitleOverrides[token]
+  // DAR-BE-314: a system's token (OMS, NETSUITE) reads as its name, from the server's rows.
+  const override = savedRunTitleOverrides[token] ?? darpanSystemKnownLabel(token)
   if (override) return override
   return token.charAt(0) + token.slice(1).toLowerCase()
 }

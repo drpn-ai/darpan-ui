@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 export interface DarpanSystemOptionInput {
   enumId?: string
   enumCode?: string
@@ -44,11 +46,36 @@ const LEGACY_SYSTEM_IDS: Readonly<Record<string, string>> = {
 // collapse further down reads FROM, never an answer it may return.
 const TOP_LEVEL_SYSTEM_ENUM_IDS = ['OMS', 'SHOPIFY', 'NETSUITE', 'SAPI']
 
-const CANONICAL_SYSTEM_LABELS: Record<string, string> = {
-  OMS: 'HotWax',
-  SHOPIFY: 'Shopify',
-  NETSUITE: 'NetSuite',
-  SAPI: 'SAPI',
+// DAR-BE-314. The systems' names are data: the top-level DarpanSystemSource rows (list#AutomationSourceOptions),
+// set once a session by loadDarpanSystemLabels (the last copy draws at once). Reactive, so a label drawn before the
+// rows land (the system's own id) redraws when they do. Never a literal here: a renamed system needs no deploy.
+const SYSTEM_LABELS = reactive<Record<string, string>>({})
+
+export function setDarpanSystemLabels(rows: DarpanSystemOptionInput[]): void {
+  const next: Record<string, string> = {}
+  const fromOwnId = new Set<string>()
+  for (const row of rows) {
+    if (row.parentEnumId?.trim()) continue
+    const sourceId = row.enumId?.trim() ?? ''
+    const enumId = LEGACY_SYSTEM_IDS[systemKey(sourceId)] ?? sourceId
+    const label = row.label?.trim() || row.description?.trim()
+    if (!enumId || !label || fromOwnId.has(enumId)) continue
+    // A system's own row names it over a legacy alias row (DARSYSOMS).
+    if (enumId === sourceId) fromOwnId.add(enumId)
+    next[enumId] = label
+  }
+  for (const enumId of Object.keys(SYSTEM_LABELS)) if (!(enumId in next)) delete SYSTEM_LABELS[enumId]
+  Object.assign(SYSTEM_LABELS, next)
+}
+
+export function resetDarpanSystemLabelsForTests(): void {
+  setDarpanSystemLabels([])
+}
+
+/** A system's name when its row has landed; undefined for an endpoint, an unknown id, or before the read. */
+export function darpanSystemKnownLabel(systemEnumId: string | null | undefined): string | undefined {
+  const canonicalEnumId = canonicalDarpanSystemEnumId(systemEnumId)
+  return canonicalEnumId ? SYSTEM_LABELS[canonicalEnumId] : undefined
 }
 
 function systemKey(value: string): string {
@@ -64,13 +91,14 @@ export function canonicalDarpanSystemEnumId(systemEnumId: string | null | undefi
   const lookupKey = systemKey(trimmed)
   return LEGACY_SYSTEM_IDS[lookupKey]
     ?? TOP_LEVEL_SYSTEM_ENUM_IDS.find((enumId) => enumId === lookupKey)
-    ?? Object.keys(CANONICAL_SYSTEM_LABELS).find((enumId) => systemKey(CANONICAL_SYSTEM_LABELS[enumId]!) === lookupKey)
+    ?? Object.keys(SYSTEM_LABELS).find((enumId) => systemKey(SYSTEM_LABELS[enumId]!) === lookupKey)
     ?? trimmed
 }
 
 export function darpanSystemDisplayLabel(systemEnumId: string | null | undefined, fallback?: string | null): string {
   const canonicalEnumId = canonicalDarpanSystemEnumId(systemEnumId)
-  if (canonicalEnumId && CANONICAL_SYSTEM_LABELS[canonicalEnumId]) return CANONICAL_SYSTEM_LABELS[canonicalEnumId]
+  const known = canonicalEnumId ? SYSTEM_LABELS[canonicalEnumId] : undefined
+  if (known) return known
 
   const fallbackLabel = fallback?.trim() ?? ''
   return fallbackLabel || canonicalEnumId
@@ -244,9 +272,11 @@ export function darpanSystemsInOneFamily(
   return Boolean(leftFamily && rightFamily && leftFamily === rightFamily)
 }
 
-const TOP_LEVEL_SYSTEM_NAMES = TOP_LEVEL_SYSTEM_ENUM_IDS
-  .map((enumId) => CANONICAL_SYSTEM_LABELS[enumId])
-  .filter((name): name is string => Boolean(name))
+function topLevelSystemNames(): string[] {
+  return TOP_LEVEL_SYSTEM_ENUM_IDS
+    .map((enumId) => SYSTEM_LABELS[enumId])
+    .filter((name): name is string => Boolean(name))
+}
 
 // Prefix match on a word boundary so "Shopifyish Orders" is not read as Shopify.
 function labelStartsWithSystemName(label: string, systemName: string): boolean {
@@ -270,11 +300,11 @@ export function darpanSystemNameFromLabel(label: string | null | undefined): str
 
   const canonicalEnumId = canonicalDarpanSystemEnumId(trimmed)
   if (TOP_LEVEL_SYSTEM_ENUM_IDS.includes(canonicalEnumId)) {
-    const systemName = CANONICAL_SYSTEM_LABELS[canonicalEnumId]
+    const systemName = SYSTEM_LABELS[canonicalEnumId]
     if (systemName) return systemName
   }
 
-  return TOP_LEVEL_SYSTEM_NAMES.find((systemName) => labelStartsWithSystemName(trimmed, systemName)) ?? trimmed
+  return topLevelSystemNames().find((systemName) => labelStartsWithSystemName(trimmed, systemName)) ?? trimmed
 }
 
 // Both sides of one run, resolved together: when two endpoints of the SAME system are compared

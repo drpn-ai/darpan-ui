@@ -183,9 +183,11 @@ import {
 import {
   canonicalDarpanSystemEnumId,
   darpanSystemEndpointOptions,
+  darpanSystemDisplayLabel,
   darpanSystemFamily,
   darpanSystemHasEndpointOptions,
   darpanSystemIdsMatch,
+  darpanSystemKnownLabel,
   darpanSystemParentOptions,
   darpanSystemsInOneFamily,
   deduplicateDarpanSystemOptions,
@@ -240,16 +242,11 @@ const SCOPE_COMPARE = 'COMPARE'
 // Where an operator goes to create the API credentials a source needs, keyed by canonical parent
 // system. Used only by the escape hatch on the API cards: reaching one of those with an empty list
 // is a dead end, and Back is not an answer to "you have no config yet".
-const CONFIG_CREATE_TARGETS: Record<string, { path: string, label: string }> = {
-  OMS: { path: '/settings/hotwax/create', label: 'HotWax' },
-  SHOPIFY: { path: '/settings/shopify/create', label: 'Shopify' },
-  NETSUITE: { path: '/settings/netsuite/auth/create', label: 'NetSuite' },
-}
-const SYSTEM_LABEL_OVERRIDES: Record<string, string> = {
-  HOTWAX: 'HotWax',
-  NETSUITE: 'NetSuite',
-  OMS: 'HotWax',
-  SHOPIFY: 'Shopify',
+// The label is the system's name (DAR-BE-314: server data).
+const CONFIG_CREATE_PATHS: Record<string, string> = {
+  OMS: '/settings/hotwax/create',
+  SHOPIFY: '/settings/shopify/create',
+  NETSUITE: '/settings/netsuite/auth/create',
 }
 
 const router = useRouter()
@@ -1028,7 +1025,9 @@ const activeStepError = computed(() => activeSelectError.value || apiSourceSelec
 const activeConfigCreateTarget = computed<{ path: string, label: string } | null>(() => {
   const step = currentArmStep.value
   if ((step?.card !== 'api-config' && step?.card !== 'api') || !activeStepError.value) return null
-  return CONFIG_CREATE_TARGETS[canonicalDarpanSystemEnumId(armParentEnumId(step.side))] ?? null
+  const system = canonicalDarpanSystemEnumId(armParentEnumId(step.side))
+  const path = CONFIG_CREATE_PATHS[system]
+  return path ? { path, label: darpanSystemDisplayLabel(system) } : null
 })
 
 // DAR-UI-064. A SuiteQL query is authored from the NetSuite config card; saving it comes back here with
@@ -1396,8 +1395,8 @@ function softenSystemLabel(label: string): string {
   const trimmedLabel = label.trim()
   if (!trimmedLabel) return ''
 
-  const override = SYSTEM_LABEL_OVERRIDES[trimmedLabel.toUpperCase()]
-  if (override) return override
+  const known = darpanSystemKnownLabel(trimmedLabel)
+  if (known) return known
 
   if (trimmedLabel === trimmedLabel.toUpperCase() && trimmedLabel.length > 3) {
     return trimmedLabel.toLowerCase().replace(/\b[a-z]/g, (character) => character.toUpperCase())

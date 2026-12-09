@@ -1,5 +1,6 @@
 import type { AuditCheckStatus, AuditFindingState, AuditMoney, AuditRecordLine, AuditRecords, AuditSourceRead } from './api/auditTypes'
 import type { StaticFact } from '../components/ui/StaticFactStrip.vue'
+import { darpanSystemDisplayLabel } from './utils/darpanSystems'
 
 /** DAR-UI-140. Where the audit board remembers the person's By choice (record type or priority); cleared at sign-out (main.ts). */
 export const AUDIT_BY_STORAGE_KEY = 'darpan.audit.by'
@@ -43,13 +44,13 @@ export function sourceReadBadge(read: string): Badge {
   return SOURCE_READS[read as AuditSourceRead] ?? { label: read, tone: 'neutral' }
 }
 
-/** The JSON names systems by key; the page says HotWax for the OMS, as every other page does. */
+/**
+ * The JSON names systems by key (as does a finding's fix.where); the page names them as every page does, from the
+ * server's rows (DAR-BE-314). A key no row names reads as itself.
+ */
 export function systemLabel(system: string): string {
-  return system === 'OMS' ? 'HotWax' : system
+  return darpanSystemDisplayLabel(system, system)
 }
-
-/** A finding's fix.where is a system code, named as every page names systems. */
-export const FIX_WHERE_LABELS: Record<string, string> = { OMS: 'HotWax', NETSUITE: 'NetSuite', SHOPIFY: 'Shopify' }
 
 /** The morning an audit page shows (?period, ?date), carried to its run and settings pages and back. */
 export function auditMorningQuery(query: Record<string, unknown> | undefined): Record<string, string> {
