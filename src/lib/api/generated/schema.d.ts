@@ -2824,7 +2824,9 @@ export interface components {
         };
         /**
          * @description Saves the date Shopify retires a version, when it is not Shopify's usual one. An empty retiresDate
-         *                 removes the saved date, so the version goes back to Shopify's rule.
+         *                 removes the saved date, so the version goes back to Shopify's rule. DAR-BE-309: with supported, saves instead
+         *                 whether Darpan accepts the version (Y adds it to the shipped list, N withdraws it, DEFAULT goes back to the shipped
+         *                 list) and leaves the saved date alone unless retiresDate is given too.
          */
         SaveShopifyApiVersionParams: {
             /** @description A dated version, such as 2026-10. */
@@ -2832,6 +2834,8 @@ export interface components {
             /** @description Timestamp — ISO-8601 string or epoch milliseconds */
             retiresDate?: string | number;
             note?: string;
+            /** @description Y, N or DEFAULT (DAR-BE-309). Absent: support is left as it is. */
+            supported?: string;
         };
         SaveShopifyApiVersionResult: {
             shopifyApiVersion?: {
@@ -5194,7 +5198,7 @@ export interface components {
              *                     day play can record today), schedule: {active, time HH:mm,
              *                     timeZone, mixed (some check's automation is off the audit's schedule; saving puts it on), automations,
              *                     checksWithoutRun}, statements: [{id, code, text, active, priority (P0, P1, P2 or KNOWN; a statement with no level
-             *                     reads P2), checks: [{id, label, savedRunId, runName}], reasons (DAR-BE-348: the conclusions its checks' runs can
+             *                     reads P2), hints (DAR-BE-349: as stored, [] when none), checks: [{id, label, savedRunId, runName}], reasons (DAR-BE-348: the conclusions its checks' runs can
              *                     reach, hidden ones left out, and any it holds a level for): [{conclusion (enumId), label, priority (its own level,
              *                     or null: the statement's), closes (all: expected on every check that reaches it, so it closes every finding and
              *                     takes no level; some; none), closesOn, checks (how many of the statement's checks reach it)}]}],
@@ -5442,7 +5446,7 @@ export interface components {
             result: components["schemas"]["SaveAuditCheckResult"];
         };
         /**
-         * @description Changes an audit's name, statements (text, on/off, priority), reasons' priorities and its daily schedule, which is the audit's own and
+         * @description Changes an audit's name, statements (text, on/off, priority, hints), reasons' priorities and its daily schedule, which is the audit's own and
          *                 is written to the automation of every check it runs (DAR-BE-199). A check whose run has no automation gets one,
          *                 on that schedule, when the schedule is saved. Answers the settings as saved.
          */
@@ -5452,8 +5456,10 @@ export interface components {
             /** @description New name; blank keeps it. */
             name?: string;
             /**
-             * @description [{id, text, active, priority}], only those that changed, a field
-             *                     left out keeps its value. priority: P0, P1, P2 or KNOWN; null clears it (reads P2).
+             * @description [{id, text, active, priority, hints}], only those that changed, a field
+             *                     left out keeps its value. priority: P0, P1, P2 or KNOWN; null clears it (reads P2). hints (DAR-BE-349): a list of
+             *                     {id, label, why?, system (OMS, NetSuite or Shopify), path, op (a conclusion operator), value?, match? (any or all)},
+             *                     or its JSON text, at most 20 with unique ids; null or [] clears them. A bad hint refuses the save and is named.
              */
             statements?: {
                 [key: string]: unknown;
@@ -12987,10 +12993,13 @@ export interface components {
         };
         /**
          * @description Replaces a run's conclusion tree: [{key, parent, conclusion, bucket, question, outcome, engine,
-         *                 suggestedFilterJson, owner, conditions: [{subject, presence, keyScope, quantifier, field, operator, values, checkLabel}]}].
+         *                 suggestedFilterJson, owner, fixedWhen, fixWhere, fixOwner, headline, conditions: [{subject, presence, keyScope, quantifier, field, operator, values, checkLabel}]}].
          *                 All or nothing; an empty list clears it, absent keeps it (DAR-BE-198: lookups can be set alone). A node that does not
          *                 name outcome (HIDE, EXPECTED), engine (BRAIN), suggestedFilterJson or owner keeps its rule's: same key, same conclusion.
          *                 owner (DAR-BE-444): on an EXPECTED "not mine" node, the checkCode of this tenant's check that reports its rows.
+         *                 fixedWhen, fixWhere (OMS, NETSUITE, SHOPIFY), fixOwner, headline (DAR-BE-448): what a finding this cause explains shows
+         *                 in place of the check's (Fixed when, where and owner while the node's fix shows; the headline when the finding is
+         *                 seen); a node that does not name one keeps its rule's, a blank clears it.
          */
         SaveRunConclusionsParams: {
             savedRunId: string;
