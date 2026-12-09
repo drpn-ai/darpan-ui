@@ -292,6 +292,9 @@ export interface ListSavedRunsPayload {
 
 export type GetMappingPayload = Schemas['GetMappingParams']
 
+/** DAR-BE-421: an edit names its automation, so one still on a mapping keeps its own run in the list. */
+export type ListAutomationSourceOptionsPayload = Schemas['ListAutomationSourceOptionsParams']
+
 export interface SaveMappingPayload {
   reconciliationMappingId?: string
   mappingName: string

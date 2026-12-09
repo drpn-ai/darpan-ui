@@ -345,6 +345,55 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.text()).toContain('How will Darpan get source data for Order Sync?')
   })
 
+  // DAR-BE-421 (Aditi 2026-12-09): a new automation is built on a rule-set run only; mapping runs are retired.
+  it('never offers a mapping run to a new automation, even if one reaches the options', async () => {
+    const options = optionsResponse()
+    listAutomationSourceOptions.mockResolvedValue({
+      ...options,
+      savedRuns: [...options.savedRuns, { ...options.savedRuns[0]!, savedRunId: 'MAP_LEGACY', runName: 'Legacy Mapping', runType: 'mapping' }],
+    })
+    const wrapper = mount(ReconciliationAutomationWorkflowPage)
+    await flushPromises()
+
+    expect(listAutomationSourceOptions).toHaveBeenCalledWith(expect.any(AbortSignal), {})
+    await chooseCard(wrapper, 'automation-purpose-choice-existing-run')
+
+    const select = wrapper.get('[data-testid="automation-saved-run-select"]')
+    expect(select.text()).toContain('Order Sync')
+    expect(select.text()).not.toContain('Legacy Mapping')
+  })
+
+  it('asks for the edited automation own options, so one still on a mapping keeps its run', async () => {
+    route.name = 'reconciliation-automation-edit'
+    route.fullPath = '/reconciliation/automations/edit/AUT_MAPPED'
+    route.params = { automationId: 'AUT_MAPPED' }
+    const options = optionsResponse()
+    const mappingRun = { ...options.savedRuns[0]!, savedRunId: 'MAP_LEGACY', runName: 'Legacy Mapping', runType: 'mapping' }
+    listAutomationSourceOptions.mockResolvedValue({ ...options, savedRuns: [...options.savedRuns, mappingRun] })
+    getAutomation.mockResolvedValue({
+      ok: true,
+      messages: [],
+      errors: [],
+      automation: {
+        automationId: 'AUT_MAPPED',
+        automationName: 'Mapped SFTP',
+        savedRunId: 'MAP_LEGACY',
+        savedRunName: 'Legacy Mapping',
+        savedRunType: 'mapping',
+        inputModeEnumId: 'AUT_IN_SFTP_FILES',
+        scheduleExpr: '0 0 6 * * ?',
+        timezone: 'UTC',
+        active: true,
+        sources: [],
+      },
+    })
+    const wrapper = mount(ReconciliationAutomationWorkflowPage)
+    await flushPromises()
+
+    expect(listAutomationSourceOptions).toHaveBeenCalledWith(expect.any(AbortSignal), { automationId: 'AUT_MAPPED' })
+    expect(wrapper.get('[data-testid="automation-edit-saved-run-name"]').text()).toBe('Legacy Mapping')
+  })
+
   it('skips the saved-run question when another page already chose the run', async () => {
     const savedRun = optionsResponse().savedRuns[0]!
     draftStoreState.automationDraftState = {

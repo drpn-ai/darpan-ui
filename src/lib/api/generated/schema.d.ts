@@ -11004,8 +11004,14 @@ export interface components {
             id?: string | number;
             result: components["schemas"]["ListAutomationExecutionsResult"];
         };
-        /** @description List active-tenant saved runs, SFTP servers, NetSuite endpoints, system remotes, and enum options needed by automation workflows. */
-        ListAutomationSourceOptionsParams: Record<string, never>;
+        /**
+         * @description List active-tenant saved runs, SFTP servers, NetSuite endpoints, system remotes, and enum options needed by automation workflows.
+         *                 DAR-BE-421: saved runs are rule-set runs only; with automationId, an automation still on a mapping also gets its own mapping, so its edit page keeps showing its run.
+         */
+        ListAutomationSourceOptionsParams: {
+            /** @description The automation being edited, if any. */
+            automationId?: string;
+        };
         ListAutomationSourceOptionsResult: {
             ok?: boolean;
             messages?: string[];

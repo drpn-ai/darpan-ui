@@ -231,6 +231,7 @@ import type {
   GetGeneratedOutputDifferencesPayload,
   GetJsonSchemaPayload,
   GetMappingPayload,
+  ListAutomationSourceOptionsPayload,
   GetShopifyAuthConfigPayload,
   InferJsonSchemaFromCsvTextPayload,
   InferJsonSchemaFromTextPayload,
@@ -1239,8 +1240,8 @@ export const reconciliationFacade = {
   listAutomationExecutions(payload: ListAutomationExecutionsPayload, signal?: AbortSignal): Promise<ListAutomationExecutionsResponse> {
     return callService<ListAutomationExecutionsResponse>(RECONCILIATION.listAutomationExecutions, payload, signal)
   },
-  listAutomationSourceOptions(signal?: AbortSignal): Promise<ListAutomationSourceOptionsResponse> {
-    return callService<ListAutomationSourceOptionsResponse>(RECONCILIATION.listAutomationSourceOptions, {}, signal)
+  listAutomationSourceOptions(signal?: AbortSignal, payload: ListAutomationSourceOptionsPayload = {}): Promise<ListAutomationSourceOptionsResponse> {
+    return callService<ListAutomationSourceOptionsResponse>(RECONCILIATION.listAutomationSourceOptions, payload, signal)
   },
   subscribeRunNotification(payload: SubscribeRunNotificationPayload, signal?: AbortSignal): Promise<SubscribeRunNotificationResponse> {
     return callService<SubscribeRunNotificationResponse>(RECONCILIATION.subscribeRunNotification, payload, signal)

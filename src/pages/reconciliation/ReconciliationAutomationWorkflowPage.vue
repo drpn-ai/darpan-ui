@@ -1584,11 +1584,17 @@ async function loadOptions(): Promise<void> {
 
   try {
     const chatSpaceOptionsPromise = loadChatSpaceOptions(pageAbortController.signal)
-    const response = await reconciliationFacade.listAutomationSourceOptions(pageAbortController.signal)
+    // DAR-BE-421: an edit names its automation, so one still on a mapping gets its own run back.
+    const editedAutomationId = routeAutomationId.value || automationId.value
+    const response = await reconciliationFacade.listAutomationSourceOptions(
+      pageAbortController.signal,
+      editedAutomationId ? { automationId: editedAutomationId } : {},
+    )
     sourceOptions.value = {
       inputModes: response.inputModes ?? [],
       relativeWindows: response.relativeWindows ?? [],
-      savedRuns: response.savedRuns ?? [],
+      // DAR-BE-421: a new automation is built on a rule-set run only; mapping runs are retired.
+      savedRuns: (response.savedRuns ?? []).filter((savedRun) => editedAutomationId || savedRun.runType !== 'mapping'),
       sftpServers: response.sftpServers ?? [],
       systemRemotes: response.systemRemotes ?? [],
     }
