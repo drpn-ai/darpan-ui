@@ -416,7 +416,7 @@ describe('NetSuiteAuthWorkflowPage', () => {
     }))
   })
 
-  it('styles oauth scope choices like the boxed run-result filters', async () => {
+  it('styles oauth scope choices as boxed filters', async () => {
     route.params = { nsAuthConfigId: 'auth-primary' }
     route.name = 'settings-netsuite-auth-edit'
     route.fullPath = '/settings/netsuite/auth/edit/auth-primary'
@@ -448,14 +448,14 @@ describe('NetSuiteAuthWorkflowPage', () => {
 
     const scopeOptions = wrapper.findAll('.workflow-choice-option--filter')
     const pageSource = readFileSync('src/pages/settings/NetSuiteAuthWorkflowPage.vue', 'utf8')
-    const runResultSource = readFileSync('src/pages/reconciliation/ReconciliationRunResultPage.vue', 'utf8')
 
     expect(scopeOptions).toHaveLength(2)
     scopeOptions.forEach((option) => {
       expect(option.classes()).toContain('workflow-choice-option--active')
     })
     expect(pageSource.match(/workflow-choice-option--filter/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
-    // The scope choices look like the run-result filter boxes: border, background and checkbox treatment.
+    // The scope choices are boxed filters: border, background and checkbox treatment (DAR-UI-172 removed the run page's
+    // diff-bucket boxes these were first matched to).
     expect(declarationsFor(STYLE, '.workflow-choice-option')['max-width']).toBe('min(100%, 14rem)')
     expect(declarationsFor(STYLE, '.workflow-choice-option--filter')).toMatchObject({
       padding: 'var(--space-1-5) var(--space-2)',
@@ -466,9 +466,6 @@ describe('NetSuiteAuthWorkflowPage', () => {
     expect(declarationsFor(STYLE, ".workflow-choice-option--filter input[type='checkbox']:not(.app-table__checkbox)"))
       .toMatchObject({ width: '1rem', height: '1rem' })
     expect(hasRule(STYLE, '.workflow-choice-option--filter:hover')).toBe(false)
-    expect(runResultSource).toContain('.reconciliation-diff-bucket {')
-    expect(runResultSource).toContain('border: 1px solid var(--border-soft);')
-    expect(runResultSource).toContain('background: color-mix(in oklab, var(--surface-2) 95%, white);')
   })
 
   it('applies the smaller edit-only typography contract on single-page auth edits', async () => {
