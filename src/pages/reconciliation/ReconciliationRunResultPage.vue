@@ -181,30 +181,31 @@
               Rule
             </button>
           </div>
-          <button
-            v-for="group in resultGroups"
-            :key="group.key"
-            type="button"
-            class="run-row"
-            :class="{ 'run-row--picked': group.key === activeGroup, 'run-row--health': group.key === HEALTH_GROUP }"
-            :aria-label="`${group.label}, ${group.sub}`"
-            :aria-current="group.key === activeGroup ? 'true' : undefined"
-            :data-testid="group.testId"
-            @click="pickGroup(group.key)"
-          >
-            <template v-if="rail">
-              <span class="run-rail-label">{{ group.short }}</span>
-              <span class="run-rail-count" :class="{ 'run-rail-count--hot': group.attention }">{{ group.mark }}</span>
-            </template>
-            <template v-else>
-              <span class="run-row-main">
-                <span>{{ group.label }}</span>
-                <span class="run-row-sub">{{ group.sub }}</span>
-              </span>
-              <span class="run-row-chevron" aria-hidden="true">›</span>
-            </template>
-          </button>
-          <p v-if="noFindings && !rail" class="run-row run-row--quiet" data-testid="run-result-no-findings">No findings</p>
+          <template v-for="group in resultGroups" :key="group.key">
+            <p v-if="group.key === EXPECTED_GROUP && noFindings && !rail" class="run-row run-row--quiet" data-testid="run-result-no-findings">No findings</p>
+            <button
+              type="button"
+              class="run-row"
+              :class="{ 'run-row--picked': group.key === activeGroup, 'run-row--health': group.key === HEALTH_GROUP }"
+              :aria-label="`${group.label}, ${group.sub}`"
+              :aria-current="group.key === activeGroup ? 'true' : undefined"
+              :data-testid="group.testId"
+              @click="pickGroup(group.key)"
+            >
+              <template v-if="rail">
+                <span class="run-rail-label">{{ group.short }}</span>
+                <span class="run-rail-count" :class="{ 'run-rail-count--hot': group.attention }">{{ group.mark }}</span>
+              </template>
+              <template v-else>
+                <span class="run-row-main">
+                  <span>{{ group.label }}</span>
+                  <span class="run-row-sub">{{ group.sub }}</span>
+                </span>
+                <span class="run-row-chevron" aria-hidden="true">›</span>
+              </template>
+            </button>
+          </template>
+          <p v-if="noFindings && !rail && expectedCount === 0" class="run-row run-row--quiet" data-testid="run-result-no-findings">No findings</p>
         </section>
 
         <!-- Column 2: the run's steps on Run health (DAR-UI-172: "run steps should be in run health"), else the records. -->
@@ -867,6 +868,8 @@ const {
   recordStateCounts,
   remindDays,
   setRecordAcknowledgement,
+  expectedFilter,
+  expectedCount,
 } = useRunResultDifferences({
   outputFileName,
   onLoadError: (message) => {
@@ -969,6 +972,8 @@ const overviewDiffDetailBuckets = computed<DiffDetailBucketCard[]>(() => {
 // buckets, or with "By Rule" its rules. Column 2 lists the picked one's records (or the steps, on Run health); column 3
 // draws the picked record. A run with nothing to list opens on Run health.
 const HEALTH_GROUP = 'health'
+// DAR-BE-427 (Aditi 2026-12-09): expected rows are not findings and count in nothing; they stay listed apart, under Expected.
+const EXPECTED_GROUP = 'expected'
 type ResultBy = 'result' | 'rule'
 const resultBy = ref<ResultBy>('result')
 
@@ -1025,8 +1030,14 @@ const healthGroup = computed<ResultGroup>(() => ({
 function countGroup(key: string, label: string, short: string, count: number, testId: string): ResultGroup {
   return { key, label, short, sub: `${count.toLocaleString('en-US')} ${count === 1 ? 'record' : 'records'}`, mark: count.toLocaleString('en-US'), attention: false, count, testId }
 }
+const expectedGroups = computed<ResultGroup[]>(() => expectedCount.value > 0
+  ? [countGroup(EXPECTED_GROUP, 'Expected', 'Expected', expectedCount.value, 'run-result-expected')]
+  : [])
 const resultGroups = computed<ResultGroup[]>(() => {
   if (!savedOutput.value) return [healthGroup.value]
+  return [...findingGroups.value, ...expectedGroups.value]
+})
+const findingGroups = computed<ResultGroup[]>(() => {
   if (resultBy.value === 'rule' && showRuleSelector.value) {
     return [
       healthGroup.value,
@@ -1051,10 +1062,10 @@ const resultGroups = computed<ResultGroup[]>(() => {
   ))]
 })
 // What opens first: Run health when the run ended short of a clean finish (cancelled, no data, skipped), else the first
-// group with records, else Run health.
+// group with records, else Run health. Expected never opens first: a run with only expected rows is a clean run.
 const defaultGroup = computed(() => {
   if (TERMINAL_RUN_NOTES[runStatusEnumId.value]) return HEALTH_GROUP
-  const listed = resultGroups.value.filter((group) => group.key !== HEALTH_GROUP && group.count > 0)
+  const listed = resultGroups.value.filter((group) => group.key !== HEALTH_GROUP && group.key !== EXPECTED_GROUP && group.count > 0)
   return listed[0]?.key ?? HEALTH_GROUP
 })
 // DAR-UI-176: the picked group and record live in the address too, so a reload (and the agent beside it) keeps them.
@@ -1071,11 +1082,12 @@ const activeGroupMeaning = computed(() => {
     case 'bucket:file-2': return `In ${file1}, not in ${file2}.`
     case 'bucket:rule': return 'In both, with a field that differs.'
     case 'bucket:duplicate': return 'More than one record in one system shares its key.'
+    case EXPECTED_GROUP: return 'Expected, so not counted.'
     default: return ''
   }
 })
 /** A finished run's result with nothing in any group. */
-const noFindings = computed(() => Boolean(savedOutput.value) && resultBy.value === 'result' && resultGroups.value.length === 1)
+const noFindings = computed(() => Boolean(savedOutput.value) && resultBy.value === 'result' && findingGroups.value.length === 1)
 
 function pickGroup(key: string): void {
   pickedGroup.value = key
@@ -1095,7 +1107,12 @@ function chooseResultBy(by: ResultBy): void {
 // The records the picked group names, asked of the server through the list's own filters; a filter already set is left.
 watch(activeGroup, (key) => {
   const [kind, value = ''] = key.split(/:(.*)/s)
-  if (kind === 'bucket') {
+  expectedFilter.value = key === EXPECTED_GROUP ? 'only' : 'exclude'
+  if (key === EXPECTED_GROUP) {
+    // every expected row, whatever bucket or rule a pick left
+    if (resultBy.value === 'rule') selectRuleFilter(ALL_RULE_FILTER_KEY)
+    else if (selectedDiffBuckets.value.length !== DIFF_BUCKET_ORDER.length) selectedDiffBuckets.value = [...DIFF_BUCKET_ORDER]
+  } else if (kind === 'bucket') {
     const bucket = value as DiffBucketKey
     if (selectedDiffBuckets.value.length !== 1 || selectedDiffBuckets.value[0] !== bucket) selectedDiffBuckets.value = [bucket]
   } else if (kind === 'rule') {
@@ -1106,7 +1123,7 @@ watch(activeGroup, (key) => {
   }
 }, { immediate: true })
 
-const showRecordSearch = computed(() => Boolean(savedOutput.value) && (showDiffDetailsToolbar.value || diffTotalCount.value > 0))
+const showRecordSearch = computed(() => Boolean(savedOutput.value) && (showDiffDetailsToolbar.value || diffTotalCount.value + expectedCount.value > 0))
 const recordSystems = computed(() => ({
   file1: diffDetailsSystemNames.value.file1,
   file2: diffDetailsSystemNames.value.file2,

@@ -341,6 +341,7 @@ interface DifferencesQuery {
   search?: string
   includeFacets?: boolean
   conclusionCode?: string
+  expected?: string
 }
 
 function simulateDifferences(document: Rec, outputFileOverrides: Record<string, unknown> = {}, options: { legacyDuplicates?: boolean } = {}) {
@@ -360,7 +361,13 @@ function simulateDifferences(document: Rec, outputFileOverrides: Record<string, 
 
     // DAR-UI-044: mirrors DiffDetailClassifier — the conclusion filter, and facets that ignore it.
     const conclusionOf = (row: ReturnType<typeof sClassify>) => ((row.record as Rec).conclusion as Rec | undefined)?.code as string | undefined
+    // DAR-BE-427: mirrors DiffDetailClassifier — a row marked counted false is listed per the expected filter, counted in
+    // expectedCount alone.
+    const isExpected = (row: ReturnType<typeof sClassify>) => ((row.record as Rec).conclusion as Rec | undefined)?.counted === false
+    const counted = classified.filter((row) => !isExpected(row))
     const filtered = classified.filter((row) => {
+      if (payload.expected === 'exclude' && isExpected(row)) return false
+      if (payload.expected === 'only' && !isExpected(row)) return false
       if (payload.conclusionCode && conclusionOf(row) !== payload.conclusionCode) return false
       if (!activeBuckets.includes(row.bucket)) return false
       if (ruleKey !== ALL_RULE_FILTER_KEY && row.ruleFilterKey !== ruleKey) return false
@@ -382,12 +389,13 @@ function simulateDifferences(document: Rec, outputFileOverrides: Record<string, 
       errors: [],
       metadata,
       summary: sEffectiveSummary(document, file1Label, file2Label),
-      ...(includeFacets ? { bucketCounts: Object.fromEntries(facetBuckets.map((b) => [b, sBucketCounts(classified)[b] ?? 0])), ruleOptions: sRuleOptions(classified) } : {}),
+      ...(includeFacets ? { bucketCounts: Object.fromEntries(facetBuckets.map((b) => [b, sBucketCounts(counted)[b] ?? 0])), ruleOptions: sRuleOptions(counted),
+        expectedCount: classified.length - counted.length } : {}),
       differences: pageRows,
       pageIndex,
       pageSize,
       pageCount,
-      totalDifferences: classified.length,
+      totalDifferences: counted.length,
       totalFiltered,
       outputFile: {
         fileName: 'CSV-Order-Compare-diff-20260331-063304.json',
@@ -2843,6 +2851,56 @@ describe('ReconciliationRunResultPage', () => {
       expect(wrapper.find('[data-testid^="conclusion-tile-"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="run-result-no-findings"]').text()).toBe('No findings')
       expect(wrapper.get('[data-testid="run-result-health"]').attributes('aria-current')).toBe('true')
+    })
+
+    // DAR-BE-427 (Aditi 2026-12-09): "Expected is not shown as a finding, it should not be affecting the numbers."
+    function expectedRows(document: Rec, ids: string[]): Rec {
+      return { ...document, differences: (document.differences as Rec[]).map((row) => ids.includes(String(row.primaryId ?? row.id))
+        ? { ...row, conclusion: { code: 'CONC_PLACED_LAST_DAY', label: 'Placed in the last day', expected: true, counted: false } }
+        : row) }
+    }
+
+    it('a run whose rows are all expected reads as no findings, its expected rows a quiet group of their own', async () => {
+      const all = (defaultDiffDetails.differences as Rec[]).map((row) => String(row.primaryId ?? row.id))
+      getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
+        ...expectedRows(defaultDiffDetails, all),
+        summary: { totalDifferences: 0, onlyInFile1Count: 0, onlyInFile2Count: 0 },
+      }))
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(wrapper.find('[data-testid^="diff-bucket-"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="run-result-no-findings"]').text()).toBe('No findings')
+      // clean stays clean: an expected-only run opens on Run health, as a run that found nothing does
+      expect(wrapper.get('[data-testid="run-result-health"]').attributes('aria-current')).toBe('true')
+      const group = wrapper.get('[data-testid="run-result-expected"]')
+      expect(group.text()).toContain('Expected')
+      expect(group.text()).toContain(`${all.length} records`)
+
+      await group.trigger('click')
+      await flushPromises()
+      expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(expect.objectContaining({ expected: 'only', pageIndex: 0 }), expect.any(AbortSignal))
+      expect(wrapper.findAll('[data-testid="diff-details-row"]')).toHaveLength(all.length)
+    })
+
+    it('a mixed run lists only the rows that count under their bucket, and the expected one apart', async () => {
+      const rows = defaultDiffDetails.differences as Rec[]
+      const quiet = String(rows[0]!.primaryId ?? rows[0]!.id)
+      getGeneratedOutputDifferences.mockImplementation(simulateDifferences({
+        ...expectedRows(defaultDiffDetails, [quiet]),
+        summary: { totalDifferences: rows.length - 1 },
+      }))
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(getGeneratedOutputDifferences).toHaveBeenCalledWith(expect.objectContaining({ expected: 'exclude', includeFacets: true }), expect.any(AbortSignal))
+      expect(wrapper.find('[data-testid="run-result-no-findings"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="run-result-expected"]').text()).toContain('1 record')
+      expect(wrapper.findAll('[data-testid="diff-details-row"]').map((row) => row.text()).join(' ')).not.toContain(quiet)
+    })
+
+    it('a run with no expected rows shows no Expected group', async () => {
+      const wrapper = mount(ReconciliationRunResultPage)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="run-result-expected"]').exists()).toBe(false)
     })
 
     it('a group with no records is left out beside one that has them', async () => {

@@ -10583,6 +10583,11 @@ export interface components {
              *                         acknowledged, or empty / all for every record.
              */
             state?: string;
+            /**
+             * @description DAR-BE-427: exclude (only the differences that count), only (only the expected ones, which
+             *                         stay in the result and count in nothing), or empty for every row.
+             */
+            expected?: string;
         };
         GetGeneratedOutputDifferencesResult: {
             ok?: boolean;
@@ -10605,13 +10610,18 @@ export interface components {
                 all?: number;
             };
             /**
+             * @description DAR-BE-427: the run's expected rows, which no
+             *                     other facet or total counts; with facets only.
+             */
+            expectedCount?: number;
+            /**
              * @description DAR-BE-450: audit.acknowledge.remindDays, the days an
              *                     acknowledgement keeps a record out of Open when remind is on; with facets only.
              */
             remindDays?: number;
             /**
              * @description Each row says acknowledged (true/false) and, when true,
-             *                     carries its acknowledgement {note, by: {id, label}, at, remindOn, reminded}.
+             *                     carries its acknowledgement {note, by: {id, label}, at, remindOn, reminded}, and expected (true/false; DAR-BE-427).
              */
             differences?: unknown[];
             pageIndex?: number;

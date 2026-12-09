@@ -23,6 +23,9 @@ const DIFF_SEARCH_DEBOUNCE_MS = 300
 export type RunRecordState = 'open' | 'acknowledged' | 'all'
 export const RUN_RECORD_STATES: RunRecordState[] = ['open', 'acknowledged', 'all']
 
+/** DAR-BE-427. Expected rows count in nothing: the lists leave them out ('exclude'); the Expected group lists them alone. */
+export type ExpectedFilter = 'exclude' | 'only'
+
 export interface UseRunResultDifferencesDeps {
   outputFileName: ComputedRef<string>
   onLoadError: (message: string) => void
@@ -59,6 +62,9 @@ export interface UseRunResultDifferences {
   remindDays: Ref<number>
   /** A save or un-acknowledge, shown at once: the row and the counts move; the list keeps the row until the next read. */
   setRecordAcknowledgement: (recordId: string, acknowledgement: RunRecordAcknowledgement | null) => void
+  /** DAR-BE-427. Which rows the list asks for, and the run's expected rows (0 from an older backend: no Expected group). */
+  expectedFilter: Ref<ExpectedFilter>
+  expectedCount: Ref<number>
 }
 
 export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseRunResultDifferences {
@@ -80,6 +86,8 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   const recordStateCounts = ref<RunRecordStateCounts | null>(null)
   // The setting's default (settings-catalog.json) until the first read with facets says otherwise.
   const remindDays = ref(5)
+  const expectedFilter = ref<ExpectedFilter>('exclude')
+  const expectedCount = ref(0)
 
   let differencesController: AbortController | null = null
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -130,6 +138,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
       serverRuleOptions.value = (response.ruleOptions ?? []).map(normalizeServerRuleOption)
       recordStateCounts.value = response.stateCounts ? { ...response.stateCounts } : null
       if (typeof response.remindDays === 'number') remindDays.value = response.remindDays
+      expectedCount.value = response.expectedCount ?? 0
     }
   }
 
@@ -165,6 +174,8 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     differencesLoading.value = false
     selectedRecordState.value = 'open'
     recordStateCounts.value = null
+    expectedFilter.value = 'exclude'
+    expectedCount.value = 0
   }
 
   function currentDifferencesQuery(pageIndex: number, includeFacets: boolean) {
@@ -177,6 +188,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
       search: diffDetailsSearch.value.trim(),
       includeFacets,
       state: selectedRecordState.value,
+      expected: expectedFilter.value,
     }
   }
 
@@ -243,7 +255,7 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
   }
 
   // Bucket / rule selection re-fetches page 0 from the server (facets are already loaded and constant).
-  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedRecordState], () => {
+  watch([selectedDiffBuckets, selectedRuleFilterKey, selectedRecordState, expectedFilter], () => {
     if (!diffControlsReady.value) return
     void loadDifferencesPage(0, false)
   }, { deep: true })
@@ -275,6 +287,8 @@ export function useRunResultDifferences(deps: UseRunResultDifferencesDeps): UseR
     recordStateCounts,
     remindDays,
     setRecordAcknowledgement,
+    expectedFilter,
+    expectedCount,
     diffDetailRows,
     selectedDiffBuckets,
     selectedRuleFilterKey,

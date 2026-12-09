@@ -105,6 +105,8 @@ export function runResultFirstPage(fileName: string) {
     includeFacets: true,
     // DAR-BE-450: the records open, as the state pills start.
     state: 'open',
+    // DAR-BE-427: the rows that count; expected rows are listed apart, under Expected.
+    expected: 'exclude',
   }
   return {
     key: `runResult.differences:${JSON.stringify(request)}`,

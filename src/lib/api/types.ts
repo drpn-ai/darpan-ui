@@ -1244,6 +1244,8 @@ export interface GetGeneratedOutputDifferencesResponse extends ApiEnvelope {
   /** DAR-BE-450: with facets; absent from an older backend, which then shows no state pills. */
   stateCounts?: RunRecordStateCounts
   remindDays?: number
+  /** DAR-BE-427: the run's expected rows, which no other facet or total counts; absent from an older backend. */
+  expectedCount?: number
   differences?: GeneratedOutputDifferenceRow[]
   pageIndex?: number
   pageSize?: number

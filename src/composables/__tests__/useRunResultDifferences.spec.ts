@@ -132,6 +132,31 @@ describe('useRunResultDifferences', () => {
     expect(differences.recordStateCounts.value).toEqual({ open: 3, acknowledged: 1, all: 4 })
   })
 
+  // DAR-BE-427 (Aditi 2026-12-09): expected rows count in nothing, so the lists leave them out; the Expected group lists them alone.
+  it('lists only the rows that count, and the expected rows alone when asked', async () => {
+    getGeneratedOutputDifferences.mockResolvedValue(serverResponse())
+    const { differences } = mountDifferences()
+    differences.applyDifferencesResponse(serverResponse({ expectedCount: 4 }), true)
+    differences.diffControlsReady.value = true
+    expect(differences.expectedCount.value).toBe(4)
+    expect(differences.expectedFilter.value).toBe('exclude')
+
+    differences.expectedFilter.value = 'only'
+    await nextTick()
+    await flushPromises()
+    expect(getGeneratedOutputDifferences).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageIndex: 0, expected: 'only', includeFacets: false }),
+      expect.any(AbortSignal),
+    )
+    expect(differences.expectedCount.value).toBe(4)
+  })
+
+  it('has no expected rows against a backend that does not tell them apart', () => {
+    const { differences } = mountDifferences()
+    differences.applyDifferencesResponse(serverResponse(), true)
+    expect(differences.expectedCount.value).toBe(0)
+  })
+
   it('shows no state pills against a backend that keeps no acknowledgements', () => {
     const { differences } = mountDifferences()
     differences.applyDifferencesResponse(serverResponse(), true)
@@ -186,6 +211,7 @@ describe('useRunResultDifferences', () => {
         search: '',
         includeFacets: false,
         state: 'open',
+        expected: 'exclude',
       },
       expect.any(AbortSignal),
     )
