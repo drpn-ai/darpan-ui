@@ -234,6 +234,15 @@ describe('runRecordCard', () => {
     ])
   })
 
+  it("reads a NetSuite order's amount as its total, never a line's amount", () => {
+    // A NetSuite query that asks the order's foreign total names it amount (DAR-UI-174's 12-03 sweep: Total dashes)
+    const card = runRecordCard(row({ recordId: 'SO2002', bucket: 'file-1', detailValue: {
+      tranId: 'SO2002', orderName: '#GOR2', statusWords: 'Sales Order : Billed', tranDate: '2026-12-02', amount: '61.50', currencyCode: 'USD',
+    } }), { file1: 'HotWax', file2: 'NetSuite', singleSided: false }, '')
+    expect(card.basics.find((fact) => fact.label === 'Order total')?.value).toBe('61.50 USD')
+    expect(card.basics.some((fact) => fact.label === 'Line total')).toBe(false)
+  })
+
   it("reads a NetSuite line's amount and its HotWax item's ship method", () => {
     const card = runRecordCard(row({ recordId: 'M1393001\u001F00001', bucket: 'file-1', detailValue: {
       tranId: 'SO2001', orderName: '#GOR1', statusWords: 'Sales Order : Pending Fulfillment', tranDate: '2026-12-01',
