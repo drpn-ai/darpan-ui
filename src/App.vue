@@ -461,6 +461,11 @@ async function runSlashCommand(row: SlashResultRow): Promise<void> {
   commandPalette.close()
   const outcome = await authStore.switchActiveTenant(row.value)
   if (outcome === 'switched') {
+    // DRP-234. A deep link's ?tenantId names the tenant just left. Left in the address, the page's
+    // next query click (or a reload) hands it to the router guard, which switches straight back.
+    if (route.query.tenantId !== undefined) {
+      void router.replace({ query: { ...route.query, tenantId: undefined }, hash: route.hash })
+    }
     showWorkflowHint(tenantSwitchNotice(row.label), { durationMs: 3000 })
     return
   }

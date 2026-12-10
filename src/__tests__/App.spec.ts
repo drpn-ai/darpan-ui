@@ -93,6 +93,7 @@ const route = vi.hoisted(() => ({
   name: 'hub',
   path: '/',
   fullPath: '/',
+  hash: '',
   query: {} as Record<string, unknown>,
   meta: {} as Record<string, unknown>,
 }))
@@ -533,6 +534,71 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(hint.text()).toContain('Now on Acme Retail. Other tabs too.')
     expect(hint.classes()).not.toContain('workflow-escape-hint--warning')
     expect(wrapper.find('.tenant-switch-banner').exists()).toBe(false)
+  })
+
+  // DRP-234. A deep link's ?tenantId names the tenant the person just left; kept, the page's next
+  // query click (or a reload) carries it into the router guard, which switches them straight back.
+  it('drops a deep link tenantId from the address after a switch, keeping the rest of the query', async () => {
+    route.path = '/audits/MONTH_CLOSE'
+    route.query = { tenantId: 'GORJANA', period: '2026-11' }
+    try {
+      const wrapper = mountApp()
+      await flushPromises()
+      await wrapper.get('.mascot-fab').trigger('click')
+      await flushPromises()
+      replace.mockClear()
+
+      wrapper.findComponent({ name: 'CommandPalette' }).vm.$emit('runSlash', {
+        id: 'slash-switch-tenant-ACME_RETAIL',
+        label: 'Acme Retail',
+        description: 'ACME_RETAIL',
+        kind: 'option',
+        commandName: 'switch-tenant',
+        value: 'ACME_RETAIL',
+      })
+      await flushPromises()
+
+      expect(replace).toHaveBeenCalledWith({ query: { period: '2026-11', tenantId: undefined }, hash: '' })
+    } finally {
+      route.path = '/'
+      route.query = {}
+    }
+  })
+
+  it('leaves the address alone when the switch is refused or the link carries no tenant', async () => {
+    route.query = { tenantId: 'GORJANA' }
+    switchActiveTenant.mockResolvedValue('refused')
+    try {
+      const wrapper = mountApp()
+      await flushPromises()
+      await wrapper.get('.mascot-fab').trigger('click')
+      await flushPromises()
+      replace.mockClear()
+      const row = {
+        id: 'slash-switch-tenant-ACME_RETAIL',
+        label: 'Acme Retail',
+        description: 'ACME_RETAIL',
+        kind: 'option',
+        commandName: 'switch-tenant',
+        value: 'ACME_RETAIL',
+      }
+
+      wrapper.findComponent({ name: 'CommandPalette' }).vm.$emit('runSlash', row)
+      await flushPromises()
+      expect(switchActiveTenant).toHaveBeenCalledTimes(1)
+      expect(replace).not.toHaveBeenCalled()
+
+      route.query = { period: '2026-11' }
+      switchActiveTenant.mockResolvedValue('switched')
+      await wrapper.get('.mascot-fab').trigger('click')
+      await flushPromises()
+      wrapper.findComponent({ name: 'CommandPalette' }).vm.$emit('runSlash', row)
+      await flushPromises()
+      expect(switchActiveTenant).toHaveBeenCalledTimes(2)
+      expect(replace).not.toHaveBeenCalled()
+    } finally {
+      route.query = {}
+    }
   })
 
   it('reports a refused company switch instead of closing on a silent no-op', async () => {
