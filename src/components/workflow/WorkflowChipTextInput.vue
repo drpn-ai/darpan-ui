@@ -240,7 +240,9 @@ defineExpose({ commitPendingValue })
   order: -1;
 }
 
-.workflow-chip-text--inline .workflow-chip-text-input {
+/* Doubled class: the popup form's own underline rule on .wizard-answer-control is as specific as one class pair,
+   and it must lose here, or the input keeps its underline under the line's. */
+.workflow-chip-text.workflow-chip-text--inline .workflow-chip-text-input {
   flex: 1 1 10rem;
   width: auto;
   min-width: 0;

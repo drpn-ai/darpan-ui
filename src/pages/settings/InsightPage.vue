@@ -1302,6 +1302,8 @@ onMounted(() => {
 
 /* DAR-UI-187: the schedule popup's two groups, set apart by space and one hairline, never boxes. */
 .script-schedule-group {
+  /* The popup's form lines its children up at the start, content-sized; a group takes the full width. */
+  width: 100%;
   display: grid;
   gap: var(--space-2);
 }
