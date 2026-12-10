@@ -253,19 +253,12 @@
           >
             <pre v-if="cell.run.error" class="script-run__out" data-testid="script-run-error">{{ errorText(cell.run.error) }}</pre>
             <template v-else>
-              <p v-if="cell.run.summary" class="script-run__summary" data-testid="script-run-summary">{{ cell.run.summary }}</p>
-              <p v-if="cell.run.nothing" class="script-run__summary">Nothing to send.</p>
-              <p v-if="cell.run.invalid" class="script-run__summary">{{ cell.run.invalid }}</p>
-              <QueryFilePreview
-                v-for="file in cell.run.files"
-                :key="file.name"
-                :file="file"
-                :show-name="false"
-                file-test-id="script-run-file"
-                row-test-id="script-run-preview-row"
-              >
-                <template #actions>
+              <div v-if="cell.run.summary || cell.run.files?.length" class="script-run__top" data-testid="script-run-top">
+                <p v-if="cell.run.summary" class="script-run__summary" data-testid="script-run-summary">{{ cell.run.summary }}</p>
+                <span class="script-run__downloads">
                   <button
+                    v-for="file in cell.run.files"
+                    :key="file.name"
                     type="button"
                     class="app-icon-action"
                     :aria-label="`Download ${file.name}`"
@@ -275,8 +268,18 @@
                   >
                     <AppIcon name="download" />
                   </button>
-                </template>
-              </QueryFilePreview>
+                </span>
+              </div>
+              <p v-if="cell.run.nothing" class="script-run__summary">Nothing to send.</p>
+              <p v-if="cell.run.invalid" class="script-run__summary">{{ cell.run.invalid }}</p>
+              <QueryFilePreview
+                v-for="file in cell.run.files"
+                :key="file.name"
+                :file="file"
+                :show-name="false"
+                file-test-id="script-run-file"
+                row-test-id="script-run-preview-row"
+              />
             </template>
             <ul v-if="cell.run.logs?.length" class="script-run__logs" data-testid="script-run-logs">
               <li v-for="(line, lineIndex) in cell.run.logs" :key="lineIndex">{{ line }}</li>
@@ -953,7 +956,9 @@ async function runDraft(): Promise<void> {
       readSpecJson: current.readSpecJson,
       scriptBody: current.scriptBody,
     })
-    addRun(out.result)
+    // A play the server turned away while busy never ran: it is a notice the next play clears, not a run.
+    if (out.result?.error?.kind === 'BUSY') runError.value = out.result.error.message
+    else addRun(out.result)
   } catch (error) {
     runError.value = errorMessage(error, 'Could not run the insight.')
   } finally {
@@ -1293,6 +1298,22 @@ onMounted(() => {
 .script-run__summary {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* The summary and each file's download share one line (Aditi 2026-12-10). */
+.script-run__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.script-run__downloads {
+  display: flex;
+  flex: none;
+  gap: var(--space-0);
+  margin-left: auto;
 }
 
 .script-run__logs {

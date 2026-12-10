@@ -1,8 +1,7 @@
 <template>
   <div class="query-file" :data-testid="fileTestId">
-    <span class="query-file__head" :class="{ 'query-file__head--actions-only': !showName }">
-      <span v-if="showName" class="query-file__name">{{ file.name }} · {{ rowsWords(file.rowCount) }}</span>
-      <slot name="actions" />
+    <span v-if="showName" class="query-file__head">
+      <span class="query-file__name">{{ file.name }} · {{ rowsWords(file.rowCount) }}</span>
     </span>
     <div class="query-file__table-wrap">
       <table class="query-file__table">
@@ -61,10 +60,6 @@ const moreRows = computed(() => (props.limit == null ? 0 : props.file.rowCount -
   justify-content: space-between;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.query-file__head--actions-only {
-  justify-content: flex-end;
 }
 
 .query-file__name,

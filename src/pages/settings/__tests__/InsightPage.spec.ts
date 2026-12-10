@@ -285,6 +285,26 @@ describe('InsightPage', () => {
     expect(cell.find('[data-testid="script-run-download"]').attributes('aria-label')).toBe('Download backorders.csv')
     expect(cell.find('[data-testid="script-run-meta"]').text()).toBe('120 units · 9 ms')
     expect(cell.text()).not.toMatch(/Run 1|latest/)
+    // The summary and the file's download share one line (Aditi 2026-12-10).
+    const top = cell.find('[data-testid="script-run-top"]')
+    expect(top.find('[data-testid="script-run-summary"]').exists()).toBe(true)
+    expect(top.find('[data-testid="script-run-download"]').exists()).toBe(true)
+  })
+
+  it('a play the server turns away as busy is a notice the next play clears, never a run', async () => {
+    runTenantQuery.mockResolvedValueOnce({ result: run({ ok: false, summary: null, files: [], error: {
+      kind: 'BUSY', message: 'The server is busy (3 reconciliation runs are waiting to start), and scripts run last. Try again in a minute.',
+    } }) })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="script-run-cell"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="script-run-error-message"]').text()).toContain('The server is busy')
+
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="script-run-cell"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="script-run-error-message"]').exists()).toBe(false)
   })
 
   it('a run draws every row of each file, not the first 20, with the count the backend gave (DAR-UI-188)', async () => {
@@ -303,8 +323,9 @@ describe('InsightPage', () => {
     expect(file!.find('[data-testid="query-file-more"]').exists()).toBe(false)
     // An empty file still downloads (its header alone).
     expect(empty!.findAll('[data-testid="script-run-preview-row"]')).toHaveLength(0)
-    expect(empty!.find('[data-testid="script-run-download"]').attributes('aria-label')).toBe('Download empty.csv')
-    await empty!.find('[data-testid="script-run-download"]').trigger('click')
+    const emptyDownload = wrapper.findAll('[data-testid="script-run-download"]')[1]!
+    expect(emptyDownload.attributes('aria-label')).toBe('Download empty.csv')
+    await emptyDownload.trigger('click')
     expect(downloadTextFile).toHaveBeenCalledWith('empty.csv', '﻿sku\r\n', 'text/csv;charset=utf-8')
   })
 
