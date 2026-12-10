@@ -92,8 +92,8 @@ export interface QueryFile {
   name: string
   columns: string[]
   rowCount: number
-  /** The first 20 rows. */
-  previewRows: unknown[][]
+  /** DAR-UI-188: every row (run#TenantQuery). A schedule preview's file carries its first rows only (outcomeFile). */
+  rows: unknown[][]
 }
 
 export interface QueryRun {
@@ -185,7 +185,8 @@ export interface SaveTenantQueryScheduleResponse {
   schedule: TenantQuerySchedule
 }
 
-/** A preview's file is a QueryFile (rowCount, the first 20 rows); a send's is the script's own file, every row in rows. */
+/** run#TenantQuerySchedule's file: a preview's carries rowCount and its first rows in previewRows; a send's is the script's
+ *  own file, every row in rows. */
 export interface QueryOutcomeFile {
   name: string
   columns?: string[] | null

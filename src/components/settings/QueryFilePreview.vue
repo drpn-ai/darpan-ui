@@ -1,6 +1,9 @@
 <template>
   <div class="query-file" :data-testid="fileTestId">
-    <span class="query-file__name">{{ file.name }} · {{ rowsWords(file.rowCount) }}</span>
+    <span class="query-file__head">
+      <span class="query-file__name">{{ file.name }} · {{ rowsWords(file.rowCount) }}</span>
+      <slot name="actions" />
+    </span>
     <div class="query-file__table-wrap">
       <table class="query-file__table">
         <thead>
@@ -18,16 +21,17 @@
 </template>
 
 <script setup lang="ts">
-// DAR-UI-138, DRP-188. One file a query made: its name and row count, the header row, and its first rows. The Result
-// step shows all the rows the backend sent (up to 20); the send preview caps them (5) and says how many more there are.
+// DAR-UI-138, DRP-188, DAR-UI-188. One file a query made: its name and row count, the header row, and its rows. The
+// Result step shows every row, in a box that scrolls; the send preview caps them (5) and says how many more there are.
 import { computed } from 'vue'
-import { cellText, rowsWords } from '../../composables/useQueryRuns'
+import { rowsWords } from '../../composables/useQueryRuns'
 import type { QueryFile } from '../../lib/api/scriptTypes'
+import { cellText } from '../../lib/csv'
 import { countLabel } from '../../lib/utils/strings'
 
 const props = withDefaults(defineProps<{
   file: QueryFile
-  /** At most this many rows, then "… N more rows". Unset: every preview row, no count. */
+  /** At most this many rows, then "… N more rows". Unset: every row, no count. */
   limit?: number
   fileTestId?: string
   rowTestId?: string
@@ -37,7 +41,7 @@ const props = withDefaults(defineProps<{
   rowTestId: 'query-file-row',
 })
 
-const shownRows = computed(() => (props.limit == null ? props.file.previewRows : props.file.previewRows.slice(0, props.limit)))
+const shownRows = computed(() => (props.limit == null ? props.file.rows : props.file.rows.slice(0, props.limit)))
 const moreRows = computed(() => (props.limit == null ? 0 : props.file.rowCount - shownRows.value.length))
 </script>
 
@@ -45,6 +49,14 @@ const moreRows = computed(() => (props.limit == null ? 0 : props.file.rowCount -
 .query-file {
   display: grid;
   gap: var(--space-0);
+  min-width: 0;
+}
+
+.query-file__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
   min-width: 0;
 }
 

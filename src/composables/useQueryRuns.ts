@@ -1,4 +1,4 @@
-// DAR-UI-138, DAR-OPS-029 U09. A query page's runs from this visit: the newest three, each with its files' preview, and
+// DAR-UI-138, DAR-OPS-029 U09. A query page's runs from this visit: the newest three, each with its files' rows, and
 // the words the Result step shows for them. Nothing here is saved; leaving the page clears them.
 import { computed, ref } from 'vue'
 import type { QueryError, QueryFile, QueryOutcomeFile, QueryRun } from '../lib/api/scriptTypes'
@@ -27,19 +27,14 @@ export function rowsWords(count: number): string {
   return countLabel(count, 'row')
 }
 
-export function cellText(value: unknown): string {
-  if (value == null) return ''
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
-}
-
-/** DRP-188. A schedule outcome's file as a QueryFile: a preview's as it came, a send's from its full rows. */
+/** DRP-188. A schedule outcome's file as a QueryFile: a preview's first rows as they came, a send's full rows. */
 export function outcomeFile(file: QueryOutcomeFile): QueryFile {
-  const rows = file.rows ?? []
+  const rows = file.previewRows ?? file.rows ?? []
   return {
     name: file.name,
     columns: file.columns ?? [],
-    rowCount: file.rowCount ?? rows.length,
-    previewRows: file.previewRows ?? rows.slice(0, 20),
+    rowCount: file.rowCount ?? file.rows?.length ?? rows.length,
+    rows,
   }
 }
 

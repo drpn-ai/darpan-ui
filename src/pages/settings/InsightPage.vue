@@ -266,7 +266,20 @@
                 :file="file"
                 file-test-id="script-run-file"
                 row-test-id="script-run-preview-row"
-              />
+              >
+                <template #actions>
+                  <button
+                    type="button"
+                    class="app-icon-action"
+                    :aria-label="`Download ${file.name}`"
+                    :title="`Download ${file.name}`"
+                    data-testid="script-run-download"
+                    @click="downloadFile(file)"
+                  >
+                    <AppIcon name="download" />
+                  </button>
+                </template>
+              </QueryFilePreview>
             </template>
             <ul v-if="cell.run.logs?.length" class="script-run__logs" data-testid="script-run-logs">
               <li v-for="(line, lineIndex) in cell.run.logs" :key="lineIndex">{{ line }}</li>
@@ -521,6 +534,8 @@
 // its schedule together; the popups and the toggle only change this page until then. DAR-OPS-029 U09: the ask box
 // (useQueryAsk), this visit's runs (useQueryRuns) and the schedule (useQuerySchedule) live in their own composables.
 // DRP-188: the schedule's send preview shows each file the way Result does (QueryFilePreview), capped at 5 rows.
+// DAR-UI-188: a run shows every row of each file, and each file downloads as the CSV a send would attach, from the rows
+// already here (no second run).
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import QueryDataPopup from '../../components/settings/QueryDataPopup.vue'
@@ -547,7 +562,8 @@ import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
 import { automations as automationList, chatSpaceNames, tenantMembers, tenantQueries } from '../../lib/api/queries'
 import { cachedRead, readQueryOnce } from '../../lib/api/readCache'
-import type { QueryScheduleOutcome, TenantQuery } from '../../lib/api/scriptTypes'
+import { toCsv } from '../../lib/csv'
+import type { QueryFile, QueryScheduleOutcome, TenantQuery } from '../../lib/api/scriptTypes'
 import type { TenantChatSpace, TenantMember } from '../../lib/api/types'
 import {
   MAX_INPUTS,
@@ -561,6 +577,7 @@ import {
 } from '../../lib/queryRead'
 import { RECIPIENT_SEPARATORS, inWeekOrder, statusWords } from '../../lib/scriptDeployment'
 import { formatDateTime } from '../../lib/utils/date'
+import { downloadTextFile } from '../../lib/utils/download'
 import { isEmailAddress } from '../../lib/utils/strings'
 import { hintsFor } from '../../lib/mascotHints'
 import { useAuthStore } from '../../stores/auth'
@@ -945,6 +962,11 @@ async function runDraft(): Promise<void> {
   } finally {
     running.value = false
   }
+}
+
+/** A run's file as the CSV a send would attach, from the rows already here. */
+function downloadFile(file: QueryFile): void {
+  downloadTextFile(file.name, toCsv(file.columns, file.rows), 'text/csv;charset=utf-8')
 }
 
 /** One Save: the query, then its schedule when there is one and it changed. */

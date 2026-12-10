@@ -22,6 +22,7 @@ const push = vi.hoisted(() => vi.fn())
 const replace = vi.hoisted(() => vi.fn())
 const route = vi.hoisted(() => ({ name: 'settings-tenant-script', params: { tenantScriptId: '100' } as Record<string, string> }))
 const permissions = vi.hoisted(() => ({ canEditTenantSettings: true, canScheduleQueries: true }))
+const downloadTextFile = vi.hoisted(() => vi.fn())
 const auth = vi.hoisted(() => ({ userId: 'U1' }))
 
 vi.mock('../../../lib/api/facade', () => ({
@@ -33,6 +34,7 @@ vi.mock('../../../lib/api/facade', () => ({
   agentFacade: { getAgentStatus },
   reconciliationFacade: { listAutomations },
 }))
+vi.mock('../../../lib/utils/download', () => ({ downloadTextFile }))
 vi.mock('../../../stores/permissions', () => ({
   usePermissionsStore: () => permissions,
 }))
@@ -84,7 +86,7 @@ const schedule = (over: Partial<TenantQuerySchedule> = {}): TenantQuerySchedule 
 
 const run = (over: Partial<QueryRun> = {}): QueryRun => ({
   ok: true, summary: '3 backorders', nothing: false, invalid: null, data: null,
-  files: [{ name: 'backorders.csv', columns: ['id', 'status'], rowCount: 3, previewRows: [['1', 'B'], ['3', 'B'], ['7', 'B']] }],
+  files: [{ name: 'backorders.csv', columns: ['id', 'status'], rowCount: 3, rows: [['1', 'B'], ['3', 'B'], ['7', 'B']] }],
   readCounts: { orders: 3 }, units: 120, elapsedMs: 9, logs: [], error: null, readText: 'Reads dataset DS_ORDERS, 2 fields', ...over,
 })
 
@@ -279,6 +281,78 @@ describe('InsightPage', () => {
     expect(cell.find('[data-testid="script-run-file"]').text()).toContain('backorders.csv · 3 rows')
     expect(cell.findAll('[data-testid="script-run-preview-row"]')).toHaveLength(3)
     expect(cell.find('[data-testid="script-run-meta"]').text()).toContain('read orders 3')
+  })
+
+  it('a run draws every row of each file, not the first 20, with the count the backend gave (DAR-UI-188)', async () => {
+    const rows = Array.from({ length: 45 }, (_, index) => [`SKU-${index + 1}`, index + 1])
+    runTenantQuery.mockResolvedValue({ result: run({ files: [
+      { name: 'backorders.csv', columns: ['sku', 'qty'], rowCount: 45, rows },
+      { name: 'empty.csv', columns: ['sku'], rowCount: 0, rows: [] },
+    ] }) })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    const [file, empty] = wrapper.findAll('[data-testid="script-run-file"]')
+    expect(file!.text()).toContain('backorders.csv · 45 rows')
+    const shown = file!.findAll('[data-testid="script-run-preview-row"]')
+    expect(shown).toHaveLength(45)
+    expect(shown[44]!.findAll('td').map((td) => td.text())).toEqual(['SKU-45', '45'])
+    expect(file!.find('[data-testid="query-file-more"]').exists()).toBe(false)
+    // An empty file still names itself and downloads (its header alone).
+    expect(empty!.text()).toContain('empty.csv · 0 rows')
+    expect(empty!.findAll('[data-testid="script-run-preview-row"]')).toHaveLength(0)
+    await empty!.find('[data-testid="script-run-download"]').trigger('click')
+    expect(downloadTextFile).toHaveBeenCalledWith('empty.csv', '﻿sku\r\n', 'text/csv;charset=utf-8')
+  })
+
+  it('each file of a run downloads as the CSV a send attaches, from the rows on the page, with no second run (DAR-UI-188)', async () => {
+    runTenantQuery.mockResolvedValue({ result: run({ files: [
+      { name: 'backorders.csv', columns: ['sku', 'note', 'qty'], rowCount: 2,
+        rows: [['SKU-1', '=SUM(A1)', -5], ['SKU-2', 'a, "b"', null]] },
+      { name: 'locations.csv', columns: ['location'], rowCount: 1, rows: [['LOC-1']] },
+    ] }) })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    const buttons = wrapper.findAll('[data-testid="script-run-download"]')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]!.classes()).toEqual(['app-icon-action'])
+    expect(buttons[0]!.attributes('aria-label')).toBe('Download backorders.csv')
+    expect(buttons[1]!.attributes('aria-label')).toBe('Download locations.csv')
+
+    await buttons[0]!.trigger('click')
+    expect(downloadTextFile).toHaveBeenCalledTimes(1)
+    expect(downloadTextFile).toHaveBeenCalledWith('backorders.csv',
+      '﻿sku,note,qty\r\nSKU-1,\'=SUM(A1),-5\r\nSKU-2,"a, ""b""",\r\n', 'text/csv;charset=utf-8')
+    await buttons[1]!.trigger('click')
+    expect(downloadTextFile).toHaveBeenLastCalledWith('locations.csv', '﻿location\r\nLOC-1\r\n', 'text/csv;charset=utf-8')
+    expect(runTenantQuery).toHaveBeenCalledTimes(1)
+  })
+
+  it('an older run keeps its own download after a newer run lands (DAR-UI-188)', async () => {
+    runTenantQuery
+      .mockResolvedValueOnce({ result: run({ files: [{ name: 'out.csv', columns: ['n'], rowCount: 1, rows: [[1]] }] }) })
+      .mockResolvedValueOnce({ result: run({ files: [{ name: 'out.csv', columns: ['n'], rowCount: 1, rows: [[2]] }] }) })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="script-run"]').trigger('click')
+    await flushPromises()
+    const cells = wrapper.findAll('[data-testid="script-run-cell"]')
+    await cells[1]!.find('[data-testid="script-run-download"]').trigger('click')
+    expect(downloadTextFile).toHaveBeenLastCalledWith('out.csv', '﻿n\r\n1\r\n', 'text/csv;charset=utf-8')
+    await cells[0]!.find('[data-testid="script-run-download"]').trigger('click')
+    expect(downloadTextFile).toHaveBeenLastCalledWith('out.csv', '﻿n\r\n2\r\n', 'text/csv;charset=utf-8')
+  })
+
+  it('the send preview has no download: it is not a run (DAR-UI-188)', async () => {
+    runTenantQuerySchedule.mockResolvedValue({ outcome: { status: 'PREVIEW', message: 'Preview only.', result: { summary: 'x',
+      files: [{ name: 'out.csv', columns: ['n'], rowCount: 1, previewRows: [[1]] }] } } })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-preview"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="script-preview-file"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="script-run-download"]').exists()).toBe(false)
   })
 
   it('names the field when the read fails', async () => {
