@@ -3,13 +3,10 @@
 import { computed, ref } from 'vue'
 import type { QueryError, QueryFile, QueryOutcomeFile, QueryRun } from '../lib/api/scriptTypes'
 import { statusWords } from '../lib/scriptDeployment'
-import { formatClockTime } from '../lib/utils/date'
 import { countLabel } from '../lib/utils/strings'
 
 export interface QueryRunCell {
   n: number
-  label: string
-  time: string
   run: QueryRun
   meta: string
 }
@@ -38,13 +35,11 @@ export function outcomeFile(file: QueryOutcomeFile): QueryFile {
   }
 }
 
-/** "120 units · 9 ms · read orders 3": what the run cost and what it read. */
+/** "120 units · 9 ms": what the run cost. */
 export function runMeta(run: QueryRun): string {
-  const reads = Object.entries(run.readCounts ?? {}).map(([name, count]) => `read ${name} ${count.toLocaleString()}`)
   return [
     ...(run.units != null ? [`${run.units.toLocaleString()} units`] : []),
     ...(run.elapsedMs != null ? [`${run.elapsedMs} ms`] : []),
-    ...reads,
   ].join(' · ')
 }
 
@@ -54,17 +49,10 @@ export function useQueryRuns() {
   /** The line the newest run's script error names, for the gutter. */
   const errorLine = computed(() => runs.value[0]?.run.error?.line ?? null)
 
-  function addRun(label: string, run: QueryRun): void {
+  function addRun(run: QueryRun): void {
     runCount += 1
-    runs.value = [
-      { n: runCount, label, time: formatClockTime(new Date()), run, meta: runMeta(run) },
-      ...runs.value,
-    ].slice(0, MAX_RUNS)
+    runs.value = [{ n: runCount, run, meta: runMeta(run) }, ...runs.value].slice(0, MAX_RUNS)
   }
 
-  function nextRunLabel(): string {
-    return `Run ${runCount + 1}`
-  }
-
-  return { runs, errorLine, addRun, nextRunLabel }
+  return { runs, errorLine, addRun }
 }

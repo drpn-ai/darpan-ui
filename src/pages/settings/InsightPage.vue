@@ -251,10 +251,6 @@
             :class="{ 'script-run--failed': Boolean(cell.run.error), 'script-run--latest': index === 0 }"
             data-testid="script-run-cell"
           >
-            <span class="script-run__head">
-              <span>{{ cell.label }}<template v-if="index === 0"> · latest</template></span>
-              <span>{{ cell.time }}</span>
-            </span>
             <pre v-if="cell.run.error" class="script-run__out" data-testid="script-run-error">{{ errorText(cell.run.error) }}</pre>
             <template v-else>
               <p v-if="cell.run.summary" class="script-run__summary" data-testid="script-run-summary">{{ cell.run.summary }}</p>
@@ -264,6 +260,7 @@
                 v-for="file in cell.run.files"
                 :key="file.name"
                 :file="file"
+                :show-name="false"
                 file-test-id="script-run-file"
                 row-test-id="script-run-preview-row"
               >
@@ -678,7 +675,7 @@ const popupError = ref('')
 const preview = ref<QueryScheduleOutcome | null>(null)
 const previewFiles = computed(() => (preview.value?.result?.files ?? []).map(outcomeFile))
 
-const { runs, errorLine, addRun, nextRunLabel } = useQueryRuns()
+const { runs, errorLine, addRun } = useQueryRuns()
 const {
   savedSchedule, schedule, scheduleForm, formReady, isOwner, chatSpaceOptions, auditOptions, automationOptions, scheduleText,
   sendsToText, lastRunFailed, lastRunText, adopt: adoptSchedule, fillForm, stageForm, setActive,
@@ -956,7 +953,7 @@ async function runDraft(): Promise<void> {
       readSpecJson: current.readSpecJson,
       scriptBody: current.scriptBody,
     })
-    addRun(nextRunLabel(), out.result)
+    addRun(out.result)
   } catch (error) {
     runError.value = errorMessage(error, 'Could not run the insight.')
   } finally {

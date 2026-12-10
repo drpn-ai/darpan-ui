@@ -271,16 +271,20 @@ describe('InsightPage', () => {
     expect(wrapper.find('[data-testid="script-read-add"]').attributes('disabled')).toBeDefined()
   })
 
-  it('runs the draft and shows each file with its row count and a preview', async () => {
+  it('runs the draft and shows its summary, each file as a table with a download, and what it cost', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-run"]').trigger('click')
     await flushPromises()
     expect(runTenantQuery).toHaveBeenCalledWith({ tenantQueryId: '100', readSpecJson: READ, scriptBody: "{'summary': 'x'}" })
     const cell = wrapper.find('[data-testid="script-run-cell"]')
     expect(cell.find('[data-testid="script-run-summary"]').text()).toBe('3 backorders')
-    expect(cell.find('[data-testid="script-run-file"]').text()).toContain('backorders.csv · 3 rows')
+    // A run cell is its summary, its tables and what it cost: no run number, clock time, file name or read counts.
+    expect(cell.find('[data-testid="script-run-file"]').text()).not.toContain('backorders.csv')
+    expect(cell.find('[data-testid="script-run-file"]').text()).not.toContain('3 rows')
     expect(cell.findAll('[data-testid="script-run-preview-row"]')).toHaveLength(3)
-    expect(cell.find('[data-testid="script-run-meta"]').text()).toContain('read orders 3')
+    expect(cell.find('[data-testid="script-run-download"]').attributes('aria-label')).toBe('Download backorders.csv')
+    expect(cell.find('[data-testid="script-run-meta"]').text()).toBe('120 units · 9 ms')
+    expect(cell.text()).not.toMatch(/Run 1|latest/)
   })
 
   it('a run draws every row of each file, not the first 20, with the count the backend gave (DAR-UI-188)', async () => {
@@ -293,14 +297,13 @@ describe('InsightPage', () => {
     await wrapper.find('[data-testid="script-run"]').trigger('click')
     await flushPromises()
     const [file, empty] = wrapper.findAll('[data-testid="script-run-file"]')
-    expect(file!.text()).toContain('backorders.csv · 45 rows')
     const shown = file!.findAll('[data-testid="script-run-preview-row"]')
     expect(shown).toHaveLength(45)
     expect(shown[44]!.findAll('td').map((td) => td.text())).toEqual(['SKU-45', '45'])
     expect(file!.find('[data-testid="query-file-more"]').exists()).toBe(false)
-    // An empty file still names itself and downloads (its header alone).
-    expect(empty!.text()).toContain('empty.csv · 0 rows')
+    // An empty file still downloads (its header alone).
     expect(empty!.findAll('[data-testid="script-run-preview-row"]')).toHaveLength(0)
+    expect(empty!.find('[data-testid="script-run-download"]').attributes('aria-label')).toBe('Download empty.csv')
     await empty!.find('[data-testid="script-run-download"]').trigger('click')
     expect(downloadTextFile).toHaveBeenCalledWith('empty.csv', '﻿sku\r\n', 'text/csv;charset=utf-8')
   })

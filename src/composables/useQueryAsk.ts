@@ -18,7 +18,7 @@ export interface QueryAskOptions {
   /** True while anything else on the page is busy; the ask waits for it. */
   isBusy: () => boolean
   /** The agent's run, shown with this visit's runs. */
-  onRun: (label: string, run: QueryRun) => void
+  onRun: (run: QueryRun) => void
   /** The page's run error: cleared as the question goes, set when it fails. */
   setError: (message: string) => void
 }
@@ -53,7 +53,7 @@ export function useQueryAsk(options: QueryAskOptions) {
         current.scriptBody = proposed.proposal.scriptBody
         if (!current.queryName.trim() && proposed.proposal.queryName) current.queryName = proposed.proposal.queryName
         if (!current.description && proposed.proposal.description) current.description = proposed.proposal.description
-        options.onRun("Agent's run", proposed.preview)
+        options.onRun(proposed.preview)
         askText.value = ''
       }
     } catch (error) {
