@@ -15491,7 +15491,7 @@ export interface components {
             ok?: boolean;
             messages?: string[];
             errors?: string[];
-            /** @description {ok, summary, files: [{name, columns, rowCount, previewRows}], data, nothing, invalid, readCounts, units, elapsedMs, logs, error, readText} */
+            /** @description {ok, summary, files: [{name, columns, rowCount, rows}] (every row, DAR-UI-188), data, nothing, invalid, readCounts, units, elapsedMs, logs, error, readText} */
             result?: {
                 [key: string]: unknown;
             };
