@@ -94,7 +94,7 @@ export function automationWindowUsesCustomRange(windowTypeEnumId: string | undef
 
 export function buildDefaultAutomationName(savedRunName: string): string {
   const trimmedName = savedRunName.trim()
-  return trimmedName ? `${trimmedName} Automation` : 'New Automation'
+  return trimmedName ? `${trimmedName} Routine` : 'New Routine'
 }
 
 function resolveSavedRunSide(savedRun: SavedRunSummary, fileSide: ReconciliationAutomationFileSide): SavedRunSystemOption | null {

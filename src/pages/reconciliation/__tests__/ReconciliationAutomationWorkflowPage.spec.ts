@@ -5,7 +5,7 @@ import { ApiCallError } from '../../../lib/api/client'
 const push = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const route = vi.hoisted(() => ({
   name: 'reconciliation-automation-create',
-  fullPath: '/reconciliation/automations/create',
+  fullPath: '/routines/new',
   params: {} as Record<string, string>,
 }))
 const listAutomationSourceOptions = vi.hoisted(() => vi.fn())
@@ -227,7 +227,7 @@ function scheduleFieldLabels(wrapper: ReturnType<typeof mount>): string[] {
 describe('ReconciliationAutomationWorkflowPage', () => {
   beforeEach(() => {
     route.name = 'reconciliation-automation-create'
-    route.fullPath = '/reconciliation/automations/create'
+    route.fullPath = '/routines/new'
     route.params = {}
     push.mockClear()
     getAutomation.mockReset()
@@ -262,11 +262,11 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     listSlackChannels.mockResolvedValue({ ok: true, channels: [] })
   })
 
-  it('starts with a single branch decision and routes new-reconciliation automation to the create flow', async () => {
+  it('starts with a single branch decision and routes new-reconciliation routine to the create flow', async () => {
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('What is this automation for?')
+    expect(wrapper.text()).toContain('What is this routine for?')
     expect(wrapper.text()).toContain('Automate an existing reconciliation')
     expect(wrapper.text()).toContain('Create a new reconciliation and automate it')
 
@@ -282,7 +282,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(callArgs?.[1]).toBe('input-mode')
   })
 
-  it('routes new-reconciliation automation when the B shortcut is pressed', async () => {
+  it('routes new-reconciliation routine when the B shortcut is pressed', async () => {
     const wrapper = mount(ReconciliationAutomationWorkflowPage, { attachTo: document.body })
     await flushPromises()
 
@@ -301,22 +301,22 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     wrapper.unmount()
   })
 
-  it('resumes a newly created run at automation setup instead of the final name step', async () => {
+  it('resumes a newly created run at routine setup instead of the final name step', async () => {
     const savedRun = optionsResponse().savedRuns[0]!
     draftStoreState.automationDraftState = {
       draft: {
           intent: 'new-run',
           savedRunId: savedRun.savedRunId,
           savedRunType: savedRun.runType,
-          automationName: 'Order Sync Automation',
-          returnLabel: 'Automations',
-          returnPath: '/reconciliation/automations',
+          automationName: 'Order Sync Routine',
+          returnLabel: 'Routines',
+          returnPath: '/routines',
         },
       resumeStepId: 'input-mode',
       savedRun: savedRun,
     }
 
-    window.history.replaceState({}, '', '/reconciliation/automation/create')
+    window.history.replaceState({}, '', '/routines/new')
 
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
@@ -325,7 +325,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.find('[data-testid="automation-saved-run-select"]').exists()).toBe(false)
     expect(wrapper.find('.wizard-back').exists()).toBe(false)
     expect(wrapper.get('.wizard-progress').attributes('aria-valuenow')).toBe('12.5')
-    expect(wrapper.text()).not.toContain('What should this automation be called?')
+    expect(wrapper.text()).not.toContain('What should this routine be called?')
     expect(wrapper.find('[data-testid="automation-input-mode-choice-AUT_IN_SFTP_FILES"]').exists()).toBe(true)
   })
 
@@ -337,7 +337,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
     // Asked, not inferred away: the run being automated is the fact the rest of the wizard is
     // about, so a single-run tenant sees it answered rather than never asked.
-    expect(wrapper.text()).toContain('Which saved run should this automation use?')
+    expect(wrapper.text()).toContain('Which saved run should this routine use?')
     expect(wrapper.get('[data-testid="automation-saved-run-select"]').text()).toContain('Order Sync')
 
     await wrapper.get('[data-testid="wizard-next"]').trigger('click')
@@ -346,7 +346,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
   })
 
   // DAR-BE-421 (Aditi 2026-12-09): a new automation is built on a rule-set run only; mapping runs are retired.
-  it('never offers a mapping run to a new automation, even if one reaches the options', async () => {
+  it('never offers a mapping run to a new routine, even if one reaches the options', async () => {
     const options = optionsResponse()
     listAutomationSourceOptions.mockResolvedValue({
       ...options,
@@ -363,9 +363,9 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(select.text()).not.toContain('Legacy Mapping')
   })
 
-  it('asks for the edited automation own options, so one still on a mapping keeps its run', async () => {
+  it('asks for the edited routine own options, so one still on a mapping keeps its run', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_MAPPED'
+    route.fullPath = '/routines/edit/AUT_MAPPED'
     route.params = { automationId: 'AUT_MAPPED' }
     const options = optionsResponse()
     const mappingRun = { ...options.savedRuns[0]!, savedRunId: 'MAP_LEGACY', runName: 'Legacy Mapping', runType: 'mapping' }
@@ -401,13 +401,13 @@ describe('ReconciliationAutomationWorkflowPage', () => {
         intent: 'existing-run',
         savedRunId: savedRun.savedRunId,
         savedRunType: savedRun.runType,
-        returnLabel: 'Automations',
-        returnPath: '/reconciliation/automations',
+        returnLabel: 'Routines',
+        returnPath: '/routines',
       },
       resumeStepId: 'input-mode',
       savedRun: savedRun,
     }
-    window.history.replaceState({}, '', '/reconciliation/automation/create')
+    window.history.replaceState({}, '', '/routines/new')
 
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
@@ -428,15 +428,15 @@ describe('ReconciliationAutomationWorkflowPage', () => {
           intent: 'new-run',
           savedRunId: savedRun.savedRunId,
           savedRunType: savedRun.runType,
-          automationName: 'API Order Sync Automation',
-          returnLabel: 'Automations',
-          returnPath: '/reconciliation/automations',
+          automationName: 'API Order Sync Routine',
+          returnLabel: 'Routines',
+          returnPath: '/routines',
         },
       resumeStepId: 'input-mode',
       savedRun: savedRun,
     }
 
-    window.history.replaceState({}, '', '/reconciliation/automation/create')
+    window.history.replaceState({}, '', '/routines/new')
 
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
@@ -460,16 +460,16 @@ describe('ReconciliationAutomationWorkflowPage', () => {
           intent: 'new-run',
           savedRunId: savedRun.savedRunId,
           savedRunType: savedRun.runType,
-          automationName: 'API Order Sync Automation',
+          automationName: 'API Order Sync Routine',
           inputModeEnumId: 'AUT_IN_API_RANGE',
-          returnLabel: 'Automations',
-          returnPath: '/reconciliation/automations',
+          returnLabel: 'Routines',
+          returnPath: '/routines',
         },
       resumeStepId: 'file1-api',
       savedRun: null,
     }
 
-    window.history.replaceState({}, '', '/reconciliation/automation/create')
+    window.history.replaceState({}, '', '/routines/new')
 
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
@@ -506,7 +506,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.find('[data-testid="automation-file1-sftp-select"]').exists()).toBe(false)
   })
 
-  it('saves an existing-run SFTP automation without showing or sending API date-window fields', async () => {
+  it('saves an existing-run SFTP routine without showing or sending API date-window fields', async () => {
     listAutomationSourceOptions.mockResolvedValue({
       ...optionsResponse(),
       savedRuns: [
@@ -540,7 +540,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
     expect(wrapper.text()).not.toContain('date window')
 
-    expect(wrapper.text()).toContain('When should Darpan run this automation?')
+    expect(wrapper.text()).toContain('When should Darpan run this routine?')
     expect(wrapper.text()).not.toContain('Generated cron')
     expect(wrapper.find('[data-testid="automation-schedule-cron-input"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Manual')
@@ -596,7 +596,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     }, expect.any(AbortSignal))
   })
 
-  it('saves an existing-run API automation with endpoint and date-window fields', async () => {
+  it('saves an existing-run API routine with endpoint and date-window fields', async () => {
     listAutomationSourceOptions.mockResolvedValue({
       ...optionsResponseWithMultipleApiSources(),
       savedRuns: [
@@ -666,9 +666,9 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     ])
   })
 
-  it('opens the current automation in a single-page edit workflow', async () => {
+  it('opens the current routine in a single-page edit workflow', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -713,8 +713,8 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.find('.workflow-page--edit').exists()).toBe(true)
     expect(wrapper.find('.wizard-progress').exists()).toBe(false)
     expect(wrapper.get('form').classes()).toContain('workflow-form--edit-single-page')
-    expect(wrapper.text()).toContain('Update the automation setup.')
-    expect(wrapper.text()).not.toContain('What should this automation be called?')
+    expect(wrapper.text()).toContain('Update the routine setup.')
+    expect(wrapper.text()).not.toContain('What should this routine be called?')
     expect((wrapper.get('input[name="automationName"]').element as HTMLInputElement).value).toBe('Daily order sync')
     const primaryFields = wrapper.get('[data-testid="automation-edit-primary-fields"]')
     expect(primaryFields.find('[data-testid="automation-edit-active-field"]').exists()).toBe(false)
@@ -748,7 +748,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.get('[data-testid="automation-schedule-timezone"]').element.tagName).toBe('BUTTON')
     expect(wrapper.get('[data-testid="automation-schedule-timezone"]').text()).toContain('UTC')
     expect(wrapper.find('[data-testid="cancel-automation-edit"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="save-automation"]').attributes('aria-label')).toBe('Save Automation')
+    expect(wrapper.get('[data-testid="save-automation"]').attributes('aria-label')).toBe('Save Routine')
     expect(wrapper.get('[data-testid="save-automation"]').attributes('disabled')).toBeUndefined()
     await chooseWorkflowOption(wrapper, 'automation-edit-active', 'inactive')
     expect(wrapper.get('[data-testid="automation-edit-active"]').text()).toBe('Inactive')
@@ -773,7 +773,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
   })
 
   // DRP-155: Save stayed disabled for a database-sourced automation because it wanted a remote on both sides.
-  it('edits and saves an automation with a database side', async () => {
+  it('edits and saves a routine with a database side', async () => {
     const dbRun = {
       ...optionsResponse().savedRuns[0],
       defaultFile1SystemEnumId: 'DATABASE',
@@ -784,7 +784,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     }
     listAutomationSourceOptions.mockResolvedValue({ ...optionsResponse(), savedRuns: [dbRun] })
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_DB_SYNC'
+    route.fullPath = '/routines/edit/AUT_DB_SYNC'
     route.params = { automationId: 'AUT_DB_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -823,7 +823,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   it('pairs date window with count on the edit form and hides count for a window type that does not need it', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -879,7 +879,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   function editWithWindow(relativeWindowTypeEnumId: string, relativeWindowCount?: number, stored: Record<string, unknown> = {}) {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -918,7 +918,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   // S06 F-A4: the backend refuses the retired state window. An automation still holding one opens
   // with the window blank, so it is re-picked rather than silently saved back.
-  it('opens an automation stored with the retired state window with no window chosen', async () => {
+  it('opens a routine stored with the retired state window with no window chosen', async () => {
     editWithWindow('AUT_WIN_STATE')
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
     await flushPromises()
@@ -937,9 +937,9 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   // An automation keeps its own filter copy; only sync#Automation changes it (DAR-BE-338). A save
   // that sent filters back would overwrite that copy, so the payload never carries the key.
-  it('never sends exclusion filters on save, even when the loaded automation has them', async () => {
+  it('never sends exclusion filters on save, even when the loaded routine has them', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     const excludeFilters = [{ fieldExpression: 'salesChannelEnumId', operator: 'EXCLUDE_IN', values: ['POS_SALES_CHANNEL'] }]
     getAutomation.mockResolvedValue({
@@ -1012,7 +1012,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.text()).toContain('No notifications')
 
     await chooseCard(wrapper, 'automation-chat-space-default')
-    expect(wrapper.text()).toContain('What should this automation be called?')
+    expect(wrapper.text()).toContain('What should this routine be called?')
 
     await wrapper.get('input[name="automationName"]').setValue('Daily order sync')
     await wrapper.get('[data-testid="create-automation"]').trigger('click')
@@ -1074,7 +1074,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.find('[data-testid="add-chat-space"]').exists()).toBe(false)
     expect(isModalOpen.value).toBe(false)
     // Esc put the popup away, not the wizard behind it: like Done, it carries on with the new space.
-    expect(wrapper.text()).toContain('What should this automation be called?')
+    expect(wrapper.text()).toContain('What should this routine be called?')
   })
 
   it('adds a Slack space through the shared Add space flow and comes back with it selected', async () => {
@@ -1119,7 +1119,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="add-chat-space"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('What should this automation be called?')
+    expect(wrapper.text()).toContain('What should this routine be called?')
     await wrapper.get('input[name="automationName"]').setValue('Daily order sync')
     await wrapper.get('[data-testid="create-automation"]').trigger('click')
     await flushPromises()
@@ -1143,7 +1143,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     expect(wrapper.find('[data-testid="add-chat-space-connect-oauth"]').exists()).toBe(false)
   })
 
-  it('adds a Google Chat space before the automation is saved, and keeps it on a cancelled flow', async () => {
+  it('adds a Google Chat space before the routine is saved, and keeps it on a cancelled flow', async () => {
     saveTenantChatSpace.mockResolvedValue({
       ok: true,
       messages: [],
@@ -1185,11 +1185,11 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="add-chat-space"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Where should Darpan send notifications for this automation?')
+    expect(wrapper.text()).toContain('Where should Darpan send notifications for this routine?')
     expect(saveTenantChatSpace).not.toHaveBeenCalled()
   })
 
-  it('shows the real chat-space error in the flow and saves no automation', async () => {
+  it('shows the real chat-space error in the flow and saves no routine', async () => {
     saveTenantChatSpace.mockRejectedValue(new ApiCallError("Chat space name 'Ops Alerts' already exists.", 400))
 
     const wrapper = mount(ReconciliationAutomationWorkflowPage)
@@ -1198,11 +1198,11 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     await addGoogleChatSpace(wrapper)
 
     expect(wrapper.get('[data-testid="add-chat-space"]').text()).toContain("Chat space name 'Ops Alerts' already exists.")
-    expect(wrapper.text()).not.toContain('The automation setup slipped through our fingers.')
+    expect(wrapper.text()).not.toContain('The routine setup slipped through our fingers.')
     expect(saveAutomation).not.toHaveBeenCalled()
   })
 
-  it('shows a visible note when chat-space options fail to load, without blocking automation setup', async () => {
+  it('shows a visible note when chat-space options fail to load, without blocking routine setup', async () => {
     getUserNotificationDefault.mockRejectedValue(new Error('network down'))
     listTenantChatSpaces.mockRejectedValue(new Error('network down'))
 
@@ -1216,7 +1216,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   it('shows the same chat-space load note on the edit surface', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -1265,7 +1265,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   it('edit mode shows and clears the linked space', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -1322,7 +1322,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   it('shows an inactive note only when the linked chat space id is present and inactive', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -1372,7 +1372,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
   it('shows no inactive note when no chat space is linked, even if chatSpaceActive is false', async () => {
     route.name = 'reconciliation-automation-edit'
-    route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+    route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
     route.params = { automationId: 'AUT_ORDER_SYNC' }
     getAutomation.mockResolvedValue({
       ok: true,
@@ -1463,7 +1463,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
     async function mountEdit(timezone: string | undefined): Promise<ReturnType<typeof mount>> {
       route.name = 'reconciliation-automation-edit'
-      route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+      route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
       route.params = { automationId: 'AUT_ORDER_SYNC' }
       getAutomation.mockResolvedValue(editAutomationResponse(timezone))
       const wrapper = mount(ReconciliationAutomationWorkflowPage)
@@ -1471,14 +1471,14 @@ describe('ReconciliationAutomationWorkflowPage', () => {
       return wrapper
     }
 
-    it('shows the tenant timezone when the automation has not pinned one', async () => {
+    it('shows the tenant timezone when the routine has not pinned one', async () => {
       authStoreState.sessionInfo = { tenantTimeZone: 'Asia/Kolkata' }
       const wrapper = await mountEdit(undefined)
 
       expect(wrapper.get('[data-testid="automation-schedule-timezone"]').text()).toBe('Asia/Kolkata')
     })
 
-    it('keeps the timezone the automation was saved with, ignoring the tenant', async () => {
+    it('keeps the timezone the routine was saved with, ignoring the tenant', async () => {
       authStoreState.sessionInfo = { tenantTimeZone: 'Asia/Kolkata' }
       const wrapper = await mountEdit('America/New_York')
 
@@ -1503,7 +1503,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
       expect(wrapper.get('[data-testid="automation-schedule-timezone"]').text()).toBe('UTC')
     })
 
-    it('sends the tenant timezone with the saved automation', async () => {
+    it('sends the tenant timezone with the saved routine', async () => {
       authStoreState.sessionInfo = { tenantTimeZone: 'Asia/Kolkata' }
       saveAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: { automationId: 'AUT_ORDER_SYNC' } })
       const wrapper = await mountEdit(undefined)
@@ -1520,7 +1520,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     // Pinning the saved zone stops a schedule MOVING on its own; it must not also make a wrong
     // zone permanent. An automation saved before the tenant zone was set reads UTC forever, and
     // re-saving rewrote UTC because a non-empty stored value always won the fallback chain.
-    it('lets an operator correct the timezone the automation was saved with', async () => {
+    it('lets an operator correct the timezone the routine was saved with', async () => {
       authStoreState.sessionInfo = { tenantTimeZone: 'America/Los_Angeles' }
       saveAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: { automationId: 'AUT_ORDER_SYNC' } })
       const wrapper = await mountEdit('UTC')
@@ -1559,7 +1559,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
   describe('custom date window days are the schedule zone\'s days', () => {
     async function mountCustomWindow(timezone: string, start: string, end: string): Promise<ReturnType<typeof mount>> {
       route.name = 'reconciliation-automation-edit'
-      route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+      route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
       route.params = { automationId: 'AUT_ORDER_SYNC' }
       getAutomation.mockResolvedValue({
         ok: true,
@@ -1646,7 +1646,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     )
   })
 
-  describe('syncing an automation with its saved run', () => {
+  describe('syncing a routine with its saved run', () => {
     function editResponse(syncStatus: Record<string, unknown>) {
       return {
         ok: true,
@@ -1696,7 +1696,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
 
     async function mountEditWithSyncStatus(syncStatus: Record<string, unknown>): Promise<ReturnType<typeof mount>> {
       route.name = 'reconciliation-automation-edit'
-      route.fullPath = '/reconciliation/automations/edit/AUT_ORDER_SYNC'
+      route.fullPath = '/routines/edit/AUT_ORDER_SYNC'
       route.params = { automationId: 'AUT_ORDER_SYNC' }
       getAutomation.mockResolvedValue(editResponse(syncStatus))
       const wrapper = mount(ReconciliationAutomationWorkflowPage)
@@ -1715,9 +1715,9 @@ describe('ReconciliationAutomationWorkflowPage', () => {
       expect(raised).toBeDefined()
       // The prompt asks; the body answers "what state am I in, and what does yes do". The title
       // above them already names the condition, so the body no longer repeats it.
-      expect(raised?.prompt).toBe('Sync this automation with its run?')
+      expect(raised?.prompt).toBe('Sync this routine with its run?')
       expect(raised?.body).toContain('runs the setup it was built with')
-      expect(raised?.body).toContain('replaces this automation’s source setup and filters')
+      expect(raised?.body).toContain('replaces this routine’s source setup and filters')
       // RAISED, NOT OPENED. Drift found on load announces itself through the burst and the held
       // posture; the bubble waits to be hovered or clicked. Only the Sync BUTTON opens it, because
       // there the operator asked a question and is owed the answer — see the in-sync test below.
@@ -1764,7 +1764,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
       expect(raised?.actions).toEqual([])
     })
 
-    it('still double-checks when Sync is pressed on an automation that has not drifted', async () => {
+    it('still double-checks when Sync is pressed on a routine that has not drifted', async () => {
       // syncWarnings() drops the drift warning when nothing drifted, so without an on-demand
       // confirm the button would open an empty popup and read as broken.
       const wrapper = await mountEditWithSyncStatus(inSync)
@@ -1799,7 +1799,7 @@ describe('ReconciliationAutomationWorkflowPage', () => {
       ]
       listAutomationSourceOptions.mockResolvedValue(twoRuns)
       route.name = 'reconciliation-automation-create'
-      route.fullPath = '/reconciliation/automations/create'
+      route.fullPath = '/routines/new'
       route.params = {}
       const wrapper = mount(ReconciliationAutomationWorkflowPage)
       await flushPromises()

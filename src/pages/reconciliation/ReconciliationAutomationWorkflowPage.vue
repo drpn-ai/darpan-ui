@@ -1,7 +1,7 @@
 <template>
   <WorkflowPage
     :progress-percent="progressPercent"
-    aria-label="Automation setup progress"
+    aria-label="Routine setup progress"
     center-stage
     :edit-surface="isEditMode"
   >
@@ -36,7 +36,7 @@
         data-testid="automation-edit-primary-fields"
       >
         <label class="wizard-input-shell">
-          <span class="workflow-context-label">Automation Name</span>
+          <span class="workflow-context-label">Routine Name</span>
           <input
             v-model="automationName"
             name="automationName"
@@ -542,7 +542,7 @@ const {
 const shouldAskInputMode = computed(() => !effectiveInputModeEnumId.value)
 const routeAutomationId = computed(() => (typeof route.params.automationId === 'string' ? route.params.automationId.trim() : ''))
 const isEditMode = computed(() => Boolean(routeAutomationId.value || automationId.value))
-const savePrimaryLabel = computed(() => (isEditMode.value ? 'Save Automation' : 'Create Automation'))
+const savePrimaryLabel = computed(() => (isEditMode.value ? 'Save Routine' : 'Create Routine'))
 const savePrimaryTestId = computed(() => (isEditMode.value ? 'save-automation' : 'create-automation'))
 const isNewRunAutomationSetup = computed(() => intent.value === 'new-run' && Boolean(selectedSavedRunId.value))
 
@@ -639,7 +639,7 @@ const fieldsDisabled = computed(() => saving.value || loadingOptions.value)
 const isChoiceOnlyStep = computed(() => isChoiceStep.value && !isSaveStep.value)
 const showPrimaryAction = computed(() => isEditMode.value || !isChoiceOnlyStep.value)
 const progressPercent = computed(() => ((Math.max(1, currentStepIndex.value + 1) / steps.value.length) * 100).toFixed(2))
-const workflowQuestion = computed(() => (isEditMode.value ? 'Update the automation setup.' : currentQuestion.value))
+const workflowQuestion = computed(() => (isEditMode.value ? 'Update the routine setup.' : currentQuestion.value))
 const submitDisabled = computed(() => (
   isEditMode.value || isSaveStep.value
     ? !canSave.value || saving.value || loadingOptions.value
@@ -775,11 +775,11 @@ const currentQuestion = computed(() => {
   const runName = selectedSavedRun.value?.runName || 'this run'
   switch (currentStep.value.id) {
     case 'purpose':
-      return 'What is this automation for?'
+      return 'What is this routine for?'
     case 'saved-run':
-      return 'Which saved run should this automation use?'
+      return 'Which saved run should this routine use?'
     case 'automation-name':
-      return 'What should this automation be called?'
+      return 'What should this routine be called?'
     case 'input-mode':
       return `How will Darpan get source data for ${runName}?`
     case 'file1-sftp':
@@ -797,9 +797,9 @@ const currentQuestion = computed(() => {
     case 'date-window':
       return 'How far back should each scheduled run reconcile?'
     case 'schedule':
-      return 'When should Darpan run this automation?'
+      return 'When should Darpan run this routine?'
     case 'chat-space':
-      return 'Where should Darpan send notifications for this automation?'
+      return 'Where should Darpan send notifications for this routine?'
     case 'chat-space-select':
       return 'Which chat space should get notified?'
     default:
@@ -856,7 +856,7 @@ const currentPlaceholder = computed(() => {
     case 'saved-run':
       return 'Select saved run...'
     case 'automation-name':
-      return 'JSON Order Compare Automation'
+      return 'JSON Order Compare Routine'
     case 'file1-sftp':
     case 'file2-sftp':
       return 'Select SFTP server...'
@@ -1248,7 +1248,7 @@ async function openReconciliationCreateWorkflow(): Promise<void> {
   returnLabel.value = origin?.label ?? returnLabel.value
   returnPath.value = origin?.path ?? returnPath.value
   draftStore.setAutomationDraft(activeDraft.value, 'input-mode')
-  draftStore.setWorkflowOrigin('Automation Setup', '/reconciliation/automation/create')
+  draftStore.setWorkflowOrigin('Routine Setup', '/routines/new')
   await router.push({
     path: '/reconciliation/create',
     query: { automationFlow: 'new-run' },
@@ -1292,7 +1292,7 @@ async function saveAutomationSetup(): Promise<void> {
     await router.push(activeDraft.value.returnPath || origin?.path || fallbackRoute)
   } catch (saveError) {
     if ((saveError as { name?: string })?.name === 'AbortError') return
-    pageError.value = 'The automation setup slipped through our fingers. The saved run is still available; adjust the automation settings and retry.'
+    pageError.value = 'The routine setup slipped through our fingers. The saved run is still available; adjust the routine settings and retry.'
   } finally {
     saving.value = false
   }
@@ -1314,7 +1314,7 @@ async function cancelEdit(): Promise<void> {
     })
     return
   }
-  await router.push('/reconciliation/automations')
+  await router.push('/routines')
 }
 
 function sourceDraftFromRecord(source: AutomationSourceRecord): ReconciliationAutomationSourceDraft {
@@ -1407,7 +1407,7 @@ function syncWarnings(): void {
       title: 'Saved run is gone',
       // No action, so nothing to ask: the prompt states the condition and the detail says what
       // follows from it.
-      prompt: 'The run this automation was built from no longer exists.',
+      prompt: 'The run this routine was built from no longer exists.',
       body: 'It cannot be synced, and keeps running the setup it already holds.',
       // No action: a deleted run cannot be synced, and a button that always fails is worse
       // than no button at all.
@@ -1421,7 +1421,7 @@ function syncWarnings(): void {
         title: 'Out of date',
         // The shell is a question shell everywhere else in the product; this uses it as one, and
         // Sync / Dismiss are its answers.
-        prompt: 'Sync this automation with its run?',
+        prompt: 'Sync this routine with its run?',
         body: driftBody.value,
         actions: [{ label: 'Sync', testId: 'mascot-warning-action-sync', run: () => syncFromSavedRun() }],
       })
@@ -1435,7 +1435,7 @@ function syncWarnings(): void {
       id: 'automation-chat-space-inactive',
       title: 'Chat space is inactive',
       prompt: `${automationChatSpaceName.value} is no longer active.`,
-      body: 'This automation\u2019s results will not reach anyone there.',
+      body: 'This routine\u2019s results will not reach anyone there.',
       actions: [],
     })
   } else {
@@ -1459,7 +1459,7 @@ function openSyncWarning(): void {
     mascot.raise({
       id: 'automation-sync-confirm',
       title: 'Sync with the run',
-      prompt: 'Sync this automation with its run?',
+      prompt: 'Sync this routine with its run?',
       body: syncConfirmMessage.value,
       actions: [{ label: 'Sync', testId: 'mascot-warning-action-sync', run: () => syncFromSavedRun() }],
     })
@@ -1472,7 +1472,7 @@ function openSyncWarning(): void {
 }
 
 const syncConfirmMessage = computed<string>(() => {
-  const base = 'Sync replaces this automation\u2019s source setup and filters with the run\u2019s current ones.'
+  const base = 'Sync replaces this routine\u2019s source setup and filters with the run\u2019s current ones.'
   return automationSyncStatus.value?.inputModeChanging
     ? `${base} The run now uses a different kind of source, so the schedule shape changes and the current window settings stop applying.`
     : base
@@ -1485,13 +1485,13 @@ async function syncFromSavedRun(): Promise<void> {
   try {
     const response = await reconciliationFacade.syncAutomation({ automationId }, pageAbortController.signal)
     if (!response.ok) {
-      pageError.value = response.errors?.[0] ?? 'The automation and its saved run are not on speaking terms. Not synced.'
+      pageError.value = response.errors?.[0] ?? 'The routine and its saved run are not on speaking terms. Not synced.'
       return
     }
     await loadAutomationForEdit()
   } catch (syncError) {
     if ((syncError as { name?: string })?.name === 'AbortError') return
-    pageError.value = 'The automation and its saved run are not on speaking terms. Not synced.'
+    pageError.value = 'The routine and its saved run are not on speaking terms. Not synced.'
   } finally {
     syncing.value = false
   }
@@ -1506,7 +1506,7 @@ async function loadAutomationForEdit(): Promise<boolean> {
   try {
     const response = await reconciliationFacade.getAutomation({ automationId: editAutomationId }, pageAbortController.signal)
     if (!response.automation) {
-      pageError.value = `Automation ${editAutomationId} is on an unscheduled break.`
+      pageError.value = `Routine ${editAutomationId} is on an unscheduled break.`
       return false
     }
     hydrateAutomation(response.automation)
@@ -1515,7 +1515,7 @@ async function loadAutomationForEdit(): Promise<boolean> {
     return true
   } catch (loadError) {
     if ((loadError as { name?: string })?.name === 'AbortError') return false
-    pageError.value = 'The automation setup forgot to set itself up.'
+    pageError.value = 'The routine setup forgot to set itself up.'
     return false
   }
 }
@@ -1602,7 +1602,7 @@ async function loadOptions(): Promise<void> {
     applyDeterministicDefaults()
   } catch (loadError) {
     if ((loadError as { name?: string })?.name === 'AbortError') return
-    pageError.value = 'The automation options overslept.'
+    pageError.value = 'The routine options overslept.'
   } finally {
     loadingOptions.value = false
   }

@@ -1320,7 +1320,7 @@ describe('ReconciliationCreateFlowPage', () => {
     expect(draftStoreState.clearAutomationDraft).toHaveBeenCalled()
   })
 
-  it('keeps the automation handoff draft alive across the schema-create detour', async () => {
+  it('keeps the routine handoff draft alive across the schema-create detour', async () => {
     route.query = { automationFlow: 'new-run' }
     draftStoreState.automationDraftState = {
       draft: { intent: 'new-run' },
@@ -1331,7 +1331,7 @@ describe('ReconciliationCreateFlowPage', () => {
     const wrapper = mount(ReconciliationCreateFlowPage)
     await flushPromises()
 
-    await wrapper.get('input[name="runName"]').setValue('Automation run')
+    await wrapper.get('input[name="runName"]').setValue('Routine run')
     await wrapper.get('[data-testid="wizard-next"]').trigger('click')
     await wrapper.get('[data-testid="wizard-next"]').trigger('click')
     await chooseWorkflowOption(wrapper, 'file1-system-select', 'OMS')
@@ -1376,8 +1376,8 @@ describe('ReconciliationCreateFlowPage', () => {
     back.unmount()
   })
 
-  it('hands a newly created saved run back to automation setup when launched from automation workflow', async () => {
-    draftStoreState.workflowOrigin = { label: 'Automation Setup', path: '/reconciliation/automation/create' }
+  it('hands a newly created saved run back to routine setup when launched from routine workflow', async () => {
+    draftStoreState.workflowOrigin = { label: 'Routine Setup', path: '/routines/new' }
     draftStoreState.automationDraftState = {
       draft: { intent: 'new-run' },
       resumeStepId: null,
@@ -1395,7 +1395,7 @@ describe('ReconciliationCreateFlowPage', () => {
     await wrapper.get('[data-testid="create-run-submit"]').trigger('click')
     await flushPromises()
 
-    expect(push).toHaveBeenCalledWith({ path: '/reconciliation/automation/create' })
+    expect(push).toHaveBeenCalledWith({ path: '/routines/new' })
     expect(draftStoreState.setAutomationDraft).toHaveBeenCalledWith(
       expect.objectContaining({ intent: 'new-run', savedRunId: 'RS_JSON_ORDER_COMPARE', savedRunType: 'ruleset' }),
       'input-mode',
@@ -1410,7 +1410,7 @@ describe('ReconciliationCreateFlowPage', () => {
   })
 
   // The handoff is read from the draft store's intent alone, with no ?automationFlow on the route.
-  it('hands the saved run to automation setup from the draft intent alone', async () => {
+  it('hands the saved run to routine setup from the draft intent alone', async () => {
     draftStoreState.automationDraftState = {
       draft: { intent: 'new-run' },
       resumeStepId: 'input-mode',
@@ -1426,9 +1426,9 @@ describe('ReconciliationCreateFlowPage', () => {
     await wrapper.get('[data-testid="create-run-submit"]').trigger('click')
     await flushPromises()
 
-    expect(push).toHaveBeenCalledWith({ path: '/reconciliation/automation/create' })
+    expect(push).toHaveBeenCalledWith({ path: '/routines/new' })
     expect(draftStoreState.setAutomationDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ savedRunId: 'RS_JSON_ORDER_COMPARE', returnPath: '/reconciliation/automations' }),
+      expect.objectContaining({ savedRunId: 'RS_JSON_ORDER_COMPARE', returnPath: '/routines' }),
       'input-mode',
       expect.objectContaining({ savedRunId: 'RS_JSON_ORDER_COMPARE' }),
     )

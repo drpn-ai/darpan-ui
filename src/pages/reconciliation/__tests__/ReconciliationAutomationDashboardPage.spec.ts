@@ -9,7 +9,7 @@ import { useRunSubmissionsStore } from '../../../stores/runSubmissions'
 
 const route = vi.hoisted(() => ({
   params: { automationId: 'AUT_ACTIVE_API' } as Record<string, string>,
-  fullPath: '/reconciliation/automations/AUT_ACTIVE_API',
+  fullPath: '/routines/AUT_ACTIVE_API',
 }))
 const getAutomation = vi.hoisted(() => vi.fn())
 const listAutomationExecutions = vi.hoisted(() => vi.fn())
@@ -197,7 +197,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
   beforeEach(() => {
     setDefaultDisplayTimeZone('America/Los_Angeles')
     route.params = { automationId: 'AUT_ACTIVE_API' }
-    route.fullPath = '/reconciliation/automations/AUT_ACTIVE_API'
+    route.fullPath = '/routines/AUT_ACTIVE_API'
     permissions.canEditTenantSettings = true
     permissions.canRunActiveTenantReconciliation = true
     authState.sessionInfo.timeZone = 'America/Los_Angeles'
@@ -235,7 +235,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     setDefaultDisplayTimeZone(undefined)
   })
 
-  it('renders setup details and previous runs on the selected automation dashboard', async () => {
+  it('renders setup details and previous runs on the selected routine dashboard', async () => {
     const wrapper = mount(ReconciliationAutomationDashboardPage)
     await flushPromises()
 
@@ -381,7 +381,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(toneOf('AUT_STAT_SKIP_DUP')).toContain('neutral')
   })
 
-  it('shows the last visit\'s automation and runs at once on a revisit, before the network answers (DAR-UI-051)', async () => {
+  it('shows the last visit\'s routine and runs at once on a revisit, before the network answers (DAR-UI-051)', async () => {
     mount(ReconciliationAutomationDashboardPage).unmount()
     await flushPromises()
 
@@ -395,7 +395,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(revisit.find('[data-testid="page-loading"]').exists()).toBe(false)
   })
 
-  it('states no next run while the automation is paused', async () => {
+  it('states no next run while the routine is paused', async () => {
     // The backend keeps reporting nextScheduledFireTime for a paused automation — it is derived
     // from the schedule expression, not from `active` — so this page has to be the one that stops
     // promising a run the scheduler will never fire.
@@ -416,14 +416,14 @@ describe('ReconciliationAutomationDashboardPage', () => {
   })
 
   describe('active toggle', () => {
-    it('replaces the status pill with an ARIA switch reflecting the automation state', async () => {
+    it('replaces the status pill with an ARIA switch reflecting the routine state', async () => {
       const wrapper = mount(ReconciliationAutomationDashboardPage)
       await flushPromises()
 
       const toggle = wrapper.get('[data-testid="automation-active-toggle"]')
       expect(toggle.attributes('role')).toBe('switch')
       expect(toggle.attributes('aria-checked')).toBe('true')
-      expect(toggle.attributes('aria-label')).toBe('Automation is running')
+      expect(toggle.attributes('aria-label')).toBe('Routine is running')
     })
 
     it('names the off state in the accessible label so the switch is not glyph-only to a screen reader', async () => {
@@ -432,10 +432,10 @@ describe('ReconciliationAutomationDashboardPage', () => {
       const wrapper = mount(ReconciliationAutomationDashboardPage)
       await flushPromises()
 
-      expect(wrapper.get('[data-testid="automation-active-toggle"]').attributes('aria-label')).toBe('Automation is paused')
+      expect(wrapper.get('[data-testid="automation-active-toggle"]').attributes('aria-label')).toBe('Routine is paused')
     })
 
-    it('pauses through pause#Automation and adopts the returned row, not save#Automation', async () => {
+    it('pauses through pause#Routine and adopts the returned row, not save#Routine', async () => {
       const wrapper = mount(ReconciliationAutomationDashboardPage)
       await flushPromises()
 
@@ -449,7 +449,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
       expect(wrapper.get('[data-testid="automation-next-run"]').text()).toBe('-')
     })
 
-    it('resumes through resume#Automation when the automation is paused', async () => {
+    it('resumes through resume#Routine when the routine is paused', async () => {
       getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: mockAutomation(false) })
 
       const wrapper = mount(ReconciliationAutomationDashboardPage)
@@ -488,7 +488,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     })
 
     it('reverts the optimistic flip and surfaces the error when the call fails', async () => {
-      pauseAutomation.mockRejectedValue(new ApiCallError('Your active tenant only has view access for automation changes.'))
+      pauseAutomation.mockRejectedValue(new ApiCallError('Your active tenant only has view access for routine changes.'))
 
       const wrapper = mount(ReconciliationAutomationDashboardPage)
       await flushPromises()
@@ -498,7 +498,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
 
       // Leaving the switch off after a failed pause would claim a scheduler state that is not real.
       expect(wrapper.get('[data-testid="automation-active-toggle"]').attributes('aria-checked')).toBe('true')
-      expect(wrapper.text()).toContain('Your active tenant only has view access for automation changes.')
+      expect(wrapper.text()).toContain('Your active tenant only has view access for routine changes.')
     })
 
     it('falls back to a generic message when the failure is not an ApiCallError', async () => {
@@ -510,7 +510,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
       await wrapper.get('[data-testid="automation-active-toggle"]').trigger('click')
       await flushPromises()
 
-      expect(wrapper.text()).toContain('The automation would not pause. It has a mind of its own.')
+      expect(wrapper.text()).toContain('The routine would not pause. It has a mind of its own.')
       expect(wrapper.get('[data-testid="automation-active-toggle"]').attributes('aria-checked')).toBe('true')
     })
 
@@ -556,7 +556,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
       expect(link.text()).toBe('Set by audit Month close')
     })
 
-    it('shows no audit link for an automation of its own', async () => {
+    it('shows no audit link for a routine of its own', async () => {
       const wrapper = mount(ReconciliationAutomationDashboardPage)
       await flushPromises()
 
@@ -627,8 +627,8 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(to).toMatchObject({ name: 'reconciliation-run-starting', params: { savedRunId: 'RS_API' } })
     const submission = useRunSubmissionsStore().get(to.params.pendingRunId!)
     expect(submission?.state).toEqual({ phase: 'starting' })
-    expect(submission?.input.backRoute).toBe('/reconciliation/automations/AUT_ACTIVE_API')
-    expect(submission?.input.backLabel).toBe('Back to the automation')
+    expect(submission?.input.backRoute).toBe('/routines/AUT_ACTIVE_API')
+    expect(submission?.input.backLabel).toBe('Back to the routine')
   })
   it('formats timestamps using the app display timezone instead of sessionInfo.timeZone', async () => {
     setDefaultDisplayTimeZone('America/New_York')
@@ -670,7 +670,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     expect(wrapper.text()).not.toContain('UTC')
   })
 
-  it('leaves the schedule untouched when the automation and viewer share a zone', async () => {
+  it('leaves the schedule untouched when the routine and viewer share a zone', async () => {
     setDefaultDisplayTimeZone('UTC')
     getAutomation.mockResolvedValueOnce({
       ok: true,
@@ -872,7 +872,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="automation-edit-action"]').attributes('data-to')).toContain('"name":"reconciliation-automation-edit"')
-    expect(wrapper.get('[data-testid="back-automations"]').attributes('data-to')).toBe('/reconciliation/automations')
+    expect(wrapper.get('[data-testid="back-automations"]').attributes('data-to')).toBe('/routines')
     expect(wrapper.find('[data-testid="automation-run-now-action"]').exists()).toBe(true)
     // DAR-UI-173. Enabled for a role that can edit and run, each naming the access it asks for.
     expect(wrapper.get('[data-testid="automation-edit-action"]').attributes('aria-disabled')).toBeUndefined()
@@ -888,10 +888,10 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await wrapper.get('[data-testid="automation-delete-action"]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('Delete automation "Daily API orders"?')
+    expect(confirmSpy).toHaveBeenCalledWith('Delete routine "Daily API orders"?')
     expect(archiveAutomation).toHaveBeenCalledWith({ automationId: 'AUT_ACTIVE_API' })
     expect(archiveAutomation).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith('/reconciliation/automations')
+    expect(push).toHaveBeenCalledWith('/routines')
   })
 
   /** Pause and archive are different switches, and both have to be reachable. */
@@ -1021,7 +1021,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
   })
 
   // A run that finished before its row was seen leads back here, where the page reads the automation fresh.
-  it('leads a run-now that finished before it was found back to the automation', async () => {
+  it('leads a run-now that finished before it was found back to the routine', async () => {
     const wrapper = mount(ReconciliationAutomationDashboardPage)
     await flushPromises()
     runAutomationNow.mockResolvedValueOnce({ ok: true, messages: [], errors: [], automation: mockAutomation() })
@@ -1029,7 +1029,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await wrapper.get('[data-testid="automation-run-now-action"]').trigger('click')
     await flushPromises()
 
-    expect(startedSubmission()?.state).toEqual({ phase: 'done', route: '/reconciliation/automations/AUT_ACTIVE_API' })
+    expect(startedSubmission()?.state).toEqual({ phase: 'done', route: '/routines/AUT_ACTIVE_API' })
   })
   it('polls while an execution is active and stops once it turns terminal', async () => {
     vi.useFakeTimers()
@@ -1095,12 +1095,12 @@ describe('ReconciliationAutomationDashboardPage', () => {
     await flushPromises()
 
     // callService throws on ok:false envelopes -- it never resolves with one -- so a faithful mock rejects.
-    runAutomationNow.mockRejectedValueOnce(new ApiCallError('Automation is already running.', 409))
+    runAutomationNow.mockRejectedValueOnce(new ApiCallError('Routine is already running.', 409))
 
     await wrapper.get('[data-testid="automation-run-now-action"]').trigger('click')
     await flushPromises()
 
-    expect(startedSubmission()?.state).toEqual({ phase: 'failed', error: 'Automation is already running.', details: [], retryable: true })
+    expect(startedSubmission()?.state).toEqual({ phase: 'failed', error: 'Routine is already running.', details: [], retryable: true })
   })
   it('clears the executions poll timer on unmount', async () => {
     vi.useFakeTimers()
@@ -1190,7 +1190,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     }
   })
 
-  it('redirects to the run this click started, not an older run of the same automation that is still active', async () => {
+  it('redirects to the run this click started, not an older run of the same routine that is still active', async () => {
     // Fix round 1 (review finding B): the match predicate used to be symmetric (±2 minutes),
     // so a scheduled run that was already active before this click could win the redirect —
     // the user would land on someone else's run believing it was theirs. It is now one-sided:
@@ -1315,13 +1315,13 @@ describe('ReconciliationAutomationDashboardPage', () => {
       await flushPromises()
 
       // Leads back to the automation, same as a run that never registers.
-      expect(startedSubmission()?.state).toEqual({ phase: 'done', route: '/reconciliation/automations/AUT_ACTIVE_API' })
+      expect(startedSubmission()?.state).toEqual({ phase: 'done', route: '/routines/AUT_ACTIVE_API' })
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('runs in place and reads the automation again when it names no saved run', async () => {
+  it('runs in place and reads the routine again when it names no saved run', async () => {
     getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: { ...mockAutomation(), savedRun: undefined, savedRunId: undefined, ruleSetId: undefined, reconciliationMappingId: undefined } })
     const wrapper = mount(ReconciliationAutomationDashboardPage)
     await flushPromises()
@@ -1340,12 +1340,12 @@ describe('ReconciliationAutomationDashboardPage', () => {
     getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: { ...mockAutomation(), savedRun: undefined, savedRunId: undefined, ruleSetId: undefined, reconciliationMappingId: undefined } })
     const wrapper = mount(ReconciliationAutomationDashboardPage)
     await flushPromises()
-    runAutomationNow.mockRejectedValueOnce(new ApiCallError('Automation is already running.', 409))
+    runAutomationNow.mockRejectedValueOnce(new ApiCallError('Routine is already running.', 409))
 
     await wrapper.get('[data-testid="automation-run-now-action"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Automation is already running.')
+    expect(wrapper.text()).toContain('Routine is already running.')
     expect(getAutomation).toHaveBeenCalledTimes(1)
   })
   it('shows an in-flight state while an in-place run is being submitted', async () => {
@@ -1509,7 +1509,7 @@ describe('ReconciliationAutomationDashboardPage', () => {
     })
 
     // Aditi 2026-12-03: an audit's automation is emailed by its audit, once per audit run, never per check run.
-    it("leaves an audit's automation to its audit: no button, a link to the audit's settings", async () => {
+    it("leaves an audit's routine to its audit: no button, a link to the audit's settings", async () => {
       getAutomation.mockResolvedValue({ ok: true, messages: [], errors: [], automation: {
         ...mockAutomation(), audit: { code: 'daily-close', name: 'Daily close' }, runEmail: { to: [], canEdit: true } } })
       const wrapper = await mountAttached()

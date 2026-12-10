@@ -37,7 +37,7 @@ const savedRun: SavedRunSummary = {
 function createDraft(overrides: Partial<ReconciliationAutomationDraft> = {}): ReconciliationAutomationDraft {
   return {
     intent: 'new-run',
-    automationName: 'JSON Order Compare Automation',
+    automationName: 'JSON Order Compare Routine',
     savedRunId: 'RS_JSON_ORDER_COMPARE',
     savedRunType: 'ruleset',
     inputModeEnumId: 'AUT_IN_SFTP_FILES',
@@ -91,7 +91,7 @@ describe('reconciliationAutomationDraft', () => {
 
   it('builds a save payload that references the newly created saved run and derives source contract fields from it', () => {
     expect(buildSaveAutomationPayload(createDraft(), savedRun)).toEqual({
-      automationName: 'JSON Order Compare Automation',
+      automationName: 'JSON Order Compare Routine',
       savedRunId: 'RS_JSON_ORDER_COMPARE',
       savedRunType: 'ruleset',
       inputModeEnumId: 'AUT_IN_SFTP_FILES',
@@ -125,13 +125,13 @@ describe('reconciliationAutomationDraft', () => {
     })
   })
 
-  it('omits window sizes on a new automation, so the backend default applies', () => {
+  it('omits window sizes on a new routine, so the backend default applies', () => {
     const payload = buildSaveAutomationPayload(createDraft(), savedRun)
     expect(payload).not.toHaveProperty('maxWindowDays')
     expect(payload).not.toHaveProperty('splitWindowDays')
   })
 
-  it('builds API source payloads with relative window fields for existing-run automations', () => {
+  it('builds API source payloads with relative window fields for existing-run routines', () => {
     expect(buildSaveAutomationPayload(createDraft({
       intent: 'existing-run',
       inputModeEnumId: 'AUT_IN_API_RANGE',
@@ -155,7 +155,7 @@ describe('reconciliationAutomationDraft', () => {
         },
       },
     }), savedRun)).toEqual({
-      automationName: 'JSON Order Compare Automation',
+      automationName: 'JSON Order Compare Routine',
       savedRunId: 'RS_JSON_ORDER_COMPARE',
       savedRunType: 'ruleset',
       inputModeEnumId: 'AUT_IN_API_RANGE',

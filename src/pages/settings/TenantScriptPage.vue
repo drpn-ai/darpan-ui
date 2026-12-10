@@ -366,11 +366,11 @@
               />
             </label>
             <label v-else-if="scheduleForm.when === 'automation'" class="wizard-input-shell">
-              <span class="workflow-context-label">Automation</span>
+              <span class="workflow-context-label">Routine</span>
               <AppSelect
                 v-model="scheduleForm.afterAutomationId"
                 :options="automationOptions"
-                placeholder="Pick an automation"
+                placeholder="Pick a routine"
                 searchable
                 test-id="script-schedule-automation"
               />

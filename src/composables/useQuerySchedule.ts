@@ -86,7 +86,7 @@ export function toStagedSchedule(current: TenantQuerySchedule | null): StagedSch
 export const WHEN_OPTIONS: { value: ScheduleTrigger; label: string }[] = [
   { value: 'time', label: 'Daily at' },
   { value: 'audit', label: 'After an audit' },
-  { value: 'automation', label: 'After a run automation' },
+  { value: 'automation', label: 'After a routine' },
 ]
 
 export interface QueryScheduleOptions {
@@ -193,7 +193,7 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
     if (form.when === 'automation') {
       return form.afterAutomationId
         ? { trigger: 'automation', cronExpression: null, afterAuditId: '', afterAutomationId: form.afterAutomationId }
-        : 'Pick the automation it runs after.'
+        : 'Pick the routine it runs after.'
     }
     // A cron that is not once a day shows no time; left untouched, it is kept as it is.
     const cronExpression = form.time ? cronFromTime(form.time) : storedCron()

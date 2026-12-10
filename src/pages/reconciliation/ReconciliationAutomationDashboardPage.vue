@@ -4,7 +4,7 @@
       <h1>{{ heroTitle }}</h1>
     </template>
 
-    <LoadingState v-if="loading" noun="automation" />
+    <LoadingState v-if="loading" noun="routine" />
     <InlineValidation v-else-if="error" tone="error" :message="error" />
 
     <template v-else-if="automation">
@@ -30,7 +30,7 @@
               needs="edit"
               class="app-icon-action static-page-section-edit-action"
               data-testid="automation-edit-action"
-              aria-label="Edit automation"
+              aria-label="Edit routine"
               @click="setAutomationOrigin"
             >
               <AppIcon name="edit" />
@@ -65,7 +65,7 @@
 
           <dl class="automation-dashboard-detail-grid" :class="{ 'automation-dashboard-detail-grid--run-email': automation.runEmail }">
             <div class="automation-dashboard-detail-item">
-              <dt class="micro-label">Automation ID</dt>
+              <dt class="micro-label">Routine ID</dt>
               <dd>{{ automation.automationId }}</dd>
             </div>
             <div class="automation-dashboard-detail-item">
@@ -183,16 +183,16 @@
     </template>
 
     <StaticPageSection v-else>
-      <EmptyState title="Automation unavailable" />
+      <EmptyState title="Routine unavailable" />
     </StaticPageSection>
 
     <template v-if="automation" #actions>
       <div class="action-row settings-dashboard-footer-row">
         <RouterLink
-          to="/reconciliation/automations"
+          to="/routines"
           class="app-icon-action app-icon-action--large settings-dashboard-footer-action"
           data-testid="back-automations"
-          aria-label="Back to Automations"
+          aria-label="Back to Routines"
         >
           <AppIcon name="back" />
         </RouterLink>
@@ -202,7 +202,7 @@
           class="app-icon-action app-icon-action--large settings-dashboard-footer-action"
           data-testid="automation-run-now-action"
           data-needs="run"
-          aria-label="Run automation now"
+          aria-label="Run routine now"
           :disabled="!canRunAutomation || actionInFlight"
           @click="runNow"
         >
@@ -220,7 +220,7 @@
           class="app-icon-action app-icon-action--large app-icon-action--danger settings-dashboard-footer-action"
           data-testid="automation-delete-action"
           data-needs="edit"
-          aria-label="Delete automation"
+          aria-label="Delete routine"
           :disabled="!canArchiveAutomation || actionInFlight"
           @click="archiveAutomation"
         >
@@ -375,7 +375,7 @@ const weekdayLabels: Record<string, string> = {
 }
 
 const automationId = computed(() => (typeof route.params.automationId === 'string' ? route.params.automationId.trim() : ''))
-const heroTitle = computed(() => automation.value?.automationName || 'Automation')
+const heroTitle = computed(() => automation.value?.automationName || 'Routine')
 const canEditTenantSettings = computed(() => permissionsStore.canEditTenantSettings)
 const canRunActiveTenantReconciliation = computed(() => permissionsStore.canRunActiveTenantReconciliation)
 const canEditAutomation = computed(() => canEditTenantSettings.value && automation.value?.permissions?.canEdit !== false)
@@ -383,7 +383,7 @@ const canRunAutomation = computed(() => canRunActiveTenantReconciliation.value &
 const isAutomationActive = computed(() => automation.value?.active !== false)
 // The switch carries no visible text, so its accessible name is the only place the state is
 // spelled out -- it has to name the state, not just the control.
-const activeToggleLabel = computed(() => (isAutomationActive.value ? 'Automation is running' : 'Automation is paused'))
+const activeToggleLabel = computed(() => (isAutomationActive.value ? 'Routine is running' : 'Routine is paused'))
 // The backend decides per row which direction is permitted; the tenant-level gate is the floor.
 const canToggleActive = computed(() => {
   const row = automation.value
@@ -476,7 +476,7 @@ const tableRows = computed<AutomationExecutionTableRow[]>(() =>
 )
 
 function setAutomationOrigin(): void {
-  draftStore.setWorkflowOrigin(heroTitle.value, route.fullPath || `/reconciliation/automations/${automationId.value}`)
+  draftStore.setWorkflowOrigin(heroTitle.value, route.fullPath || `/routines/${automationId.value}`)
   const savedRun = automation.value?.savedRun
   if (savedRun && savedRun.runType === 'ruleset') {
     const draft = buildRuleSetDraft(savedRun)
@@ -796,7 +796,7 @@ async function fetchAutomationAndExecutions(signal?: AbortSignal): Promise<Autom
 
 async function load(): Promise<void> {
   if (!automationId.value) {
-    error.value = 'Automation ID is missing.'
+    error.value = 'Routine ID is missing.'
     return
   }
 
@@ -822,7 +822,7 @@ async function load(): Promise<void> {
         loading.value = false
         automation.value = automationResponse.automation ?? null
         if (!automation.value) {
-          error.value = `Automation "${id}" automated its own disappearance.`
+          error.value = `Routine "${id}" automated its own disappearance.`
           return
         }
         error.value = null
@@ -831,7 +831,7 @@ async function load(): Promise<void> {
     )
   } catch (loadError) {
     if ((loadError as { name?: string })?.name === 'AbortError') return
-    error.value = loadError instanceof ApiCallError ? loadError.message : 'This automation is not feeling very automatic.'
+    error.value = loadError instanceof ApiCallError ? loadError.message : 'This routine is not feeling very automatic.'
   } finally {
     loading.value = false
   }
@@ -866,14 +866,14 @@ async function runNow(): Promise<void> {
       pendingRunId,
       context: routeContext,
       backRoute: dashboardPath,
-      backLabel: 'Back to the automation',
+      backLabel: 'Back to the routine',
       register: (signal) => pollForRegisteredExecutionRunResultId(runAutomationId, submittedAtMs, signal),
       submit: async () => {
         try {
           await reconciliationFacade.runAutomationNow({ automationId: runAutomationId })
           return { route: dashboardPath }
         } catch (runError) {
-          return { error: runError instanceof ApiCallError ? runError.message : 'The automation tripped at the starting line. Not run.' }
+          return { error: runError instanceof ApiCallError ? runError.message : 'The routine tripped at the starting line. Not run.' }
         }
       },
       reopen: () => void router.push(startingRoute),
@@ -897,7 +897,7 @@ async function runNow(): Promise<void> {
     // the user to navigate away and back.
     ensureExecutionsPoll()
   } catch (runError) {
-    actionError.value = runError instanceof ApiCallError ? runError.message : 'The automation tripped at the starting line. Not run.'
+    actionError.value = runError instanceof ApiCallError ? runError.message : 'The routine tripped at the starting line. Not run.'
   } finally {
     actionInFlight.value = false
     runNowInFlight.value = false
@@ -911,14 +911,14 @@ async function runNow(): Promise<void> {
  */
 async function archiveAutomation(): Promise<void> {
   if (!automation.value || !canArchiveAutomation.value || actionInFlight.value) return
-  if (!window.confirm(`Delete automation "${automation.value.automationName}"?`)) return
+  if (!window.confirm(`Delete routine "${automation.value.automationName}"?`)) return
   actionInFlight.value = true
   actionError.value = null
   try {
     await reconciliationFacade.archiveAutomation({ automationId: automation.value.automationId })
-    await router.push('/reconciliation/automations')
+    await router.push('/routines')
   } catch (archiveError) {
-    actionError.value = archiveError instanceof ApiCallError ? archiveError.message : 'The automation refuses to leave. Still here.'
+    actionError.value = archiveError instanceof ApiCallError ? archiveError.message : 'The routine refuses to leave. Still here.'
   } finally {
     actionInFlight.value = false
   }
@@ -988,7 +988,7 @@ async function setAutomationActive(next: boolean): Promise<void> {
     if (automation.value) automation.value = { ...automation.value, active: previous }
     actionError.value = toggleError instanceof ApiCallError
       ? toggleError.message
-      : `The automation would not ${next ? 'resume' : 'pause'}. It has a mind of its own.`
+      : `The routine would not ${next ? 'resume' : 'pause'}. It has a mind of its own.`
   } finally {
     activeToggleInFlight.value = false
     actionInFlight.value = false

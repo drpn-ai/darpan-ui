@@ -32,11 +32,14 @@ describe('router release scope', () => {
     { name: 'connections-netsuite', path: '/connections/netsuite', redirect: true },
     { name: 'settings-netsuite-auth-create', path: '/settings/netsuite/auth/create', surfaceMode: 'workflow' },
     { name: 'settings-netsuite-auth-edit', path: '/settings/netsuite/auth/edit/:nsAuthConfigId', surfaceMode: 'workflow' },
-    { name: 'reconciliation-automation-create', path: '/reconciliation/automation/create', surfaceMode: 'workflow' },
+    // DAR-UI-184. Automations are Routines; the names stay (the mascot hints are keyed on them).
+    { name: 'reconciliation-automation-create', path: '/routines/new', surfaceMode: 'workflow' },
+    { name: 'reconciliation-automations', path: '/routines', surfaceMode: 'static', staticPageLabel: 'Routines' },
+    { name: 'reconciliation-automation-edit', path: '/routines/edit/:automationId', surfaceMode: 'workflow' },
     { name: 'reconciliation-create', path: '/reconciliation/create', surfaceMode: 'workflow' },
     { name: 'reconciliation-ruleset-manager', path: '/reconciliation/ruleset-manager', surfaceMode: 'static', staticPageLabel: 'Ruleset Manager' },
     { name: 'reconciliation-ruleset-editor', path: '/reconciliation/ruleset-manager/rules', surfaceMode: 'workflow' },
-    { name: 'reconciliation-automation-dashboard', path: '/reconciliation/automations/:automationId', surfaceMode: 'static', staticPageLabel: 'Automation' },
+    { name: 'reconciliation-automation-dashboard', path: '/routines/:automationId', surfaceMode: 'static', staticPageLabel: 'Routine' },
     { name: 'reconciliation-diff', path: '/reconciliation/diff', surfaceMode: 'workflow' },
     { name: 'reconciliation-run-result', path: '/reconciliation/run-result/:savedRunId/:outputFileName', surfaceMode: 'static' },
     // DAR-UI-157. A run's address is short, live or finished; the name stays (the mascot hints are keyed on it).
@@ -92,6 +95,26 @@ describe('router release scope', () => {
     })
     expect(redirect(router.resolve('/settings') as RouteLocationNormalized)).toEqual({ name: 'settings-tenant' })
     expect(router.getRoutes().find((record) => record.name === 'connections-notifications')?.redirect).toEqual({ name: 'settings-notifications' })
+  })
+
+  // DAR-UI-184. Every old automation address lands on the same routine, keeping its query and hash.
+  it.each([
+    ['/reconciliation/automations?tab=paused#top', '/routines?tab=paused#top', 'reconciliation-automations'],
+    ['/reconciliation/automations/create?run=R1', '/routines/new?run=R1', 'reconciliation-automation-create'],
+    ['/reconciliation/automation/create?run=R1#x', '/routines/new?run=R1#x', 'reconciliation-automation-create'],
+    ['/reconciliation/automations/edit/A1', '/routines/edit/A1', 'reconciliation-automation-edit'],
+    ['/reconciliation/automations/A1?run=7#x', '/routines/A1?run=7#x', 'reconciliation-automation-dashboard'],
+    ['/reconciliation/automations/A1/history?page=2', '/routines/A1?page=2', 'reconciliation-automation-dashboard'],
+  ])('redirects the old automation address %s to %s', async (from, to, name) => {
+    const testRouter = createRouter({ history: createMemoryHistory(), routes })
+    await testRouter.push(from)
+    expect(testRouter.currentRoute.value.fullPath).toBe(to)
+    expect(testRouter.currentRoute.value.name).toBe(name)
+  })
+
+  it('resolves /routines/new before the routine id route', () => {
+    expect(router.resolve('/routines/new').name).toBe('reconciliation-automation-create')
+    expect(router.resolve('/routines/A1').params.automationId).toBe('A1')
   })
 
   // DAR-UI-138, DAR-UI-184. /insights/new is a new insight, not one with the id "new".

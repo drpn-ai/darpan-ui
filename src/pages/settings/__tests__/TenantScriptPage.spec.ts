@@ -432,7 +432,7 @@ describe('TenantScriptPage (query)', () => {
     expect(sentTrigger()).toEqual({ afterAuditId: '100520' })
   })
 
-  it('After a run automation offers the run automations, and Save sends only the automation (DAR-BE-452)', async () => {
+  it('After a routine offers the routines, and Save sends only the routine (DAR-BE-452)', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     expect(text(wrapper, 'script-schedule-when')).toBe('Daily at')
@@ -449,7 +449,7 @@ describe('TenantScriptPage (query)', () => {
     expect(sentTrigger()).toEqual({ afterAutomationId: 'A1' })
   })
 
-  it('After a run automation needs an automation picked', async () => {
+  it('After a routine needs a routine picked', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     await choose(wrapper, 'script-schedule-when', 'automation')
@@ -483,13 +483,13 @@ describe('TenantScriptPage (query)', () => {
     expect(wrapper.find('.script-popup-pair').text()).not.toContain('Daily at ·')
   })
 
-  it('a schedule after an automation reads After <automation> and opens on it (DAR-BE-452)', async () => {
+  it('a schedule after a routine reads After <routine> and opens on it (DAR-BE-452)', async () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAutomationId: 'A9',
       afterAutomationName: 'Weekly NetSuite sync' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     expect(text(wrapper, 'script-fact-schedule')).toContain('After Weekly NetSuite sync')
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-when')).toBe('After a run automation')
+    expect(text(wrapper, 'script-schedule-when')).toBe('After a routine')
     expect(text(wrapper, 'script-schedule-automation')).toBe('Weekly NetSuite sync')
   })
 

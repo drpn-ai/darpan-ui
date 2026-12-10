@@ -101,12 +101,6 @@ export const routes: RouteRecordRaw[] = [
     }),
   },
   {
-    path: '/reconciliation/automation/create',
-    name: 'reconciliation-automation-create',
-    component: () => import('../pages/reconciliation/ReconciliationAutomationWorkflowPage.vue'),
-    meta: { requiresTenantEdit: true, tenantEditRedirectName: 'reconciliation-automations', surfaceMode: 'workflow' },
-  },
-  {
     path: '/reconciliation/create',
     name: 'reconciliation-create',
     component: () => import('../pages/reconciliation/ReconciliationCreateFlowPage.vue'),
@@ -193,29 +187,61 @@ export const routes: RouteRecordRaw[] = [
     meta: { surfaceMode: 'static', staticPageLabel: 'Ruleset Manager' },
   },
   {
-    path: '/reconciliation/automations',
+    // DAR-UI-184. Automations are Routines: a run's scheduled copy, kept apart so the run can change without it. The
+    // route names keep their reconciliation-automation* form because the mascot hints are keyed on them.
+    path: '/routines',
     name: 'reconciliation-automations',
     component: () => import('../pages/reconciliation/ReconciliationAutomationsPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Automations' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Routines' },
   },
   {
-    path: '/reconciliation/automations/create',
-    redirect: { name: 'reconciliation-automation-create' },
+    // /new stays before the param route.
+    path: '/routines/new',
+    name: 'reconciliation-automation-create',
+    component: () => import('../pages/reconciliation/ReconciliationAutomationWorkflowPage.vue'),
+    meta: { requiresTenantEdit: true, tenantEditRedirectName: 'reconciliation-automations', surfaceMode: 'workflow' },
   },
   {
-    path: '/reconciliation/automations/edit/:automationId',
+    path: '/routines/edit/:automationId',
     name: 'reconciliation-automation-edit',
     component: () => import('../pages/reconciliation/ReconciliationAutomationWorkflowPage.vue'),
     meta: { requiresTenantEdit: true, tenantEditRedirectName: 'reconciliation-automations', surfaceMode: 'workflow' },
   },
   {
-    path: '/reconciliation/automations/:automationId',
+    path: '/routines/:automationId',
     name: 'reconciliation-automation-dashboard',
     component: () => import('../pages/reconciliation/ReconciliationAutomationDashboardPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Automation' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Routine' },
+  },
+  {
+    // DAR-UI-184. The old automation addresses (bookmarks, links in old messages) land on the same routine.
+    path: '/reconciliation/automations',
+    name: 'routines-legacy',
+    redirect: (to) => ({ name: 'reconciliation-automations', query: to.query, hash: to.hash }),
+  },
+  {
+    path: '/reconciliation/automations/create',
+    name: 'routine-create-legacy',
+    redirect: (to) => ({ name: 'reconciliation-automation-create', query: to.query, hash: to.hash }),
+  },
+  {
+    path: '/reconciliation/automation/create',
+    name: 'routine-create-singular-legacy',
+    redirect: (to) => ({ name: 'reconciliation-automation-create', query: to.query, hash: to.hash }),
+  },
+  {
+    path: '/reconciliation/automations/edit/:automationId',
+    name: 'routine-edit-legacy',
+    redirect: (to) => ({ name: 'reconciliation-automation-edit', params: { automationId: to.params.automationId }, query: to.query, hash: to.hash }),
+  },
+  {
+    path: '/reconciliation/automations/:automationId',
+    name: 'routine-legacy',
+    redirect: (to) => ({ name: 'reconciliation-automation-dashboard', params: { automationId: to.params.automationId }, query: to.query, hash: to.hash }),
   },
   {
     path: '/reconciliation/automations/:automationId/history',
+    name: 'routine-history-legacy',
     redirect: (to) => ({
       name: 'reconciliation-automation-dashboard',
       params: { automationId: to.params.automationId },

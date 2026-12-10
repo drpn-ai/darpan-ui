@@ -22,7 +22,7 @@ const KIND_LABEL: Record<string, string> = {
   NETSUITE_AUTH: 'Connection',
   SHOPIFY_AUTH: 'Connection',
   HOTWAX_OMS_REST: 'Connection',
-  AUTOMATION: 'Automation',
+  AUTOMATION: 'Routine',
   LIFECYCLE: 'Lifecycle',
   QUESTION: 'Question',
 }
@@ -34,7 +34,7 @@ const COUNTED: { key: keyof ConfigVersionCounts; one: string; many: string }[] =
   { key: 'runs', one: 'run', many: 'runs' },
   { key: 'queries', one: 'query', many: 'queries' },
   { key: 'connections', one: 'connection', many: 'connections' },
-  { key: 'automations', one: 'automation', many: 'automations' },
+  { key: 'automations', one: 'routine', many: 'routines' },
   { key: 'lifecycles', one: 'lifecycle', many: 'lifecycles' },
 ]
 

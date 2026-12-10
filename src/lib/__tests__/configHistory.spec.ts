@@ -68,7 +68,7 @@ describe('configHistory', () => {
 
   it('counts what a version holds, skipping what it has none of', () => {
     expect(countsSummary(version().counts)).toBe('1 audit · 2 statements · 3 checks · 1 query · 1 connection')
-    expect(countsSummary({ runs: 2, automations: 1 })).toBe('2 runs · 1 automation')
+    expect(countsSummary({ runs: 2, automations: 1 })).toBe('2 runs · 1 routine')
     expect(countsSummary({ lifecycles: 2 })).toBe('2 lifecycles')
     expect(countsSummary({})).toBe('Empty')
   })
@@ -93,7 +93,7 @@ describe('configHistory', () => {
       ] },
       { title: 'Switched off', items: ['Statement R9 in month-close'] },
       { title: 'Unlinked', items: ['credit-memos-open no longer checks R2'] },
-      { title: 'Kept as they are', items: ['Automation Evening invoices', 'Lifecycle Returns', 'Run Daily orders'] },
+      { title: 'Kept as they are', items: ['Routine Evening invoices', 'Lifecycle Returns', 'Run Daily orders'] },
     ])
   })
 

@@ -1,16 +1,16 @@
 <template>
   <StaticPageFrame>
     <template #hero>
-      <h1>Automations</h1>
+      <h1>Routines</h1>
     </template>
 
-    <StaticPageSection title="Automation Runs">
-      <LoadingState v-if="loading" noun="automations" />
+    <StaticPageSection title="Routine Runs">
+      <LoadingState v-if="loading" noun="routines" />
       <InlineValidation v-else-if="error" tone="error" :message="error" />
 
       <EmptyState
         v-else-if="!hasAutomations"
-        title="No automations"
+        title="No routines"
       />
 
       <div
@@ -39,7 +39,7 @@
         data-testid="automation-create-action"
         @click="setAutomationsOrigin"
       >
-        Create Automation
+        Create Routine
       </AppActionLink>
     </StaticPageSection>
 
@@ -52,7 +52,7 @@
       data-testid="automation-create-action"
       @click="setAutomationsOrigin"
     >
-      Create Automation
+      Create Routine
     </AppActionLink>
   </StaticPageFrame>
 </template>
@@ -90,7 +90,7 @@ const createRoute = computed<RouteLocationRaw>(() => ({
 }))
 
 function setAutomationsOrigin(): void {
-  draftStore.setWorkflowOrigin('Automations', route.fullPath || '/reconciliation/automations')
+  draftStore.setWorkflowOrigin('Routines', route.fullPath || '/routines')
 }
 
 function buildAutomationDashboardRoute(automation: AutomationRecord): RouteLocationRaw {
@@ -121,7 +121,7 @@ async function loadAutomations(): Promise<void> {
   } catch (loadError) {
     if ((loadError as { name?: string })?.name === 'AbortError') return
     automations.value = []
-    error.value = loadError instanceof ApiCallError ? loadError.message : 'The automations are on autopilot. Somewhere else.'
+    error.value = loadError instanceof ApiCallError ? loadError.message : 'The routines are on autopilot. Somewhere else.'
   } finally {
     loading.value = false
   }

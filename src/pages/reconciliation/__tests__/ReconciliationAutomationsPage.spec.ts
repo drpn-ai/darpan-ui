@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { config, flushPromises, mount } from '@vue/test-utils'
 
 const route = vi.hoisted(() => ({
-  fullPath: '/reconciliation/automations',
+  fullPath: '/routines',
 }))
 const listAutomations = vi.hoisted(() => vi.fn())
 const permissions = vi.hoisted(() => ({
@@ -84,7 +84,7 @@ describe('ReconciliationAutomationsPage', () => {
   })
 
   beforeEach(() => {
-    route.fullPath = '/reconciliation/automations'
+    route.fullPath = '/routines'
     permissions.canEditTenantSettings = true
     listAutomations.mockReset()
     listAutomations.mockResolvedValue({
@@ -96,16 +96,16 @@ describe('ReconciliationAutomationsPage', () => {
     })
   })
 
-  it('renders automations as main-content tiles that open the selected automation dashboard', async () => {
+  it('renders routines as main-content tiles that open the selected routine dashboard', async () => {
     const wrapper = mount(ReconciliationAutomationsPage)
     await flushPromises()
 
     expect(wrapper.find('.static-page-frame').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Automations')
-    expect(wrapper.text()).toContain('Automation Runs')
+    expect(wrapper.text()).toContain('Routines')
+    expect(wrapper.text()).toContain('Routine Runs')
     expect(wrapper.findAll('[data-testid="automation-create-action"]')).toHaveLength(1)
     const createAction = wrapper.get('[data-testid="automation-create-action"]')
-    expect(createAction.text()).toBe('Create Automation')
+    expect(createAction.text()).toBe('Create Routine')
     expect(createAction.attributes('aria-disabled')).toBeUndefined()
     expect(JSON.parse(createAction.attributes('data-to') ?? '{}')).toEqual({ name: 'reconciliation-automation-create' })
     expect(createAction.attributes('data-needs')).toBe('edit')
@@ -125,7 +125,7 @@ describe('ReconciliationAutomationsPage', () => {
     expect(wrapper.find('[data-testid="automation-delete-AUT_ACTIVE_API"]').exists()).toBe(false)
   })
 
-  it('allows view-only users to open automation dashboards and shows Create Automation disabled (DAR-UI-173)', async () => {
+  it('allows view-only users to open routine dashboards and shows Create Routine disabled (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
 
     const wrapper = mount(ReconciliationAutomationsPage)
@@ -139,10 +139,10 @@ describe('ReconciliationAutomationsPage', () => {
     expect(createAction.attributes('href')).toBeUndefined()
     expect(createAction.attributes('data-to')).toBeUndefined()
     expect(createAction.attributes('data-needs')).toBe('edit')
-    expect(createAction.text()).toBe('Create Automation')
+    expect(createAction.text()).toBe('Create Routine')
   })
 
-  it('shows the empty-state Create Automation disabled for view-only users (DAR-UI-173)', async () => {
+  it('shows the empty-state Create Routine disabled for view-only users (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
     listAutomations.mockResolvedValueOnce({
       ok: true,
@@ -161,7 +161,7 @@ describe('ReconciliationAutomationsPage', () => {
     expect(createAction.attributes('data-needs')).toBe('edit')
   })
 
-  it('shows the last visit\'s automations at once on a revisit, before the network answers (DAR-UI-051)', async () => {
+  it('shows the last visit\'s routines at once on a revisit, before the network answers (DAR-UI-051)', async () => {
     mount(ReconciliationAutomationsPage).unmount()
     await flushPromises()
 
@@ -184,13 +184,13 @@ describe('ReconciliationAutomationsPage', () => {
     const emptyWrapper = mount(ReconciliationAutomationsPage)
     await flushPromises()
 
-    expect(emptyWrapper.text()).toContain('No automations')
+    expect(emptyWrapper.text()).toContain('No routines')
     expect(emptyWrapper.find('[data-testid="automation-create-action"]').exists()).toBe(true)
 
     listAutomations.mockRejectedValueOnce(new Error('Unavailable'))
     const errorWrapper = mount(ReconciliationAutomationsPage)
     await flushPromises()
 
-    expect(errorWrapper.text()).toContain('The automations are on autopilot. Somewhere else.')
+    expect(errorWrapper.text()).toContain('The routines are on autopilot. Somewhere else.')
   })
 })

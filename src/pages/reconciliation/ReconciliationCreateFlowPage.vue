@@ -1792,8 +1792,8 @@ async function createRun(): Promise<void> {
         savedRunId: response.savedRun.savedRunId,
         savedRunType: response.savedRun.runType || 'ruleset',
         automationName: automationDraftState.draft.automationName || buildDefaultAutomationName(response.savedRun.runName),
-        returnLabel: automationDraftState.draft.returnLabel || 'Automations',
-        returnPath: automationDraftState.draft.returnPath || '/reconciliation/automations',
+        returnLabel: automationDraftState.draft.returnLabel || 'Routines',
+        returnPath: automationDraftState.draft.returnPath || '/routines',
       }
       draftStore.setAutomationDraft(nextDraft, 'input-mode', response.savedRun)
       draftStore.setWorkflowOrigin(nextDraft.returnLabel, nextDraft.returnPath)
@@ -1805,7 +1805,7 @@ async function createRun(): Promise<void> {
       // straight onto the board with this just-created run's answers and a live "Save run",
       // one click away from creating a duplicate.
       draftStore.clearRuleSetDraft()
-      await router.push({ path: '/reconciliation/automation/create' })
+      await router.push({ path: '/routines/new' })
       draftStore.clearAutomationDraft()
       return
     }

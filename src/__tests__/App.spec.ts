@@ -1347,7 +1347,7 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     await flushPromises()
 
     const mascot = useMascotStore()
-    mascot.raise({ id: 'drift', title: 'Out of date', prompt: 'Sync this automation with its run?', body: 'it drifted', actions: [] })
+    mascot.raise({ id: 'drift', title: 'Out of date', prompt: 'Sync this routine with its run?', body: 'it drifted', actions: [] })
     mascot.openWarnings()
     await flushPromises()
 
@@ -1648,8 +1648,8 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     // the user retype credentials they still hold; the client retries the call instead.
     ensureAuthenticated.mockResolvedValue(true)
     route.name = 'reconciliation-automation-dashboard'
-    route.path = '/reconciliation/automations/100051'
-    route.fullPath = '/reconciliation/automations/100051'
+    route.path = '/routines/100051'
+    route.fullPath = '/routines/100051'
     route.meta = {}
 
     mountApp()
@@ -1673,8 +1673,8 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     // again would just return "authenticated" a second time and strand the user on the error.
     ensureAuthenticated.mockResolvedValue(true)
     route.name = 'reconciliation-automation-dashboard'
-    route.path = '/reconciliation/automations/100051'
-    route.fullPath = '/reconciliation/automations/100051'
+    route.path = '/routines/100051'
+    route.fullPath = '/routines/100051'
     route.meta = {}
 
     mountApp()
@@ -1694,7 +1694,7 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(ensureAuthenticated).not.toHaveBeenCalled()
     expect(replace).toHaveBeenCalledWith({
       name: 'login',
-      query: { redirect: '/reconciliation/automations/100051' },
+      query: { redirect: '/routines/100051' },
     })
   })
 })
