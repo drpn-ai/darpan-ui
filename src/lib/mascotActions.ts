@@ -46,9 +46,9 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'starts a run now, against the rule set as it stands. Editing the rules afterwards will not change what this run compared.',
   },
   'run-automation-now': {
-    names: ['run automation now'],
+    names: ['run routine now'],
     controls: ['automation-run-now-action'],
-    title: 'Run automation now',
+    title: 'Run routine now',
     body: 'fires it immediately and leaves the schedule alone — the next scheduled run still happens on time.',
   },
   'cancel-run': {
@@ -649,9 +649,9 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
 
   /* ── Automations ────────────────────────────────────────────────────────────── */
   'delete-automation': {
-    names: ['delete automation'],
+    names: ['delete routine'],
     controls: ['automation-delete-action'],
-    title: 'Delete automation',
+    title: 'Delete routine',
     body: 'stops the schedule for good. Every run it already made is kept and stays readable.',
   },
   dismiss: {
@@ -671,23 +671,23 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     names: ['sync'],
     controls: ['automation-edit-sync'],
     title: 'Sync',
-    body: 'copies the saved run’s current setup into this automation. What it compares changes from the next run onward.',
+    body: 'copies the saved run’s current setup into this routine. What it compares changes from the next run onward.',
   },
   'sync-now': {
     names: ['sync now'],
     title: 'Sync now',
-    body: 'copies the saved run’s current setup into this automation. What it compares changes from the next run onward.',
+    body: 'copies the saved run’s current setup into this routine. What it compares changes from the next run onward.',
   },
   syncing: {
     names: ['syncing…'],
     controls: ['automation-edit-sync'],
     title: 'Syncing',
-    body: 'the copy is in flight. The automation’s next run will use the new setup.',
+    body: 'the copy is in flight. The routine’s next run will use the new setup.',
   },
   'keep-as-is': {
     names: ['keep as is'],
     title: 'Keep as is',
-    body: 'leaves this automation on the setup it was built with, even though the saved run behind it has moved on.',
+    body: 'leaves this routine on the setup it was built with, even though the saved run behind it has moved on.',
   },
 
   /* ── Schemas ────────────────────────────────────────────────────────────────── */
@@ -818,12 +818,12 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'downloads this day’s whole audit as JSON: every statement, check and finding. The page shows a slice of it.',
   },
 
-  /* ── Queries (DAR-BE-334; were DAR-BE-164/167 scripts, DAR-UI-124's pages) ─────────── */
+  /* ── Insights (DAR-BE-334; were DAR-BE-164/167 scripts, DAR-UI-124's pages) ─────────── */
   'preview-send': {
     names: ['preview send'],
     controls: ['script-preview'],
     title: 'Preview send',
-    body: 'runs the saved query and schedule now and shows what it would send. No email or chat message goes out, and unsaved edits are left out.',
+    body: 'runs the saved insight and schedule now and shows what it would send. No email or chat message goes out, and unsaved edits are left out.',
   },
   'send-now': {
     names: ['send now'],
@@ -837,9 +837,9 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'removes it for good. There is no undo and no copy kept.',
   },
   'new-query': {
-    names: ['new query'],
-    title: 'New query',
-    body: 'a fresh query on its own page, starting from a read of an audit’s findings. Nothing is kept until you press Save.',
+    names: ['new insight'],
+    title: 'New insight',
+    body: 'a fresh insight on its own page, starting from a read of an audit’s findings. Nothing is kept until you press Save.',
   },
   run: {
     names: ['run'],
@@ -860,28 +860,28 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   read: {
     names: ['read'],
     title: 'Read',
-    body: 'shows the query’s read as JSON: which source, which fields, and the filters and window. Its words are above the tabs.',
+    body: 'shows the insight’s read as JSON: which source, which fields, and the filters and window. Its words are above the tabs.',
   },
   ask: {
     names: ['ask'],
     controls: ['script-ask-send'],
     title: 'Ask',
-    body: 'hands your question to the agent. It writes a query from what your audits keep, runs it, and puts it on this page for you to check and save.',
+    body: 'hands your question to the agent. It writes an insight from what your audits keep, runs it, and puts it on this page for you to check and save.',
   },
   'ask-for-a-query': {
-    names: ['ask for a query'],
+    names: ['ask for an insight'],
     title: 'Ask',
     body: 'say what you want to know about your data, in your own words. A field no audit keeps cannot be read, and the agent says so.',
   },
   'open-queries': {
-    names: ['open queries'],
-    title: 'Queries',
-    body: 'this tenant’s queries: each reads what your audits keep and can send its answer by email or chat on a schedule.',
+    names: ['open insights'],
+    title: 'Insights',
+    body: 'this tenant’s insights: each reads what your audits keep and can send its answer by email or chat on a schedule.',
   },
   'on-schedule': {
     names: ['on schedule'],
     title: 'On schedule',
-    body: 'whether the query runs by itself at its time and sends. It is kept with Save; with no schedule set up it stays off.',
+    body: 'whether the insight runs by itself at its time and sends. It is kept with Save; with no schedule set up it stays off.',
   },
   'on-schedule-set-up-a-schedule-first': {
     names: ['on schedule: set up a schedule first'],
@@ -897,19 +897,19 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'on-schedule-scheduling-needs-tenant-admin': {
     names: ['on schedule: scheduling needs tenant admin'],
     title: 'On schedule',
-    body: 'a schedule sends the tenant’s data out, so only a tenant admin can turn one on or change it. You can still run and save the query.',
+    body: 'a schedule sends the tenant’s data out, so only a tenant admin can turn one on or change it. You can still run and save the insight.',
   },
   'back-to-queries': {
-    names: ['back to queries'],
+    names: ['back to insights'],
     controls: ['script-back'],
-    title: 'Back to Queries',
-    body: 'the list of this tenant’s queries. Unsaved edits here are dropped on the way out.',
+    title: 'Back to Insights',
+    body: 'the list of this tenant’s insights. Unsaved edits here are dropped on the way out.',
   },
   'delete-query': {
-    names: ['delete query'],
+    names: ['delete insight'],
     controls: ['script-delete'],
-    title: 'Delete query',
-    body: 'asks first. A deleted query stops its schedule and leaves the Notifications grid; there is no undo.',
+    title: 'Delete insight',
+    body: 'asks first. A deleted insight stops its schedule and leaves the Notifications grid; there is no undo.',
   },
 
   /* ── Peak periods (DAR-BE-328) ──────────────────────────────────────────────── */
@@ -957,7 +957,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     names: ['move another run'],
     controls: ['peak-run-time-add'],
     title: 'Move another run',
-    body: 'opens a new run time: one automation or audit starts at another time on one day of the peak, or every day.',
+    body: 'opens a new run time: one routine or audit starts at another time on one day of the peak, or every day.',
   },
   'save-run-time': {
     names: ['save run time'],
@@ -1050,7 +1050,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'delete-hotwax-source': {
     names: ['delete hotwax source'],
     title: 'Delete HotWax source',
-    body: 'moves the connection to the bin and pauses its automations. Restore it from Show archived before the bin empties.',
+    body: 'moves the connection to the bin and pauses its routines. Restore it from Show archived before the bin empties.',
   },
   'delete-netsuite-auth-profile': {
     names: ['delete netsuite auth profile'],
@@ -1061,13 +1061,13 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     names: ['delete sftp server'],
     controls: ['delete-sftp-server'],
     title: 'Delete SFTP server',
-    body: 'moves the server to the bin and pauses the automations that fetch through it. Refused while another tenant still uses it.',
+    body: 'moves the server to the bin and pauses the routines that fetch through it. Refused while another tenant still uses it.',
   },
   'restore-connection': {
     names: ['restore connection'],
     controls: ['settings-restore-action'],
     title: 'Restore',
-    body: 'brings the connection back from the bin with its kept data. Its automations stay paused until you resume them.',
+    body: 'brings the connection back from the bin with its kept data. Its routines stay paused until you resume them.',
   },
   'show-archived': {
     names: ['show archived'],
@@ -1077,7 +1077,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'delete-shopify-config': {
     names: ['delete shopify config'],
     title: 'Delete Shopify config',
-    body: 'moves the connection to the bin and pauses its automations. Restore it from Show archived before the bin empties.',
+    body: 'moves the connection to the bin and pauses its routines. Restore it from Show archived before the bin empties.',
   },
   'show-client-id': {
     names: ['show client id'],
@@ -1207,7 +1207,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'open-notifications': {
     names: ['open notifications'],
     title: 'Notifications',
-    body: 'opens every space and what posts to each: streaks, audit updates, automations, scripts. A dot moved there takes effect on the click.',
+    body: 'opens every space and what posts to each: streaks, audit updates, routines, insights. A dot moved there takes effect on the click.',
   },
   'open-config-history': {
     names: ['open config history'],
@@ -1275,13 +1275,13 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'the source changes what it fetches from the next run. Finished runs keep whatever they compared.',
   },
   'automation-is-running': {
-    names: ['automation is running'],
-    title: 'Automation is running',
+    names: ['routine is running'],
+    title: 'Routine is running',
     body: 'the schedule is live. Pausing it stops future runs only — everything it has already produced is kept.',
   },
   'automation-is-paused': {
-    names: ['automation is paused'],
-    title: 'Automation is paused',
+    names: ['routine is paused'],
+    title: 'Routine is paused',
     body: 'no run will fire. Starting it again picks up from the next scheduled time; the ones it missed are not made up.',
   },
   /* ── Icon actions that navigate, so they are links rather than buttons ──────── */
@@ -1298,16 +1298,16 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'every execution of this saved run, newest first. Each one is a record of what was true when it went.',
   },
   'edit-automation': {
-    names: ['edit automation'],
+    names: ['edit routine'],
     controls: ['automation-edit-action'],
-    title: 'Edit automation',
+    title: 'Edit routine',
     body: 'changes its schedule, window and saved run. It takes effect from the next fire and leaves finished runs alone.',
   },
   'back-to-automations': {
-    names: ['back to automations'],
+    names: ['back to routines'],
     controls: ['back-automations'],
-    title: 'Back to Automations',
-    body: 'the list of every automation on this tenant. Nothing on this page is saved or discarded on the way.',
+    title: 'Back to Routines',
+    body: 'the list of every routine on this tenant. Nothing on this page is saved or discarded on the way.',
   },
   'open-full-config-dashboard': {
     names: ['open full config dashboard'],
@@ -1318,7 +1318,7 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
   'edit-hotwax-auth': {
     names: ['edit hotwax auth'],
     title: 'Edit HotWax Auth',
-    body: 'the credentials this connection uses. Every run and automation pointing at it picks the change up on its next run.',
+    body: 'the credentials this connection uses. Every run and routine pointing at it picks the change up on its next run.',
   },
   'edit-shopify-config': {
     names: ['edit shopify config'],
@@ -1513,8 +1513,8 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'whether the email to everyone with access, plus the extra addresses, and the chat space’s card go out when each audit run finishes. It takes effect on save.',
   },
   'save-query': {
-    names: ['save query'],
-    title: 'Save query',
+    names: ['save insight'],
+    title: 'Save insight',
     body: 'checks the read and script and keeps them, with the schedule, for the whole tenant. The schedule runs the saved version; an unsaved edit never runs on schedule.',
   },
 
@@ -1644,10 +1644,11 @@ export const ACTION_PATTERNS: readonly (readonly [RegExp, ActionEntry])[] = Obje
     title: 'Retry not run',
     body: 'goes again for each check that did not run, one after another, from what its last read already fetched. Checks that ran are left alone.',
   }],
-  // DAR-UI-124, DAR-BE-334: each Queries row names its query ("Open query <name>"); the query page's facts name their value.
+  // DAR-UI-124, DAR-BE-334: each Queries row named its query ("Open query <name>"); the insight page's facts name their value.
+  // DAR-UI-184: the regex is this entry's seed key, so it keeps the old word; only the text says insight.
   [/^open query .+$/, {
     title: 'Open',
-    body: 'this query’s own page: what it reads, its script, its schedule and its runs.',
+    body: 'this insight’s own page: what it reads, its script, its schedule and its runs.',
   }],
   [/^schedule: .+$/, {
     title: 'Schedule',

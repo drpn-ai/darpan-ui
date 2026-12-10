@@ -105,7 +105,7 @@ describe('ReconciliationAutomationsPage', () => {
     expect(wrapper.text()).toContain('Routine Runs')
     expect(wrapper.findAll('[data-testid="automation-create-action"]')).toHaveLength(1)
     const createAction = wrapper.get('[data-testid="automation-create-action"]')
-    expect(createAction.text()).toBe('Create Routine')
+    expect(createAction.text()).toBe('New routine')
     expect(createAction.attributes('aria-disabled')).toBeUndefined()
     expect(JSON.parse(createAction.attributes('data-to') ?? '{}')).toEqual({ name: 'reconciliation-automation-create' })
     expect(createAction.attributes('data-needs')).toBe('edit')
@@ -125,7 +125,7 @@ describe('ReconciliationAutomationsPage', () => {
     expect(wrapper.find('[data-testid="automation-delete-AUT_ACTIVE_API"]').exists()).toBe(false)
   })
 
-  it('allows view-only users to open routine dashboards and shows Create Routine disabled (DAR-UI-173)', async () => {
+  it('allows view-only users to open routine dashboards and shows New routine disabled (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
 
     const wrapper = mount(ReconciliationAutomationsPage)
@@ -139,10 +139,10 @@ describe('ReconciliationAutomationsPage', () => {
     expect(createAction.attributes('href')).toBeUndefined()
     expect(createAction.attributes('data-to')).toBeUndefined()
     expect(createAction.attributes('data-needs')).toBe('edit')
-    expect(createAction.text()).toBe('Create Routine')
+    expect(createAction.text()).toBe('New routine')
   })
 
-  it('shows the empty-state Create Routine disabled for view-only users (DAR-UI-173)', async () => {
+  it('shows the empty-state New routine disabled for view-only users (DAR-UI-173)', async () => {
     permissions.canEditTenantSettings = false
     listAutomations.mockResolvedValueOnce({
       ok: true,

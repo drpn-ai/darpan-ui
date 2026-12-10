@@ -263,7 +263,7 @@ const staticCommandActions: CommandAction[] = [
   {
     id: 'navigate-notifications',
     label: 'Configure Notifications',
-    description: 'Choose where streaks, audit updates, routines and scripts post, and add chat spaces.',
+    description: 'Choose where streaks, audit updates, routines and insights post, and add chat spaces.',
     group: 'Navigate',
     to: '/settings/notifications',
     aliases: ['notifications', 'google chat', 'gchat', 'slack', 'webhook', 'chat space', 'streaks', 'run notification', 'run completion'],
@@ -353,7 +353,7 @@ const staticCommandActions: CommandAction[] = [
   {
     id: 'navigate-automations',
     label: 'Open Routines',
-    description: 'Review scheduled reconciliation routines.',
+    description: 'Review scheduled routines.',
     group: 'Navigate',
     to: '/routines',
     aliases: ['automations', 'automation dashboard', 'scheduled runs', 'scheduled reconciliation', 'pause automation', 'run automation'],

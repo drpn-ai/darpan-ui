@@ -647,8 +647,8 @@ const submitDisabled = computed(() => (
 ))
 
 const purposeOptions: WorkflowShortcutChoiceOption[] = [
-  { value: 'existing-run', label: 'Automate an existing reconciliation', shortcutKey: 'A' },
-  { value: 'new-run', label: 'Create a new reconciliation and automate it', shortcutKey: 'B' },
+  { value: 'existing-run', label: 'Make an existing run a routine', shortcutKey: 'A' },
+  { value: 'new-run', label: 'Create a new run and make it a routine', shortcutKey: 'B' },
 ]
 const supportedInputModeIds = [AUTOMATION_INPUT_MODE_API_RANGE, AUTOMATION_INPUT_MODE_SFTP_FILES]
 const schedulePresetOptions = computed<Array<{ value: SchedulePreset; label: string }>>(() => {

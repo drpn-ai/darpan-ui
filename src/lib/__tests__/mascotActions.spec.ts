@@ -540,3 +540,11 @@ describe('filter mode actions (DAR-BE-054)', () => {
     expect(MASCOT_ACTIONS['only-these-values']?.title).not.toBe('Operator')
   })
 })
+
+// DAR-UI-184. Insight replaced "query" only as the name of the tenant's own questions; a NetSuite query is still a query.
+describe('feature names (DAR-UI-184)', () => {
+  it('NetSuite query entries keep the word query', () => {
+    expect(MASCOT_ACTIONS['add-match-rule']?.body).toContain('narrows the query inside NetSuite')
+    expect(MASCOT_ACTIONS.preview?.body).toContain('runs the query against NetSuite')
+  })
+})

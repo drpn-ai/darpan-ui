@@ -267,8 +267,8 @@ describe('ReconciliationAutomationWorkflowPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('What is this routine for?')
-    expect(wrapper.text()).toContain('Automate an existing reconciliation')
-    expect(wrapper.text()).toContain('Create a new reconciliation and automate it')
+    expect(wrapper.text()).toContain('Make an existing run a routine')
+    expect(wrapper.text()).toContain('Create a new run and make it a routine')
 
     await chooseCard(wrapper, 'automation-purpose-choice-new-run')
 

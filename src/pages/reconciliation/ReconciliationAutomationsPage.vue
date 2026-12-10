@@ -39,7 +39,7 @@
         data-testid="automation-create-action"
         @click="setAutomationsOrigin"
       >
-        Create Routine
+        New routine
       </AppActionLink>
     </StaticPageSection>
 
@@ -52,7 +52,7 @@
       data-testid="automation-create-action"
       @click="setAutomationsOrigin"
     >
-      Create Routine
+      New routine
     </AppActionLink>
   </StaticPageFrame>
 </template>

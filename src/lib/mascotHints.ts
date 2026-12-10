@@ -84,7 +84,7 @@ export const MASCOT_HINTS: Readonly<Record<string, readonly Hint[]>> = Object.fr
   ]),
   'reconciliation-automations': Object.freeze([
     { id: 'automation-tile', text: 'Open one to see its schedule, its window, and what it has actually been doing.', when: control('automation-tile') },
-    { id: 'automation-create-action', text: 'Create Automation builds a new one on top of a saved run.', when: control('automation-create-action') },
+    { id: 'automation-create-action', text: 'New routine builds one on top of a saved run.', when: control('automation-create-action') },
   ]),
   'reconciliation-automation-dashboard': Object.freeze([
     { id: 'automation-setup-summary', text: 'Rest on Schedule or Window — they are the two most easily confused settings here.', when: control('automation-setup-summary') },
@@ -209,10 +209,10 @@ export const MASCOT_HINTS: Readonly<Record<string, readonly Hint[]>> = Object.fr
   ]),
   // DAR-UI-138: a query saves only with a name. Save stays pressable; pressing it nameless makes the mascot say this.
   'settings-tenant-script-new': Object.freeze([
-    { id: 'query-save-blocked', text: 'A query needs a name before it saves. Type one in the title at the top.', when: control('script-save-blocked') },
+    { id: 'query-save-blocked', text: 'An insight needs a name before it saves. Type one in the title at the top.', when: control('script-save-blocked') },
   ]),
   'settings-tenant-script': Object.freeze([
-    { id: 'query-save-blocked', text: 'A query needs a name before it saves. Type one in the title at the top.', when: control('script-save-blocked') },
+    { id: 'query-save-blocked', text: 'An insight needs a name before it saves. Type one in the title at the top.', when: control('script-save-blocked') },
   ]),
   'settings-notifications': Object.freeze([
     { id: 'notifications-grid', text: 'One dot per row: a thing posts to one space, or nowhere. A click moves it at once, with no Save.', when: control('notifications-grid') },
@@ -220,7 +220,7 @@ export const MASCOT_HINTS: Readonly<Record<string, readonly Hint[]>> = Object.fr
     { id: 'notifications-add-space', text: 'Add space asks where first: a Slack channel or a Google Chat space, then what moves there.', when: control('notifications-add-space') },
   ]),
   'settings-user': Object.freeze([
-    { id: 'user-timezone-card', text: 'Your timezone changes how times read to you here — not when a scheduled automation fires.', when: control('user-timezone-card') },
+    { id: 'user-timezone-card', text: 'Your timezone changes how times read to you here — not when a scheduled routine fires.', when: control('user-timezone-card') },
     { id: 'user-notification-default-card', text: 'This is your own default. It does not change what anyone else is sent.', when: control('user-notification-default-card') },
   ]),
 
@@ -246,9 +246,9 @@ export const MASCOT_HINTS: Readonly<Record<string, readonly Hint[]>> = Object.fr
     { id: 'automation-window-select', text: 'How far back each run reaches. How often it runs is the schedule, and the two are set separately.', when: control('automation-window-select') },
   ]),
   'reconciliation-automation-edit': Object.freeze([
-    { id: 'automation-edit-sync', text: 'Sync replaces this automation’s source setup and filters with the run’s current ones.', when: control('automation-edit-sync') },
+    { id: 'automation-edit-sync', text: 'Sync replaces this routine’s source setup and filters with the run’s current ones.', when: control('automation-edit-sync') },
     { id: 'automation-edit-window-fields', text: 'Widening the window makes each run reach further back. It does not make runs happen more often.', when: control('automation-edit-window-fields') },
-    { id: 'automation-edit-chat-space-fields', text: 'This is where this automation’s own notice goes, whichever space the tenant defaults to.', when: control('automation-edit-chat-space-fields') },
+    { id: 'automation-edit-chat-space-fields', text: 'This is where this routine’s own notice goes, whichever space the tenant defaults to.', when: control('automation-edit-chat-space-fields') },
   ]),
   'schemas-create': Object.freeze([
     { id: 'wizard-next', text: 'One question per card, and nothing is saved until the last one — leaving now costs you nothing.', when: control('wizard-next') },

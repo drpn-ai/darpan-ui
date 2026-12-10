@@ -71,12 +71,12 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   automationSchedule: {
     title: 'Schedule',
-    body: 'when this automation wakes up on its own. Nothing to do with which records it then looks at — that is the window, just below.',
+    body: 'when this routine wakes up on its own. Nothing to do with which records it then looks at — that is the window, just below.',
   },
   // DAR-BE-451.
   automationRunEmail: {
     title: 'Run email',
-    body: 'the addresses that get each finished run of this automation, with its chat card’s words. Only a tenant admin changes the list; nobody on it, nobody is emailed.',
+    body: 'the addresses that get each finished run of this routine, with its chat card’s words. Only a tenant admin changes the list; nobody on it, nobody is emailed.',
   },
   automationRunEmailTo: {
     title: 'Send to',
@@ -104,7 +104,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   previousRun: {
     title: 'Previous run',
-    body: 'the last time this automation actually went. Further back than the schedule implies means something skipped.',
+    body: 'the last time this routine actually went. Further back than the schedule implies means something skipped.',
   },
   nextRun: {
     title: 'Next run',
@@ -255,11 +255,11 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     title: 'Filters',
     body: 'rules for which records a source pulls at all — either excluding the values you list or keeping only those. What a filter leaves out never arrives, so it cannot show up as a difference.',
   },
-  // The Automations page titles this list “Automation Runs”, which reads like a run
-  // history and is not one — every tile under it is a saved automation. Kept as its own
+  // The Routines page titles this list “Routine Runs”, which reads like a run
+  // history and is not one — every tile under it is a saved routine. Kept as its own
   // entry rather than pointed at previousRuns for exactly that reason.
   automations: {
-    title: 'Automations',
+    title: 'Routines',
     body: 'the saved runs set to go off on their own, one tile each. Open one for its schedule, its window, and what it has actually been doing.',
   },
   // The run result page's own vocabulary. These four existed nowhere, which is why a
@@ -309,7 +309,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   previousRuns: {
     title: 'Previous runs',
-    body: 'every execution of this automation, newest first. Each is a record of what was true when it went — re-run rather than editing one.',
+    body: 'every execution of this routine, newest first. Each is a record of what was true when it went — re-run rather than editing one.',
   },
   previousResults: {
     title: 'Previous results',
@@ -470,15 +470,15 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   /* ── Automation dashboard, connections, config (DAR-UI-103) ───────────────────── */
   automationSetup: {
     title: 'Setup',
-    body: 'everything a scheduled run of this automation uses. Changes apply from the next run; finished runs keep what was true when they ran.',
+    body: 'everything a scheduled run of this routine uses. Changes apply from the next run; finished runs keep what was true when they ran.',
   },
   automationBasedOn: {
     title: 'Based on',
-    body: 'the saved run this automation copied its sources and filters from. It runs its own copy, so a later edit to that run reaches it only when you sync.',
+    body: 'the saved run this routine copied its sources and filters from. It runs its own copy, so a later edit to that run reaches it only when you sync.',
   },
   automationId: {
-    title: 'Automation ID',
-    body: 'how Darpan refers to this automation in logs, chat messages and the CLI. The name can change and this cannot, so quote it when asking for help.',
+    title: 'Routine ID',
+    body: 'how Darpan refers to this routine in logs, chat messages and the CLI. The name can change and this cannot, so quote it when asking for help.',
   },
   connectionDiagnostics: {
     title: 'Diagnostics',
@@ -683,7 +683,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   peakRunTarget: {
     title: 'Run',
-    body: 'the automation or audit this time applies to. An audit moves every automation it checks.',
+    body: 'the routine or audit this time applies to. An audit moves every routine it checks.',
     byDirectiveOnly: true,
   },
   peakRunNormal: {
@@ -746,7 +746,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   connectionBin: {
     // DAR-BE-420: what Show archived lists.
     title: 'Show archived',
-    body: 'deleted connections wait in the bin, with their kept data, until it empties. Restore brings one back; its automations stay paused.',
+    body: 'deleted connections wait in the bin, with their kept data, until it empties. Restore brings one back; its routines stay paused.',
     byDirectiveOnly: true,
   },
   connectionUsername: {
@@ -775,7 +775,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   sftpHost: {
     title: 'Host',
-    body: 'the server’s address. A path after it (host/inbound) becomes the folder runs read, unless the automation names its own.',
+    body: 'the server’s address. A path after it (host/inbound) becomes the folder runs read, unless the routine names its own.',
     byDirectiveOnly: true,
   },
   sftpPort: {
@@ -829,7 +829,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   // DAR-UI-123: the Notifications page, its grid and its Slack line.
   notificationRoutes: {
     title: 'Notifications',
-    body: 'where each thing that posts to chat posts: streaks, each audit update, each automation and each deployed script. One space each, or none.',
+    body: 'where each thing that posts to chat posts: streaks, each audit update, each routine and each insight. One space each, or none.',
     byDirectiveOnly: true,
   },
   notificationSource: {
@@ -839,7 +839,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   notificationNowhere: {
     title: 'Nowhere',
-    body: 'posts nothing to chat; the thing still runs. A query schedule has no Nowhere: switch it off on its query instead.',
+    body: 'posts nothing to chat; the thing still runs. An insight schedule has no Nowhere: switch it off on its insight instead.',
     byDirectiveOnly: true,
   },
   notificationPaused: {
@@ -854,7 +854,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   chatSpaceName: {
     title: 'Space name',
-    body: 'what every picker calls this destination: automations, scripts, your own notification default. Two alike are easy to mix up.',
+    body: 'what every picker calls this destination: routines, insights, your own notification default. Two alike are easy to mix up.',
   },
   accountPassword: {
     title: 'Password',
@@ -880,7 +880,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   userNotificationDefault: {
     title: 'Notifications',
-    body: 'your own chat space, offered as “My default space” when you pick where an automation posts.',
+    body: 'your own chat space, offered as “My default space” when you pick where a routine posts.',
     byDirectiveOnly: true,
   },
   cliSessionHost: {
@@ -944,12 +944,12 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   // DAR-BE-334: the queries pages (were scripts).
   scriptName: {
     title: 'Name',
-    body: 'must be unique in this tenant. A second query with the same name is refused when you save.',
+    body: 'must be unique in this tenant. A second insight with the same name is refused when you save.',
     byDirectiveOnly: true,
   },
   scriptAsk: {
     title: 'Ask',
-    body: 'say what you want to know; the agent writes a query from what your audits keep and runs it before you see it. Nothing is saved until you save.',
+    body: 'say what you want to know; the agent writes an insight from what your audits keep and runs it before you see it. Nothing is saved until you save.',
     byDirectiveOnly: true,
   },
   scriptBody: {
@@ -958,7 +958,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   scriptSchedule: {
     title: 'Schedule',
-    body: 'when this query runs by itself, read in the tenant’s timezone, not your own. Only a tenant admin can schedule one, and it sends as whoever saved the schedule.',
+    body: 'when this insight runs by itself, read in the tenant’s timezone, not your own. Only a tenant admin can schedule one, and it sends as whoever saved the schedule.',
     byDirectiveOnly: true,
   },
   scriptPostTo: {
@@ -977,12 +977,12 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   scriptInputRun: {
     title: 'Read',
-    body: 'what the query reads, only from what your audits already keep: a dataset’s kept fields, a saved run’s newest result, or an audit’s findings. A field no audit keeps cannot be read.',
+    body: 'what the insight reads, only from what your audits already keep: a dataset’s kept fields, a saved run’s newest result, or an audit’s findings. A field no audit keeps cannot be read.',
   },
   // DAR-UI-138: the query's Data popup. Generic words, so each is reached only through its v-explain.
   queryData: {
     title: 'Data',
-    body: 'one thing the query reads: an audit’s findings, a saved run’s newest result, or a dataset. The script sees it under the name at the bottom.',
+    body: 'one thing the insight reads: an audit’s findings, a saved run’s newest result, or a dataset. The script sees it under the name at the bottom.',
     byDirectiveOnly: true,
   },
   queryDataWindow: {
@@ -1017,7 +1017,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
   },
   automationSftpServer: {
     title: 'SFTP Server',
-    body: 'the saved server and login this side reads its file from on every run. Change the login there and every automation using it changes too.',
+    body: 'the saved server and login this side reads its file from on every run. Change the login there and every routine using it changes too.',
     byDirectiveOnly: true,
   },
   automationRemotePath: {
@@ -1026,8 +1026,8 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     byDirectiveOnly: true,
   },
   automationName: {
-    title: 'Automation Name',
-    body: 'the name every chat message about this automation’s runs carries. Rename it freely; logs and the CLI go by the automation ID.',
+    title: 'Routine Name',
+    body: 'the name every chat message about this routine’s runs carries. Rename it freely; logs and the CLI go by the routine ID.',
   },
   automationChatSpace: {
     title: 'Chat Space',

@@ -136,7 +136,7 @@ export const LABEL_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   'read options': 'readOptions',
   // NOT previousRuns: the Automations page titles its list of saved automations
   // "Automation Runs", so this label sits over automation tiles, never over executions.
-  'automation runs': 'automations',
+  'routine runs': 'automations',
   // Same trap as "Automation Runs": HomePage's Other Runs grid holds saved runs, and
   // the run history's Most Recent is one generated result — neither is an execution.
   'other runs': 'savedRuns',
@@ -157,7 +157,7 @@ export const LABEL_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   'operations': 'operations',
   'auth': 'authType',
   'rule sets': 'ruleSet',
-  'automations': 'automations',
+  'routines': 'automations',
 
   // Result surfaces (DAR-UI-103). Most new entries are reached by their own title; these are
   // the places the screen words it differently.

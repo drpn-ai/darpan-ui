@@ -6,6 +6,8 @@ import { installLocalStorageStub } from '../test/localStorage'
 import { declarationsFor, hasRule, rootTokens } from '../test/cssRules'
 import { COMMAND_PALETTE_OPEN_REQUEST_EVENT, DISMISS_INLINE_MENUS_EVENT, WORKFLOW_CANCEL_REQUEST_EVENT, WORKFLOW_HINT_REQUEST_EVENT } from '../lib/uiEvents'
 import { openDialog } from '../lib/dialogLayer'
+import { rankCommandActions } from '../lib/commandSearch'
+import type { CommandAction } from '../lib/types/ux'
 
 const ensureAuthenticated = vi.hoisted(() => vi.fn().mockResolvedValue(true))
 const logoutSession = vi.hoisted(() => vi.fn().mockResolvedValue(true))
@@ -957,6 +959,19 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     palette.vm.$emit('execute', queries)
     await flushPromises()
     expect(push).toHaveBeenCalledWith('/insights')
+  })
+
+  // DAR-UI-184. The old feature words still find the renamed pages.
+  it('typing an old feature word still finds the renamed page', async () => {
+    const wrapper = mountApp()
+    await flushPromises()
+
+    const palette = await openLauncher(wrapper)
+    const actions = palette.props('actions') as CommandAction[]
+    const cases: Array<[string, string]> = [['automation', 'Open Routines'], ['automations', 'Open Routines'], ['routine', 'Open Routines'], ['queries', 'Insights'], ['query', 'Insights']]
+    for (const [typed, label] of cases) {
+      expect(rankCommandActions(actions, typed).map((action) => action.label), typed).toContain(label)
+    }
   })
 
   it('uses a reduced gap between the floating quick actions and Ask Darpan bubble', () => {

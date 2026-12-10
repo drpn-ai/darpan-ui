@@ -92,10 +92,10 @@ describe('the saved run page', () => {
  * over a list of automations.
  */
 const AUTOMATIONS_PAGE = `
-  <h1>Automations</h1>
+  <h1>Routines</h1>
   <section class="static-page-section">
     <header class="static-page-section-head">
-      <h2 class="static-page-section-heading">Automation Runs</h2>
+      <h2 class="static-page-section-heading">Routine Runs</h2>
     </header>
     <div class="static-page-section-body">
       <div class="static-page-tile-grid static-page-record-grid">
@@ -120,8 +120,8 @@ describe('the automations list page', () => {
     // dashboard's own Previous Runs table and is false here in every particular.
     const host = mountAutomations()
 
-    expect(termFor(host, 'h1', 'Automations')).toBe('automations')
-    expect(termFor(host, 'h2', 'Automation Runs')).toBe('automations')
+    expect(termFor(host, 'h1', 'Routines')).toBe('automations')
+    expect(termFor(host, 'h2', 'Routine Runs')).toBe('automations')
   })
 
   it('says nothing about an automation’s name', () => {
@@ -297,8 +297,8 @@ describe('every label in the app has an answer', () => {
     'audit settings': 'page title only while the audit loads or fails to; the audit\'s own name replaces it',
     'account': 'section title over fields that each answer for themselves',
     'approve cli': 'page title; the Approve button carries the consequence',
-    'queries': 'page title (DAR-BE-334); the section note says what a query is',
-    'query': 'page title only while the query loads or fails to; its own name replaces it (DAR-BE-334)',
+    'insights': 'page title (DAR-BE-334, DAR-UI-184); the section note says what an insight is',
+    'insight': 'page title only while the insight loads or fails to; its own name replaces it (DAR-BE-334, DAR-UI-184)',
     'schema library': 'page title; Saved Schemas right below it answers',
     'netsuite': 'page title naming the system whose connections are listed',
     'hotwax': 'page title naming the system whose connections are listed',
