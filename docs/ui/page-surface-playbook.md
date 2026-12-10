@@ -32,6 +32,7 @@ Use this file as the shared contract reference before migrating or creating sett
 
 ## Shared controls
 
+- **Feature names are locked** (DAR-UI-184, Aditi 2026-12-10): Run (types Sync and Lifecycle; sub-feature **Routine**, the scheduled copy of a run) · Audit · Pulse · **Insight** (the tenant's own scheduled question). Visible text, mascot words, emails, chat cards, docs and CLI help say routine and insight; code ids, entities, services, route names and test ids keep `automation`/`query` (`ReconciliationAutomation`, `TenantQuery`, `reconciliation-automation*`). A NetSuite/SQL/GraphQL query is still a query. Guarded by `src/__tests__/featureNamesAreLocked.spec.ts`.
 - Use `AppSelect` or `WorkflowSelect` for controlled select menus; do not fall back to native `<select>` on editable surfaces.
 - Use `StaticEditableTitle` for inline title editing instead of page-local `contenteditable` handlers or bordered title inputs.
 - Use `AppTableFrame` for editable table patterns and prefer shared table cell classes over scoped alignment fixes.
