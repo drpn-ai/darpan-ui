@@ -131,6 +131,7 @@ onBeforeUnmount(() => {
 .confetti-piece {
   position: absolute;
   top: 0;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- a confetti scrap's barely-rounded corner, smaller than any radius role */
   border-radius: 1px;
   transform: translate3d(0, -6vh, 0);
   animation-name: confetti-fall;

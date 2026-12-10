@@ -256,13 +256,13 @@ const chakriY = GROUND_Y - CHAKRI.radius - 1
     opacity: 0;
   }
 
-  2%,
-  17% {
+  2% {
     opacity: 0.9;
   }
 
   17% {
     stroke-dashoffset: 0.22;
+    opacity: 0.9;
   }
 
   19%,

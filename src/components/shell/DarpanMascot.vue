@@ -388,17 +388,21 @@ onBeforeUnmount(() => {
 }
 
 .mascot-cheek-saffron {
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- the flag's own colour (Republic Day tricolour), not a theme role */
   fill: #ff9933;
 }
 
 /* The white stripe keeps a hairline edge so it still shows on the light theme's pale fur. */
 .mascot-cheek-white {
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- the flag's own colour (Republic Day tricolour), not a theme role */
   fill: #ffffff;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- a fixed hairline so the white stripe shows on pale fur in both themes */
   stroke: #c9c9c9;
   stroke-width: 0.25;
 }
 
 .mascot-cheek-green {
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- the flag's own colour (Republic Day tricolour), not a theme role */
   fill: #138808;
 }
 
