@@ -419,6 +419,12 @@ export function splitHeadline(headline: string | null | undefined): { subject: s
   return at > 0 ? { subject: text.slice(0, at), rest: text.slice(at + 2) } : { subject: text, rest: '' }
 }
 
+/** DAR-UI-186 (Aditi: "make it uniform ... only order name"). A findings-list row: the order's name alone, else, for a
+ *  finding about no order, its headline's subject. */
+export function findingRowName(headline: string | null | undefined, rows: RecordRow[]): string {
+  return orderNameOf(rows) || splitHeadline(headline).subject
+}
+
 /** A history code in words: stillOpen -> "Still open". */
 export function eventLabel(event: string | null | undefined): string {
   const words = (event ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()

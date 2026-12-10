@@ -499,19 +499,27 @@ describe('AuditColumns actions without run access', () => {
   })
 })
 
-// DAR-UI-186 (Aditi: "show Shopify order name instead of hotwax id", UI only). The list row names an order by the name
-// its records carry; the row's id, link and screen-reader id stay the finding's own.
+// DAR-UI-186 (Aditi: "show Shopify order name instead of hotwax id"; "make it uniform ... no need for long sentences...
+// only order name"). Every list row names its order and nothing else; a finding with no order keeps its headline's subject.
+// The row's id, link and screen-reader id stay the finding's own.
 describe('AuditColumns finding row subject', () => {
-  it('names an order by its Shopify order name, and keeps the HotWax id where no record names it', () => {
-    const named = report(null) as unknown as { categories: { orders: { statements: { R2: { findings: Record<string, unknown>[] } } } } }
-    const finding = named.categories.orders.statements.R2.findings[0]!
-    Object.assign(finding, { headline: 'Order M1173432: not invoiced', records: { OMS: { order: [{ id: '#GOR197395235', internalId: 'M1173432', status: 'Completed' }] } } })
-    const w = mountColumns(null, 'open', undefined, { report: named })
-    expect(w.get('[data-testid="audit-finding-row"] .audit-finding-subject').text()).toBe('Order #GOR197395235')
-    expect(w.get('[data-testid="audit-finding-row"]').attributes('title')).toBe('F-1')
+  type Named = { categories: { orders: { statements: { R2: { findings: Record<string, unknown>[] } } } } }
+  const row = (headline: string, records: unknown) => {
+    const named = report(null) as unknown as Named
+    Object.assign(named.categories.orders.statements.R2.findings[0]!, { headline, records })
+    return mountColumns(null, 'open', undefined, { report: named }).get('[data-testid="audit-finding-row"]')
+  }
+  const order = { OMS: { order: [{ id: '#GOR197395235', internalId: 'M1173432', status: 'Completed' }] } }
+  const shopify = { Shopify: { order: [{ id: '19063245275230', internalId: null, status: null, orderName: '#97516' }] } }
 
-    Object.assign(finding, { records: {} })
-    const bare = mountColumns(null, 'open', undefined, { report: named })
-    expect(bare.get('[data-testid="audit-finding-row"] .audit-finding-subject').text()).toBe('Order M1173432')
+  it('shows only the order name, whatever the headline says', () => {
+    expect(row('Order M1173432: not invoiced', order).get('.audit-finding-subject').text()).toBe('#GOR197395235')
+    expect(row('Shopify order 19063245275230 is completed in HotWax and on hold in Shopify', shopify).get('.audit-finding-subject').text()).toBe('#97516')
+    expect(row('Order M1173432: not invoiced', order).attributes('title')).toBe('F-1')
+  })
+
+  it("keeps the headline's subject when the finding names no order", () => {
+    expect(row('Invoice INV1 has no Etail id', {}).get('.audit-finding-subject').text()).toBe('Invoice INV1 has no Etail id')
+    expect(row('Order M1173432: not invoiced', {}).get('.audit-finding-subject').text()).toBe('Order M1173432')
   })
 })
