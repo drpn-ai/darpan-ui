@@ -97,11 +97,12 @@ const pageError = ref('')
 const pinError = ref('')
 
 // In page order. A query lands by its first input's source; no read, or one this page does not know, is script only.
+// An audit's findings and its morning report (auditReport) are both audit insights.
 const READ_GROUPS = [
-  { key: 'audit-findings', source: 'auditFindings', title: 'Audit findings' },
-  { key: 'run-results', source: 'runResult', title: 'Run results' },
-  { key: 'kept-records', source: 'dataset', title: 'Kept records' },
-  { key: 'script-only', source: null, title: 'Script only' },
+  { key: 'audit-findings', sources: ['auditFindings', 'auditReport'], title: 'Audit insights' },
+  { key: 'run-results', sources: ['runResult'], title: 'Run results' },
+  { key: 'kept-records', sources: ['dataset'], title: 'Kept records' },
+  { key: 'script-only', sources: [], title: 'Script only' },
 ] as const
 const SCRIPT_ONLY = READ_GROUPS[3]
 
@@ -135,7 +136,7 @@ const queryGroups = computed(() => {
     .filter((query) => !pinned.has(query.tenantQueryId))
     .forEach((query) => {
       const source = readSource(query.readSpecJson)
-      const key = (READ_GROUPS.find((group) => group.source !== null && group.source === source) ?? SCRIPT_ONLY).key
+      const key = (READ_GROUPS.find((group) => source !== null && (group.sources as readonly string[]).includes(source)) ?? SCRIPT_ONLY).key
       byKey.set(key, [...(byKey.get(key) ?? []), query])
     })
   return READ_GROUPS

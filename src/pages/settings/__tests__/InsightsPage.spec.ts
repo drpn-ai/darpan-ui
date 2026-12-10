@@ -93,7 +93,16 @@ describe('InsightsPage (/insights)', () => {
     expect(tileNames(wrapper, 'query-group-script-only')).toEqual(['Refund total', 'Broken read'])
     // Unmatched orders is the only run-result query and it is pinned.
     expect(wrapper.find('[data-testid="query-group-run-results"]').exists()).toBe(false)
-    expect(sectionTitles(wrapper)).toEqual(['Pinned Insights', 'Audit findings · 1', 'Kept records · 1', 'Script only · 2'])
+    expect(sectionTitles(wrapper)).toEqual(['Pinned Insights', 'Audit insights · 1', 'Kept records · 1', 'Script only · 2'])
+  })
+
+  it("files an audit's morning report with its findings, as one audit-insights group", async () => {
+    const queries = [query('100', 'Open findings', read('auditFindings')), query('700', 'NetSuite report', read('auditReport'))]
+    listTenantQueries.mockResolvedValue({ queries, library: [], limits: {}, pinnedQueryIds: [] })
+    const wrapper = await mountPage()
+    expect(tileNames(wrapper, 'query-group-audit-findings')).toEqual(['Open findings', 'NetSuite report'])
+    expect(wrapper.find('[data-testid="query-group-script-only"]').exists()).toBe(false)
+    expect(sectionTitles(wrapper)).toEqual(['Pinned Insights', 'Audit insights · 2'])
   })
 
   it('links each tile to its query', async () => {
