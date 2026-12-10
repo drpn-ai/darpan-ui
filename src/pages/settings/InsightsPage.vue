@@ -62,7 +62,7 @@
         :disabled="!canEdit"
         needs="edit"
       >
-        New Insight
+        New insight
       </AppActionLink>
     </div>
   </StaticPageFrame>

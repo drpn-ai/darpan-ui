@@ -135,10 +135,10 @@ describe('InsightsPage (/insights)', () => {
     expect(wrapper.text()).not.toContain('Pins are read-only right now.')
   })
 
-  it('offers New Insight to editors; viewers see it disabled and still pin', async () => {
+  it('offers New insight to editors; viewers see it disabled and still pin', async () => {
     const wrapper = await mountPage()
     const create = wrapper.find('[data-testid="query-new"]')
-    expect(create.text()).toBe('New Insight')
+    expect(create.text()).toBe('New insight')
     expect(JSON.parse(create.attributes('data-to')!)).toEqual({ name: 'settings-tenant-script-new' })
     expect(create.attributes('aria-disabled')).toBeUndefined()
     expect(create.attributes('data-needs')).toBe('edit')
@@ -146,7 +146,7 @@ describe('InsightsPage (/insights)', () => {
     permissions.canEditTenantSettings = false
     const viewer = await mountPage()
     const disabled = viewer.get('[data-testid="query-new"]')
-    expect(disabled.text()).toBe('New Insight')
+    expect(disabled.text()).toBe('New insight')
     expect(disabled.attributes('aria-disabled')).toBe('true')
     expect(disabled.attributes('href')).toBeUndefined()
     expect(disabled.attributes('data-to')).toBeUndefined()
