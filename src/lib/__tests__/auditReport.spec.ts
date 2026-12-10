@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ackNoteParagraphs, basicFacts, checkStatusBadge, eventLabel, findingStateBadge, heldChain, orderLineRows, orderNameOf, periodOptions, recordDetails, recordKind, typeDetails, recordLabel, recordRows, recordTypeLabel, shortDate, shortRange, splitHeadline, systemLabel } from '../auditReport'
+import { ackNoteParagraphs, basicFacts, checkStatusBadge, eventLabel, findingStateBadge, heldChain, orderLineRows, orderNameOf, periodOptions, recordDetails, recordKind, typeDetails, recordLabel, recordRows, recordTypeLabel, shortDate, shortRange, splitHeadline, subjectByOrderName, systemLabel } from '../auditReport'
 
 // DAR-UI-058. The audit view's words for the report JSON's codes, and rows for its keyed objects.
 describe('auditReport', () => {
@@ -49,6 +49,43 @@ describe('auditReport', () => {
       OMS: { order: [{ id: '#GOR197395235', internalId: 'M1173432', status: 'Completed' }] },
     })
     expect(orderNameOf(rows)).toBe('#GOR197395235')
+  })
+
+  // DAR-UI-186 (Aditi: "show Shopify order name instead of hotwax id", UI only). An order's or a line's subject reads by
+  // the name its own record carries; anything else, or an order the records do not name, keeps the HotWax id.
+  describe('subjectByOrderName', () => {
+    const order = recordRows({
+      Shopify: { order: [{ id: '18957262782595', internalId: null, status: null }] },
+      OMS: { order: [{ id: '#GOR197395235', internalId: 'M1173432', status: 'Completed' }] },
+    })
+    const lines = recordRows({
+      OMS: { orderItem: [{ id: 'M1167975/01', internalId: null, status: 'Completed', orderName: '#GOR195470263' }] },
+    })
+
+    it("names an order by the name its HotWax record carries", () => {
+      expect(subjectByOrderName('Order M1173432', order)).toBe('Order #GOR197395235')
+      expect(subjectByOrderName('Order M1167975', lines)).toBe('Order #GOR195470263')
+    })
+
+    it("names a line's order and keeps its line number", () => {
+      expect(subjectByOrderName('Line M1167975/01', lines)).toBe('Line #GOR195470263/01')
+    })
+
+    it('renames only the id in a headline with no colon', () => {
+      expect(subjectByOrderName('Order M1173432 was cancelled for fraud', order)).toBe('Order #GOR197395235 was cancelled for fraud')
+    })
+
+    it('keeps the HotWax id when no record of that order carries a name', () => {
+      expect(subjectByOrderName('Order M1', order)).toBe('Order M1')
+      expect(subjectByOrderName('Order M1', [])).toBe('Order M1')
+    })
+
+    it('leaves returns, invoices and plain text alone', () => {
+      const returned = recordRows({ OMS: { return: [{ id: 'M263376', internalId: null, status: null, orderName: '#GOR1' }] } })
+      expect(subjectByOrderName('Return M263376', returned)).toBe('Return M263376')
+      expect(subjectByOrderName('Invoice INV1 has no Etail id', order)).toBe('Invoice INV1 has no Etail id')
+      expect(subjectByOrderName('Parked in HotWax', order)).toBe('Parked in HotWax')
+    })
   })
 
   // DAR-UI-080 (Aditi: "add return channel ... warranty ID when available ... order total or return total"; "add order

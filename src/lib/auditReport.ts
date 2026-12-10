@@ -114,6 +114,23 @@ export function orderNameOf(rows: RecordRow[]): string {
 }
 
 /**
+ * DAR-UI-186 (Aditi: "show Shopify order name instead of hotwax id", UI only). "Order M1173432" -> "Order #GOR197395235",
+ * "Line M1167975/01" -> "Line #GOR195470263/01": the name comes from the record of that very order (its HotWax id as the
+ * record's id or internal id, or a line of it), never from another order in the finding. Other subjects are left alone.
+ */
+export function subjectByOrderName(subject: string, rows: RecordRow[]): string {
+  const match = /^(Order|Line) ([^\s/]+)/.exec(subject)
+  if (!match) return subject
+  const hotwaxId = match[2]!
+  const isThisOrder = (id: string) => id === hotwaxId || id.startsWith(`${hotwaxId}/`)
+  const name = rows.map((row) => {
+    if (row.orderName && (isThisOrder(row.id) || isThisOrder(row.internalId))) return row.orderName
+    return row.recordType === 'order' && row.internalId === hotwaxId ? row.id : ''
+  }).find((value) => value && value !== hotwaxId)
+  return name ? `${match[1]} ${name}${subject.slice(match[0].length)}` : subject
+}
+
+/**
  * DAR-UI-080 / DAR-UI-081. What explains the finding beyond each card's id and status, as label and value lines: the
  * customer, the order's and a return's date, its sales channel and ship method, a return's channel and warranty, totals
  * and customer deposits, when known.

@@ -21,6 +21,7 @@ import {
   recordRows,
   shortDate,
   splitHeadline,
+  subjectByOrderName,
   systemLabel,
   typeDetails,
   type RecordRow,
@@ -147,11 +148,15 @@ export function useFindingDetail(options: FindingDetailOptions): FindingDetail {
   const headline = computed(() => options.orderUnit()?.headline ?? finding()?.headline ?? '')
   const lead = computed(() => {
     const rest = splitHeadline(headline.value).rest
-    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : headline.value
+    return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : subjectByOrderName(headline.value, records.value)
   })
+  // DAR-UI-186. The order by its Shopify order name, said once: in the subject (or the colon-less lead), else on its own.
   const eyebrow = computed(() => {
     const split = splitHeadline(headline.value)
-    return [options.statement(), split.rest ? split.subject : '', orderNameOf(records.value)].filter(Boolean).join(' · ')
+    const subject = split.rest ? subjectByOrderName(split.subject, records.value) : ''
+    const name = orderNameOf(records.value)
+    const said = split.rest ? subject : lead.value
+    return [options.statement(), subject, name && !said.includes(name) ? name : ''].filter(Boolean).join(' · ')
   })
   // DAR-UI-140. The open finding's level: the order's (never its line's), else its row's, else its document's.
   const findingLevel = computed<{ level: AuditLevel; source: 'statement' | 'reason'; reason: string | null } | null>(() => {

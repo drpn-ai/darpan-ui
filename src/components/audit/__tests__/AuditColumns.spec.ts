@@ -498,3 +498,20 @@ describe('AuditColumns actions without run access', () => {
     expect(allowed.emitted('retry')?.[0]).toEqual([['inv']])
   })
 })
+
+// DAR-UI-186 (Aditi: "show Shopify order name instead of hotwax id", UI only). The list row names an order by the name
+// its records carry; the row's id, link and screen-reader id stay the finding's own.
+describe('AuditColumns finding row subject', () => {
+  it('names an order by its Shopify order name, and keeps the HotWax id where no record names it', () => {
+    const named = report(null) as unknown as { categories: { orders: { statements: { R2: { findings: Record<string, unknown>[] } } } } }
+    const finding = named.categories.orders.statements.R2.findings[0]!
+    Object.assign(finding, { headline: 'Order M1173432: not invoiced', records: { OMS: { order: [{ id: '#GOR197395235', internalId: 'M1173432', status: 'Completed' }] } } })
+    const w = mountColumns(null, 'open', undefined, { report: named })
+    expect(w.get('[data-testid="audit-finding-row"] .audit-finding-subject').text()).toBe('Order #GOR197395235')
+    expect(w.get('[data-testid="audit-finding-row"]').attributes('title')).toBe('F-1')
+
+    Object.assign(finding, { records: {} })
+    const bare = mountColumns(null, 'open', undefined, { report: named })
+    expect(bare.get('[data-testid="audit-finding-row"] .audit-finding-subject').text()).toBe('Order M1173432')
+  })
+})

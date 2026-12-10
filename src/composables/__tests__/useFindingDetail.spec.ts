@@ -70,6 +70,15 @@ describe('useFindingDetail', () => {
     expect(view.eyebrow.value).toBe('R2 · Order M1')
   })
 
+  // DAR-UI-186. An order the records name reads by that name, said once; with no colon the lead carries it.
+  it('names the order by its Shopify order name, once', () => {
+    const records = { OMS: { order: [{ id: '#GOR197395235', internalId: 'M1', status: 'Completed' }] } }
+    expect(detail({ doc: doc({ records }) }).view.eyebrow.value).toBe('R2 · Order #GOR197395235')
+    const plain = detail({ doc: doc({ records, headline: 'Order M1 was cancelled for fraud' }) }).view
+    expect(plain.lead.value).toBe('Order #GOR197395235 was cancelled for fraud')
+    expect(plain.eyebrow.value).toBe('R2')
+  })
+
   // DAR-UI-140. The order's level wins over its row's, and a level set on a cause says which cause.
   it('takes the order\'s level, never its row\'s, and names the cause a level was set on', () => {
     const orderUnit = { id: 'M1', kind: 'order', headline: 'Order M1', state: 'open', priority: 'P0', prioritySource: 'reason', priorityReason: 'Gift card' } as unknown as AuditFindingSummary

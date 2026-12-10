@@ -158,7 +158,7 @@
               @click="emit('navigate', { category, statement, finding: item.id })"
             >
               <span class="audit-row-split">
-                <span class="audit-finding-subject">{{ splitHeadline(item.headline).subject }}</span>
+                <span class="audit-finding-subject">{{ subjectByOrderName(splitHeadline(item.headline).subject, recordRows(item.records)) }}</span>
                 <span class="audit-row-sub" :class="{ 'audit-hot': item.state === 'open' && !rowAcknowledged(item) }">{{ rowAcknowledged(item) ? 'Acknowledged' : findingStateBadge(item.state).label }} · {{ ageShort(item.ageDays) }}<span v-if="closing.has(item.id)" class="audit-draft-tag" data-testid="audit-finding-closing"> · a draft closes it</span></span>
               </span>
               <!-- DAR-UI-075. An order: what holds it up, under its name. DAR-UI-098: its heading says the cause, so the row names
@@ -434,10 +434,12 @@ import { AUDIT_LEVELS } from '../../lib/api/auditTypes'
 import {
   checkStatusBadge,
   findingStateBadge,
+  recordRows,
   shortDate,
   shortRange,
   sourceReadBadge,
   splitHeadline,
+  subjectByOrderName,
   systemLabel,
 } from '../../lib/auditReport'
 import {
