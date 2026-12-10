@@ -25,7 +25,7 @@ export const routes: RouteRecordRaw[] = [
     // and chat. The route names keep their old settings-tenant-script* form because the mascot hints are keyed on them.
     path: '/insights',
     name: 'settings-tenant-scripts',
-    component: () => import('../pages/settings/TenantScriptsPage.vue'),
+    component: () => import('../pages/settings/InsightsPage.vue'),
     meta: { surfaceMode: 'static', staticPageLabel: 'Insights' },
   },
   {
@@ -33,13 +33,13 @@ export const routes: RouteRecordRaw[] = [
     // this visit's runs. /new stays before the param route.
     path: '/insights/new',
     name: 'settings-tenant-script-new',
-    component: () => import('../pages/settings/TenantScriptPage.vue'),
+    component: () => import('../pages/settings/InsightPage.vue'),
     meta: { surfaceMode: 'static', staticPageLabel: 'Insight' },
   },
   {
     path: '/insights/:tenantScriptId',
     name: 'settings-tenant-script',
-    component: () => import('../pages/settings/TenantScriptPage.vue'),
+    component: () => import('../pages/settings/InsightPage.vue'),
     meta: { surfaceMode: 'static', staticPageLabel: 'Insight' },
   },
   {

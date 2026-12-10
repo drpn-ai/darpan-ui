@@ -185,7 +185,7 @@ describe('every button in the app has an answer', () => {
     // DAR-BE-334: the agent's offered answers are its own words; the title toggle's three labels are each entered
     // ('on schedule', 'on schedule: scheduling needs tenant admin', 'on schedule: set up a schedule first').
     'components/settings/QueryDataPopup.vue': 'each Keep chip is named by the field it keeps (data)',
-    'pages/settings/TenantScriptPage.vue': 'agent answer choices (data) and toggleLabel (three entered labels)',
+    'pages/settings/InsightPage.vue': 'agent answer choices (data) and toggleLabel (three entered labels)',
     'components/ui/EmptyState.vue': 'the caller supplies action.label; the caller is where the entry belongs',
     'components/ui/ErrorState.vue': 'the caller supplies action.label; the caller is where the entry belongs',
     'components/shell/CommandPalette.vue': 'rows are named by the command list, and are navigation rather than an action on data',
@@ -402,7 +402,7 @@ describe('every button in the app has an answer', () => {
     'pages/reconciliation/RunFlowchartSettingsPage.vue: add finding',
     'pages/reconciliation/RunFlowchartSettingsPage.vue: stop editing',
     'pages/settings/ConnectionDashboard.vue: run connection diagnostics',
-    'pages/settings/TenantScriptsPage.vue: more',
+    'pages/settings/InsightsPage.vue: more',
   ]
 
   it('keys every control with a static test id by it: claimed by the entries its names answer, and by no other', () => {

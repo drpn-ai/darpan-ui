@@ -46,3 +46,10 @@ describe('mascot glossary', () => {
     expect(lookupGlossary(undefined)).toBeNull()
   })
 })
+
+// DAR-UI-184. An insight's script is one step of the insight, so its term says whose script it is.
+describe('feature names (DAR-UI-184)', () => {
+  it('calls the script step of an insight an insight script', () => {
+    expect(MASCOT_GLOSSARY.scriptBody?.title).toBe('Insight script')
+  })
+})

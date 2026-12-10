@@ -318,11 +318,11 @@ const staticCommandActions: CommandAction[] = [
   },
   {
     id: 'navigate-create-reconciliation',
-    label: 'Create Reconciliation Flow',
-    description: 'Set up a new comparison flow step by step.',
+    label: 'Create Sync Run',
+    description: 'Set up a new Sync run step by step.',
     group: 'Navigate',
     to: '/reconciliation/create',
-    aliases: ['new reconciliation', 'create compare flow', 'new workflow', 'match setup'],
+    aliases: ['new sync', 'new reconciliation', 'create reconciliation flow', 'create compare flow', 'new workflow', 'match setup'],
   },
   {
     id: 'navigate-create-run-flowchart',
@@ -344,11 +344,11 @@ const staticCommandActions: CommandAction[] = [
   },
   {
     id: 'navigate-run-reconciliation',
-    label: 'Run Reconciliation',
+    label: 'Start a Run',
     description: 'Compare two files or datasets and review the result.',
     group: 'Navigate',
     to: '/reconciliation/diff',
-    aliases: ['compare files', 'compare data', 'match records', 'reconcile data', 'run comparison', 'execute', 'diff'],
+    aliases: ['run reconciliation', 'compare files', 'compare data', 'match records', 'reconcile data', 'run comparison', 'execute', 'diff'],
   },
   {
     id: 'navigate-automations',

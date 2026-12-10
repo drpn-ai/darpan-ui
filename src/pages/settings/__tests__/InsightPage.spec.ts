@@ -53,7 +53,7 @@ vi.mock('vue-router', async () => {
   }
 })
 
-import TenantScriptPage from '../TenantScriptPage.vue'
+import InsightPage from '../InsightPage.vue'
 import { isModalOpen } from '../../../lib/dialogLayer'
 import { useMascotStore } from '../../../stores/mascot'
 
@@ -89,7 +89,7 @@ const run = (over: Partial<QueryRun> = {}): QueryRun => ({
 })
 
 async function mountPage() {
-  const wrapper = mount(TenantScriptPage, { attachTo: document.body })
+  const wrapper = mount(InsightPage, { attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -103,7 +103,7 @@ async function choose(wrapper: VueWrapper, selectTestId: string, value: string):
   await wrapper.find(`[data-testid="app-select-option"][data-option-value="${value}"]`).trigger('click')
 }
 
-describe('TenantScriptPage (query)', () => {
+describe('InsightPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     invalidateReadCache()
@@ -680,7 +680,7 @@ describe('TenantScriptPage (query)', () => {
     expect(JSON.parse(sent.readSpecJson).inputs[0].auditId).toBe('100510')
   })
 
-  it('a new query starts nameless; Save without a name has the mascot say so, then a named one saves and moves', async () => {
+  it('a new insight starts nameless; Save without a name has the mascot say so, then a named one saves and moves', async () => {
     route.name = 'settings-tenant-script-new'
     route.params = {}
     listTenantQuerySchedules.mockResolvedValue({ schedules: [], timeZone: 'UTC' })
@@ -696,7 +696,7 @@ describe('TenantScriptPage (query)', () => {
     await save.trigger('click')
     await flushPromises()
     expect(saveTenantQuery).not.toHaveBeenCalled()
-    expect(useMascotStore().nudgeText).toBe('A query needs a name before it saves. Type one in the title at the top.')
+    expect(useMascotStore().nudgeText).toBe('An insight needs a name before it saves. Type one in the title at the top.')
     expect(document.activeElement).toBe(title.element)
 
     title.element.textContent = 'Open findings'

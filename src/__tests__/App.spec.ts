@@ -961,6 +961,18 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(push).toHaveBeenCalledWith('/insights')
   })
 
+  // DAR-UI-184. Cmd+K names what each action starts: the Sync create, and a saved run's run page; the old words still find them.
+  it('names the Sync create and the run page plainly', async () => {
+    const wrapper = mountApp()
+    await flushPromises()
+
+    const palette = await openLauncher(wrapper)
+    const actions = palette.props('actions') as CommandAction[]
+    expect(launcherAction(palette, 'navigate-create-reconciliation')?.label).toBe('Create Sync Run')
+    expect(launcherAction(palette, 'navigate-run-reconciliation')?.label).toBe('Start a Run')
+    expect(rankCommandActions(actions, 'reconciliation').map((action) => action.label)).toEqual(expect.arrayContaining(['Create Sync Run', 'Start a Run']))
+  })
+
   // DAR-UI-184. The old feature words still find the renamed pages.
   it('typing an old feature word still finds the renamed page', async () => {
     const wrapper = mountApp()

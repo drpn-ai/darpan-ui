@@ -24,8 +24,6 @@ const INSIGHT_OLD = /\b[Qq]uer(y|ies)\b/
 const INSIGHT_SURFACES = [
   'src/pages/settings/InsightsPage.vue',
   'src/pages/settings/InsightPage.vue',
-  'src/pages/settings/TenantScriptsPage.vue',
-  'src/pages/settings/TenantScriptPage.vue',
   'src/pages/HomePage.vue',
   'src/App.vue',
   'src/composables/useQuerySchedule.ts',

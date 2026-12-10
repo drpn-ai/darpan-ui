@@ -953,7 +953,7 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     byDirectiveOnly: true,
   },
   scriptBody: {
-    title: 'Script',
+    title: 'Insight script',
     body: 'the JEXL that turns what the read returned into a summary and up to five CSV files. Return nothing and nothing is sent; pass the time limit and the run stops.',
   },
   scriptSchedule: {

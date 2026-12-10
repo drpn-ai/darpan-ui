@@ -27,7 +27,7 @@ vi.mock('vue-router', async () => {
 })
 
 import { RouterLink } from 'vue-router'
-import TenantScriptsPage from '../TenantScriptsPage.vue'
+import InsightsPage from '../InsightsPage.vue'
 
 const read = (source: string) => JSON.stringify({ inputs: [{ name: 'rows', source }] })
 
@@ -47,7 +47,7 @@ const QUERIES = [
 
 async function mountPage() {
   // AppActionLink resolves RouterLink globally (the app registers it through the router plugin).
-  const wrapper = mount(TenantScriptsPage, { attachTo: document.body, global: { components: { RouterLink } } })
+  const wrapper = mount(InsightsPage, { attachTo: document.body, global: { components: { RouterLink } } })
   await flushPromises()
   return wrapper
 }
@@ -63,7 +63,7 @@ async function drop(wrapper: VueWrapper, testid: string, tenantQueryId: string) 
   await flushPromises()
 }
 
-describe('TenantScriptsPage (/queries)', () => {
+describe('InsightsPage (/insights)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     invalidateReadCache()
@@ -168,7 +168,7 @@ describe('TenantScriptsPage (/queries)', () => {
 
     let answer: (value: unknown) => void = () => {}
     listTenantQueries.mockReturnValue(new Promise((resolve) => { answer = resolve }))
-    const revisit = mount(TenantScriptsPage, { attachTo: document.body, global: { components: { RouterLink } } })
+    const revisit = mount(InsightsPage, { attachTo: document.body, global: { components: { RouterLink } } })
     await flushPromises()
     expect(revisit.find('[data-testid="page-loading"]').exists()).toBe(false)
     expect(tileNames(revisit, 'pinned-queries')).toEqual(['Late payments', 'Unmatched orders'])
