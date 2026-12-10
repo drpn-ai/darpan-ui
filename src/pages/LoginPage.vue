@@ -38,7 +38,7 @@
             data-testid="login-welcome-row"
             :aria-label="welcomeByPasskey ? 'Sign in with your passkey' : 'Sign in with your password'"
             aria-describedby="login-welcome-username"
-            :disabled="loading"
+            :disabled="loading || backendDown"
             @click="continueAsKept"
           >
             <span class="login-account-badge" aria-hidden="true">{{ kept.username.trim().charAt(0).toUpperCase() }}</span>
@@ -58,7 +58,7 @@
           v-else-if="signInStep === 'username'"
           question="Username?"
           primary-label="Next"
-          :submit-disabled="loading"
+          :submit-disabled="loading || backendDown"
           :show-enter-hint="true"
           primary-test-id="login-username-next"
           @submit="submitUsername"
@@ -74,6 +74,7 @@
               autocomplete="username webauthn"
               autocapitalize="none"
               spellcheck="false"
+              :disabled="backendDown"
               @blur="prebeginTyped"
             />
           </label>
@@ -83,7 +84,7 @@
           v-else-if="signInStep === 'passkey'"
           question="Use your passkey."
           :primary-label="loading ? 'Waiting' : 'Try again'"
-          :submit-disabled="loading"
+          :submit-disabled="loading || backendDown"
           :show-back="true"
           :show-enter-hint="true"
           primary-test-id="login-passkey-try-again"
@@ -102,7 +103,7 @@
           v-else
           :question="`Password for ${username}?`"
           primary-label="Next"
-          :submit-disabled="loading"
+          :submit-disabled="loading || backendDown"
           :show-back="true"
           :show-enter-hint="true"
           primary-test-id="login-current-password-next"
@@ -128,6 +129,7 @@
               name="password"
               type="password"
               autocomplete="current-password"
+              :disabled="backendDown"
             />
           </label>
           <template #links>
@@ -137,7 +139,7 @@
               type="button"
               class="login-text-link"
               data-testid="login-use-passkey"
-              :disabled="loading"
+              :disabled="loading || backendDown"
               @click="signInWithPasskey"
             >
               Use a passkey or security key
@@ -147,6 +149,7 @@
               type="button"
               class="login-text-link"
               data-testid="login-forgot-password"
+              :disabled="backendDown"
               @click="enterResetMode"
             >
               Forgot password?
@@ -354,7 +357,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InlineValidation from '../components/ui/InlineValidation.vue'
 import WorkflowCodeInput from '../components/workflow/WorkflowCodeInput.vue'
@@ -365,7 +368,7 @@ import PasswordRules from '../components/auth/PasswordRules.vue'
 import { passwordRulesFor } from '../lib/passwordPolicy'
 import { formatShortDate } from '../lib/utils/date'
 import { authFacade } from '../lib/api/facade'
-import { AUTH_REQUIRED_MESSAGE } from '../lib/api/client'
+import { AUTH_REQUIRED_MESSAGE, UNREACHABLE_MESSAGE } from '../lib/api/client'
 import WorkflowStepForm from '../components/workflow/WorkflowStepForm.vue'
 import {
   PASSWORD_CHANGED_SIGN_IN_AGAIN,
@@ -569,7 +572,7 @@ function signedInName(): string {
  *  takes no username, D16): only this browser's note opens the prompt (DAR-UI-132), so a new device, or another person
  *  on this one, gets the password. */
 function submitUsername(): void {
-  if (loading.value) return
+  if (loading.value || backendDown.value) return
   localError.value = null
   const who = username.value.trim()
   if (!who) {
@@ -607,7 +610,7 @@ function useAnotherAccount(): void {
 }
 
 async function submitPassword(): Promise<void> {
-  if (loading.value) return
+  if (loading.value || backendDown.value) return
   localError.value = null
   if (!password.value) {
     localError.value = PASSWORD_NEEDED_TEXT
@@ -876,6 +879,37 @@ async function saveRecoveryEmailAndContinue(): Promise<void> {
   }
 }
 
+// Aditi 2026-12-10: while Darpan does not answer at all, nothing typed here can be sent, so the sign-in steps take
+// nothing: every field and every button that asks the server waits (Back stays). A quiet session check every few
+// seconds opens them again, with the field focused and whatever was typed still in it.
+const BACKEND_RECHECK_MS = 5000
+const backendDown = computed(() => errorText.value === UNREACHABLE_MESSAGE)
+let backendRecheck: ReturnType<typeof setTimeout> | null = null
+function stopBackendRecheck(): void {
+  if (backendRecheck) clearTimeout(backendRecheck)
+  backendRecheck = null
+}
+async function recheckBackend(): Promise<void> {
+  backendRecheck = null
+  const signedIn = await authStore.ensureAuthenticated(true)
+  if (authStore.error === UNREACHABLE_MESSAGE) {
+    if (backendDown.value && !backendRecheck) backendRecheck = setTimeout(recheckBackend, BACKEND_RECHECK_MS)
+    return
+  }
+  if (localError.value === UNREACHABLE_MESSAGE) localError.value = null
+  if (signedIn) void leaveSignIn()
+}
+watch(backendDown, async (down) => {
+  stopBackendRecheck()
+  if (down) {
+    backendRecheck = setTimeout(recheckBackend, BACKEND_RECHECK_MS)
+    return
+  }
+  await nextTick()
+  const field = document.getElementById(signInStep.value === 'password' ? 'login-password' : 'login-username')
+  if (field instanceof HTMLInputElement && !field.disabled) field.focus()
+}, { immediate: true })
+onBeforeUnmount(stopBackendRecheck)
 </script>
 
 <style scoped>
