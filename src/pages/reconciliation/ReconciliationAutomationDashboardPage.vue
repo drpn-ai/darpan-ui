@@ -822,7 +822,7 @@ async function load(): Promise<void> {
         loading.value = false
         automation.value = automationResponse.automation ?? null
         if (!automation.value) {
-          error.value = `Routine "${id}" automated its own disappearance.`
+          error.value = `Routine "${id}" broke its routine and vanished.`
           return
         }
         error.value = null
@@ -831,7 +831,7 @@ async function load(): Promise<void> {
     )
   } catch (loadError) {
     if ((loadError as { name?: string })?.name === 'AbortError') return
-    error.value = loadError instanceof ApiCallError ? loadError.message : 'This routine is not feeling very automatic.'
+    error.value = loadError instanceof ApiCallError ? loadError.message : 'This routine is not feeling very routine.'
   } finally {
     loading.value = false
   }
