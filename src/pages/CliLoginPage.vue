@@ -4,14 +4,8 @@
     <section class="login-panel">
       <p class="eyebrow">Darpan</p>
 
-      <WorkflowStepForm
-        v-if="phase === 'done'"
-        :question="outcome === 'approved' ? 'Approved.' : 'Denied.'"
-        :show-primary-action="false"
-      >
-        <p class="section-note" role="status" data-testid="cli-login-done">
-          {{ outcome === 'approved' ? 'Return to your terminal.' : 'The CLI was not signed in.' }}
-        </p>
+      <WorkflowStepForm v-if="phase === 'done'" question="Approved." :show-primary-action="false">
+        <p class="section-note" role="status" data-testid="cli-login-done">Return to your terminal.</p>
       </WorkflowStepForm>
 
       <template v-else-if="phase === 'noaccess' && myAccess">
@@ -28,27 +22,22 @@
         primary-aria-label="Approve CLI sign-in"
         :show-primary-action="canApprove"
         :submit-disabled="busy || approveBlocked"
-        :show-back="true"
         :show-enter-hint="true"
         primary-test-id="cli-login-approve"
-        @back="backToCode"
-        @submit="answer('approved')"
+        @submit="approve"
       >
         <template #question>Approve <span data-testid="cli-login-host">{{ scopeName }} on {{ hostLabel }}</span>?</template>
-        <!-- The request as short label lines (the computer's name above is what the CLI gave). -->
+        <!-- DAR-UI-185 (Aditi 2026-12-10): what approving gives, not the code's own times ("that is for the code not the
+             actual connection"). The computer's name above is what the CLI gave. -->
         <div class="cli-request-lines">
-          <div v-if="startedLabel">
-            <span v-explain="'cliCodeStarted'">Started</span>
-            <span data-testid="cli-login-started">{{ startedLabel }}</span>
-          </div>
           <div>
-            <span v-explain="'cliCodeExpires'">Expires</span>
-            <span data-testid="cli-login-expires">{{ expiresLabel }}</span>
+            <span>Stays signed in</span>
+            <span data-testid="cli-login-length">{{ signInLength }}</span>
           </div>
         </div>
         <!-- Device-code phishing guard: a code someone sent you would sign their terminal in as you. -->
-        <p v-if="canApprove" class="section-note" data-testid="cli-login-own-code">Approve only a code you just started in your own terminal.</p>
-        <p v-if="scope === 'ADMIN'" class="section-note" role="alert" data-testid="cli-login-admin-warning">This sign-in can use the admin app's powers for 12 hours.</p>
+        <p v-if="canApprove" class="section-note" data-testid="cli-login-own-code">Approve only a session you just started in your own terminal.</p>
+        <p v-if="scope === 'ADMIN'" class="section-note" role="alert" data-testid="cli-login-admin-warning">This sign-in can use the admin app's powers.</p>
         <p v-if="!scopeKnown" class="section-note" role="alert" data-testid="cli-login-unknown-scope">
           This sign-in asks for access Darpan does not recognise. Do not approve it.
         </p>
@@ -91,7 +80,7 @@
             :disabled="busy"
             @click="useProof('code')"
           >
-            Use the app code
+            Use authenticator
           </button>
           <button
             v-if="canApprove && needsTwoFactorCode && proof.mode.value === 'code' && proof.offers('passkey')"
@@ -102,9 +91,6 @@
             @click="useProof('passkey')"
           >
             Use a passkey
-          </button>
-          <button type="button" class="login-text-link" data-testid="cli-login-deny" aria-label="Deny CLI sign-in" :disabled="busy" @click="answer('denied')">
-            Deny
           </button>
         </template>
       </WorkflowStepForm>
@@ -147,7 +133,6 @@ import WorkflowStepForm from '../components/workflow/WorkflowStepForm.vue'
 import CliAccessRequestCard from '../components/settings/CliAccessRequestCard.vue'
 import { authFacade } from '../lib/api/facade'
 import type { MyCliAccess } from '../lib/api/types'
-import { formatDateTime } from '../lib/utils/date'
 import { callFailure } from '../lib/twoFactor'
 import { PASSKEY_BROWSER_NEEDED_TEXT, PASSKEYS_UNSUPPORTED_TEXT } from '../lib/passkeys'
 import { keepAccount } from '../lib/passkeyHint'
@@ -166,18 +151,18 @@ const scope = ref('TENANT')
 const scopeKnown = computed(() => scope.value === 'TENANT' || scope.value === 'ADMIN')
 const scopeName = computed(() => (scope.value === 'ADMIN' ? 'darpan-admin' : 'Darpan CLI'))
 const approveQuestion = computed(() => `Approve ${scopeName.value} on ${hostLabel.value}?`)
-const startedLabel = ref('')
-const expiresLabel = ref('')
-const outcome = ref<'approved' | 'denied'>('approved')
+// How long the sign-in lasts once approved: the backend's CliAccess.SIGN_IN_DAYS and ADMIN_SIGN_IN_HOURS.
+const signInLength = computed(() => (scope.value === 'ADMIN' ? '12 hours' : '7 days'))
 const busy = ref(false)
 const myAccess = ref<MyCliAccess | null>(null)
 const controller = new AbortController()
 let confirmedCode = ''
 
 const authStore = useAuthStore()
-// DAR-BE-295: only a super admin may approve a darpan-admin sign-in; anyone else sees why, with Deny, and no proof step.
+// DAR-BE-295: only a super admin may approve a darpan-admin sign-in; anyone else sees why, and no proof step.
 const notSuperAdminOnAdmin = computed(() => scope.value === 'ADMIN' && authStore.sessionInfo?.isSuperAdmin !== true)
-// An unrecognised scope, or darpan-admin for anyone but a super admin: no proof, no Approve; Deny stays.
+// An unrecognised scope, or darpan-admin for anyone but a super admin: no proof, no Approve. DAR-UI-185: nothing to deny
+// either; a request nobody approves expires in ten minutes with no key, so closing the tab is the answer.
 const canApprove = computed(() => scopeKnown.value && !notSuperAdminOnAdmin.value)
 const twoFactorCode = ref('')
 const codeError = ref<string | null>(null)
@@ -222,14 +207,6 @@ watch(
   },
 )
 
-/** Back to the code: the request stays unanswered and expires on its own. */
-function backToCode(): void {
-  confirmedCode = ''
-  codeError.value = null
-  twoFactorCode.value = ''
-  phase.value = 'enter'
-}
-
 /** The fresh proof approve#CliLogin takes: a code, a passkey assertion, nothing (no two-factor), or null to stop. */
 async function approvalProof(): Promise<{ code?: string; passkeyAssertion?: string } | null> {
   if (!needsTwoFactorCode.value) return {}
@@ -267,8 +244,6 @@ async function lookUp() {
     confirmedCode = userCode
     scope.value = response.scope ?? 'TENANT'
     hostLabel.value = response.hostLabel ?? 'an unknown computer'
-    startedLabel.value = response.createdDate ? formatDateTime(response.createdDate) : ''
-    expiresLabel.value = formatDateTime(response.expiresDate)
     phase.value = 'ready'
   } catch {
     if (!controller.signal.aborted) phase.value = 'notfound'
@@ -280,8 +255,7 @@ async function lookUp() {
 // approve#CliLogin refuses as a JSON-RPC error with no reason code, so its text is not matched: what the backend still
 // holds says why. DAR-BE-209: the CLI not turned on for this person (canUseCli: on in any tenant) offers the request for
 // the active tenant. DAR-BE-264/270: a request still waiting was refused for its proof (a wrong, reused or missing code
-// or passkey), so it stays on screen with the refusal. Anything else: the request expired or was answered. A deny
-// never checks either, so it never comes here.
+// or passkey), so it stays on screen with the refusal. Anything else: the request expired or was answered.
 async function approveRefused(message: string): Promise<void> {
   try {
     const access = (await authFacade.getMyCliAccess(controller.signal)).access ?? null
@@ -315,33 +289,20 @@ function proofRefused(message: string): void {
   if (proof.mode.value === 'passkey') void proof.prepare()
 }
 
-async function answer(choice: 'approved' | 'denied') {
-  if (busy.value || !confirmedCode) return
-  if (choice === 'approved' && (!canApprove.value || approveBlocked.value)) return
+async function approve() {
+  if (busy.value || !confirmedCode || !canApprove.value || approveBlocked.value) return
   busy.value = true
   codeError.value = null
   try {
-    const payload = { userCode: confirmedCode }
-    if (choice === 'approved') {
-      const given = await approvalProof()
-      if (!given || controller.signal.aborted) return
-      await authFacade.approveCliLogin({ ...payload, ...given }, controller.signal)
-      // DAR-UI-132: a passkey proved them on this browser, so sign-in here leads with it next time.
-      if (given.passkeyAssertion && authStore.username) keepAccount(authStore.username, 'passkey')
-    } else {
-      await authFacade.denyCliLogin(payload, controller.signal)
-    }
+    const given = await approvalProof()
+    if (!given || controller.signal.aborted) return
+    await authFacade.approveCliLogin({ userCode: confirmedCode, ...given }, controller.signal)
+    // DAR-UI-132: a passkey proved them on this browser, so sign-in here leads with it next time.
+    if (given.passkeyAssertion && authStore.username) keepAccount(authStore.username, 'passkey')
     if (controller.signal.aborted) return
-    outcome.value = choice
     phase.value = 'done'
   } catch (err) {
-    if (controller.signal.aborted) return
-    if (choice === 'approved') {
-      await approveRefused(callFailure(err).message)
-      return
-    }
-    confirmedCode = ''
-    phase.value = 'notfound'
+    if (!controller.signal.aborted) await approveRefused(callFailure(err).message)
   } finally {
     busy.value = false
   }
@@ -349,7 +310,7 @@ async function answer(choice: 'approved' | 'denied') {
 </script>
 
 <style scoped>
-/* The request as short label lines: a label column, the value beside it. */
+/* What approving gives, as a short label line: the label and its value on one baseline. */
 .cli-request-lines {
   width: 100%;
   display: grid;
@@ -358,7 +319,8 @@ async function answer(choice: 'approved' | 'denied') {
 
 .cli-request-lines > div {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: var(--space-2);
   font-size: var(--type-note-size);
 }

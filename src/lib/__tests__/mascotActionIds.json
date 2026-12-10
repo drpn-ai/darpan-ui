@@ -101,7 +101,6 @@
   "delete-sftp-server",
   "delete-shopify-config",
   "delete-sync-pair",
-  "deny-cli-sign-in",
   "disable-api-key",
   "disconnect-slack",
   "dismiss",

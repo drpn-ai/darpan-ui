@@ -1413,12 +1413,6 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     title: 'Approve',
     body: 'lets that terminal act as you, with your permissions in each tenant, for 7 or 30 days by your role there. Only for a code you just started.',
   },
-  'deny-cli-sign-in': {
-    names: ['deny cli sign-in'],
-    controls: ['cli-login-deny'],
-    title: 'Deny',
-    body: 'refuses this one request; that terminal gets nothing and has to run darpan login again. CLIs you already approved keep working.',
-  },
 
   /* ── Two-factor (DAR-BE-264) and passkeys (DAR-BE-270) ─────────────────────── */
   'use-a-passkey': {
@@ -1440,9 +1434,9 @@ export const MASCOT_ACTIONS: Readonly<Record<string, ControlAction>> = Object.fr
     body: 'signs in with one of the codes you saved. That code stops working the moment it is used, so make new ones when few are left.',
   },
   'use-the-app-code': {
-    names: ['use the app code'],
+    names: ['use authenticator'],
     controls: ['cli-login-use-app', 'login-two-factor-use-app', 'two-factor-proof-use-app'],
-    title: 'Use the app code',
+    title: 'Use authenticator',
     body: 'answers with the six digits from your authenticator app instead. Switching uses nothing up; your passkeys stay registered.',
   },
   copy: {

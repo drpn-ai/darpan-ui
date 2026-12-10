@@ -140,7 +140,6 @@ import type {
   RevokeConfigTenantAccessResponse,
   GetCliLoginRequestResponse,
   ApproveCliLoginResponse,
-  DenyCliLoginResponse,
   ListCliSessionsResponse,
   GetMyCliAccessResponse,
   RequestCliAccessResponse,
@@ -368,7 +367,6 @@ const AUTH = {
   deletePasskey: 'facade.AuthFacadeServices.delete#Passkey',
   getCliLoginRequest: 'facade.CliAuthFacadeServices.get#CliLoginRequest',
   approveCliLogin: 'facade.CliAuthFacadeServices.approve#CliLogin',
-  denyCliLogin: 'facade.CliAuthFacadeServices.deny#CliLogin',
   listCliSessions: 'facade.CliAuthFacadeServices.list#CliSessions',
   revokeCliSession: 'facade.CliAuthFacadeServices.revoke#CliSession',
   getMyCliAccess: 'facade.CliAccessFacadeServices.get#MyCliAccess',
@@ -593,9 +591,6 @@ export const authFacade = {
   },
   approveCliLogin(payload: ApproveCliLoginPayload, signal?: AbortSignal): Promise<ApproveCliLoginResponse> {
     return callService<ApproveCliLoginResponse>(AUTH.approveCliLogin, payload, signal)
-  },
-  denyCliLogin(payload: CliLoginCodePayload, signal?: AbortSignal): Promise<DenyCliLoginResponse> {
-    return callService<DenyCliLoginResponse>(AUTH.denyCliLogin, payload, signal)
   },
   listCliSessions(signal?: AbortSignal): Promise<ListCliSessionsResponse> {
     return callService<ListCliSessionsResponse>(AUTH.listCliSessions, {}, signal)

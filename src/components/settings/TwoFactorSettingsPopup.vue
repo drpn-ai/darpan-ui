@@ -100,7 +100,7 @@
             :disabled="busy"
             @click="useProof('code')"
           >
-            Use the app code
+            Use authenticator
           </button>
         </WorkflowStepForm>
 

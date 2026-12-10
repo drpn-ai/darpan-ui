@@ -38,7 +38,7 @@
   >
     <template #links>
       <button v-if="proof.offers('code')" type="button" class="login-text-link" data-testid="login-two-factor-use-app" :disabled="busy" @click="switchTo('code')">
-        Use the app code
+        Use authenticator
       </button>
       <button type="button" class="login-text-link" data-testid="login-two-factor-use-recovery" :disabled="busy" @click="switchTo('recovery')">
         Use a recovery code
@@ -73,7 +73,7 @@
     </label>
     <template #links>
       <button v-if="proof.offers('code')" type="button" class="login-text-link" data-testid="login-two-factor-use-app" :disabled="busy" @click="switchTo('code')">
-        Use the app code
+        Use authenticator
       </button>
       <button v-if="proof.offers('passkey')" type="button" class="login-text-link" data-testid="login-two-factor-use-passkey" :disabled="busy" @click="switchTo('passkey')">
         Use a passkey

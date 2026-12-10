@@ -897,16 +897,6 @@ export const MASCOT_GLOSSARY: Readonly<Record<string, GlossaryEntry>> = Object.f
     body: 'after this the terminal has to run darpan login again. Revoke or a password change ends it sooner.',
     byDirectiveOnly: true,
   },
-  cliCodeExpires: {
-    title: 'Expires',
-    body: 'this code stops working ten minutes after the terminal asked. Past that, run darpan login again for a fresh one.',
-    byDirectiveOnly: true,
-  },
-  cliCodeStarted: {
-    title: 'Started',
-    body: 'when a terminal asked to sign in as you. If you did not just run darpan login, deny it.',
-    byDirectiveOnly: true,
-  },
   twoFactor: {
     title: 'Authenticator app',
     body: 'a code from your phone after your password, so a leaked password alone cannot sign in. Setting it up or turning it off signs out your other sessions.',

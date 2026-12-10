@@ -4,7 +4,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 const route = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
 const getCliLoginRequest = vi.hoisted(() => vi.fn())
 const approveCliLogin = vi.hoisted(() => vi.fn())
-const denyCliLogin = vi.hoisted(() => vi.fn())
 const getMyCliAccess = vi.hoisted(() => vi.fn())
 const requestCliAccess = vi.hoisted(() => vi.fn())
 const getTwoFactorStatus = vi.hoisted(() => vi.fn())
@@ -15,7 +14,7 @@ const authState = vi.hoisted(() => ({ twoFactorEnabled: false, username: 'ada', 
 vi.mock('vue-router', () => ({ useRoute: () => route }))
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => authState }))
 vi.mock('../../lib/api/facade', () => ({
-  authFacade: { getCliLoginRequest, approveCliLogin, denyCliLogin, getMyCliAccess, requestCliAccess, getTwoFactorStatus, beginPasskeyProof },
+  authFacade: { getCliLoginRequest, approveCliLogin, getMyCliAccess, requestCliAccess, getTwoFactorStatus, beginPasskeyProof },
 }))
 
 import CliLoginPage from '../CliLoginPage.vue'
@@ -52,7 +51,6 @@ describe('CliLoginPage', () => {
     authState.sessionInfo = { isSuperAdmin: true }
     getCliLoginRequest.mockReset().mockResolvedValue(pending)
     approveCliLogin.mockReset().mockResolvedValue({ ok: true, messages: [], errors: [] })
-    denyCliLogin.mockReset().mockResolvedValue({ ok: true, messages: [], errors: [] })
     getMyCliAccess.mockReset().mockResolvedValue({ ok: true, access: { ...access, state: 'LIVE', canUseCli: true } })
     getTwoFactorStatus.mockReset().mockResolvedValue({ ok: true, messages: [], errors: [], enabled: true, appEnabled: true, passkeys: [] })
     beginPasskeyProof.mockReset().mockResolvedValue({ ok: true, messages: [], errors: [], publicKeyOptions: REQUEST_OPTIONS, expiresInSeconds: 300 })
@@ -75,7 +73,8 @@ describe('CliLoginPage', () => {
   })
 
   // DAR-UI-132: the sign-in card, one question per step.
-  it('asks for the code on the sign-in card, then asks to approve the CLI on the host, with start and expiry', async () => {
+  // DAR-UI-185: the approve step says how long the sign-in lasts, not the code's own times, and its one answer is Approve.
+  it('asks for the code on the sign-in card, then asks to approve the CLI on the host, saying how long it stays signed in', async () => {
     const wrapper = mount(CliLoginPage)
     expect(wrapper.find('.login-panel').exists()).toBe(true)
     expect(wrapper.get('.eyebrow').text()).toBe('Darpan')
@@ -84,22 +83,14 @@ describe('CliLoginPage', () => {
 
     await typeCode(wrapper, 'BCDF-GH23')
     expect(wrapper.get('.wizard-question').text()).toBe('Approve Darpan CLI on ada-laptop?')
-    expect(wrapper.find('[data-testid="cli-login-started"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="cli-login-expires"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="cli-login-length"]').text()).toBe('7 days')
+    expect(wrapper.text()).not.toContain('Started')
+    expect(wrapper.text()).not.toContain('Expires')
     // The device-code phishing guard: someone else's code, sent to you, would sign their terminal in as you.
-    expect(wrapper.get('[data-testid="cli-login-own-code"]').text()).toBe('Approve only a code you just started in your own terminal.')
-    // Deny is a quiet link under the one answer.
-    expect(wrapper.get('[data-testid="cli-login-deny"]').classes()).toContain('login-text-link')
-  })
-
-  it('Back returns to the code, answering nothing', async () => {
-    const wrapper = mount(CliLoginPage)
-    await typeCode(wrapper, 'BCDF-GH23')
-    await wrapper.get('.wizard-back').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('Code from your terminal?')
-    expect(approveCliLogin).not.toHaveBeenCalled()
-    expect(denyCliLogin).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="cli-login-own-code"]').text()).toBe('Approve only a session you just started in your own terminal.')
+    // Approve is the only answer: a request nobody approves expires with no key, so there is no Deny and no Back.
+    expect(wrapper.find('[data-testid="cli-login-deny"]').exists()).toBe(false)
+    expect(wrapper.find('.wizard-back').exists()).toBe(false)
   })
 
   it('names an ADMIN sign-in and warns before the approve control', async () => {
@@ -108,13 +99,14 @@ describe('CliLoginPage', () => {
     await typeCode(wrapper, 'BCDF-GH23')
     expect(wrapper.get('[data-testid="cli-login-host"]').text()).toBe('darpan-admin on ada-laptop')
     const warning = wrapper.get('[data-testid="cli-login-admin-warning"]')
-    expect(warning.text()).toBe("This sign-in can use the admin app's powers for 12 hours.")
+    expect(warning.text()).toBe("This sign-in can use the admin app's powers.")
+    expect(wrapper.get('[data-testid="cli-login-length"]').text()).toBe('12 hours')
     const html = wrapper.html()
     expect(html.indexOf('cli-login-admin-warning')).toBeLessThan(html.indexOf('cli-login-approve'))
     expect(wrapper.get('[data-testid="cli-login-approve"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('hides the proof and Approve on an ADMIN sign-in for a session that is not a super admin, keeping Deny', async () => {
+  it('hides the proof and Approve on an ADMIN sign-in for a session that is not a super admin', async () => {
     authState.sessionInfo = { isSuperAdmin: false }
     authState.twoFactorEnabled = true
     getCliLoginRequest.mockResolvedValue({ ...pending, scope: 'ADMIN' })
@@ -124,7 +116,6 @@ describe('CliLoginPage', () => {
     expect(wrapper.find('[data-testid="cli-login-approve"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cli-login-own-code"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cli-login-two-factor-code"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="cli-login-deny"]').exists()).toBe(true)
   })
 
   it('a TENANT sign-in still offers Approve to a session that is not a super admin', async () => {
@@ -157,10 +148,6 @@ describe('CliLoginPage', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(approveCliLogin).not.toHaveBeenCalled()
-    await wrapper.get('[data-testid="cli-login-deny"]').trigger('click')
-    await flushPromises()
-    expect(denyCliLogin).toHaveBeenCalledWith({ userCode: 'BCDF-GH23' }, expect.anything())
-    expect(approveCliLogin).not.toHaveBeenCalled()
   })
 
   it.each([['?code=ABCD-EFGH', ''], ['', '#ABCD-EFGH']])('never reads a code from the route (%s%s)', async (search, hash) => {
@@ -171,13 +158,6 @@ describe('CliLoginPage', () => {
     expect((wrapper.get('[data-testid="cli-login-code"]').element as HTMLInputElement).value).toBe('')
     expect(getCliLoginRequest).not.toHaveBeenCalled()
     window.history.replaceState(null, '', '/')
-  })
-
-  it('omits the start line when the backend gives no start time', async () => {
-    getCliLoginRequest.mockResolvedValue({ ...pending, createdDate: undefined })
-    const wrapper = mount(CliLoginPage)
-    await typeCode(wrapper, 'BCDF-GH23')
-    expect(wrapper.find('[data-testid="cli-login-started"]').exists()).toBe(false)
   })
 
   it('a wrong, unknown or expired code gives one not-found answer', async () => {
@@ -219,17 +199,6 @@ describe('CliLoginPage', () => {
     expect(keptAccount()).toBeNull()
   })
 
-  it('Deny calls deny#CliLogin', async () => {
-    const wrapper = mount(CliLoginPage)
-    await typeCode(wrapper, 'BCDF-GH23')
-    await wrapper.get('[data-testid="cli-login-deny"]').trigger('click')
-    await flushPromises()
-    expect(denyCliLogin).toHaveBeenCalledTimes(1)
-    expect(approveCliLogin).not.toHaveBeenCalled()
-    expect(wrapper.get('.wizard-question').text()).toBe('Denied.')
-    expect(wrapper.get('[data-testid="cli-login-done"]').text()).toBe('The CLI was not signed in.')
-  })
-
   it('nothing is sent on mount or on remount', async () => {
     mount(CliLoginPage)
     await flushPromises()
@@ -237,7 +206,6 @@ describe('CliLoginPage', () => {
     await flushPromises()
     expect(getCliLoginRequest).not.toHaveBeenCalled()
     expect(approveCliLogin).not.toHaveBeenCalled()
-    expect(denyCliLogin).not.toHaveBeenCalled()
   })
 
   it('a refused approve returns to the not-found answer once the request is gone', async () => {
@@ -294,7 +262,7 @@ describe('CliLoginPage', () => {
   })
 
   // Review I2: approve#CliLogin allows anyone with the CLI on in ANY tenant, so the active tenant's state alone cannot
-  // say why an approve failed; and deny never checks access.
+  // say why an approve failed.
   it('an expired code says not found for a person with the CLI on in another tenant', async () => {
     getMyCliAccess.mockResolvedValue({ ok: true, access: { ...access, canUseCli: true } })
     requestGoneAfterLookup()
@@ -302,17 +270,6 @@ describe('CliLoginPage', () => {
     await approveRefused(wrapper)
     expect(wrapper.find('[data-testid="cli-login-notfound"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="cli-access-card"]').exists()).toBe(false)
-  })
-
-  it('a failed deny says not found and never reads access', async () => {
-    getMyCliAccess.mockResolvedValue({ ok: true, access })
-    denyCliLogin.mockRejectedValue(new ApiCallError('This sign-in request has expired or was already answered. Run darpan login again.', 400))
-    const wrapper = mount(CliLoginPage)
-    await typeCode(wrapper, 'BCDF-GH23')
-    await wrapper.get('[data-testid="cli-login-deny"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-testid="cli-login-notfound"]').exists()).toBe(true)
-    expect(getMyCliAccess).not.toHaveBeenCalled()
   })
 
   // DAR-BE-264: approval mints a 7-day key, so a two-factor account adds a current code.
@@ -353,15 +310,6 @@ describe('CliLoginPage', () => {
       expect((wrapper.get('[data-testid="cli-login-two-factor-code"]').element as HTMLInputElement).value).toBe('')
       // No reason code on approve#CliLogin: the request still waiting is what says the proof was refused.
       expect(getCliLoginRequest).toHaveBeenCalledTimes(2)
-    })
-
-    it('Deny needs no code', async () => {
-      const wrapper = mount(CliLoginPage)
-      await typeCode(wrapper, 'BCDF-GH23')
-      await wrapper.get('[data-testid="cli-login-deny"]').trigger('click')
-      await flushPromises()
-
-      expect(denyCliLogin).toHaveBeenCalledWith({ userCode: 'BCDF-GH23' }, expect.anything())
     })
 
     it('shows the code field when the backend asks for one the session did not know about', async () => {
@@ -438,7 +386,7 @@ describe('CliLoginPage', () => {
     })
 
     // DAR-UI-132: the passkey by default; the app code is a link.
-    it('with the app as well, the passkey is first; Use the app code switches and back, and a refused passkey stays with the message', async () => {
+    it('with the app as well, the passkey is first; Use authenticator switches and back, and a refused passkey stays with the message', async () => {
       getTwoFactorStatus.mockResolvedValue({ ok: true, enabled: true, appEnabled: true, passkeys: [PASSKEY] })
       approveCliLogin.mockRejectedValue(refusal("That passkey didn't work."))
       const wrapper = mount(CliLoginPage)
@@ -487,7 +435,6 @@ describe('CliLoginPage', () => {
       expect(wrapper.find('[data-testid="cli-login-two-factor-code"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="cli-login-no-proof"]').text()).toContain('This browser cannot use passkeys.')
       expect(wrapper.get('[data-testid="cli-login-approve"]').attributes('disabled')).toBeDefined()
-      expect(wrapper.get('[data-testid="cli-login-deny"]').attributes('disabled')).toBeUndefined()
     })
 
     it('without WebAuthn only the code is offered', async () => {

@@ -1323,7 +1323,6 @@ export interface GetCliLoginRequestResponse extends ApiEnvelope {
 }
 
 export type ApproveCliLoginResponse = ApiEnvelope
-export type DenyCliLoginResponse = ApiEnvelope
 
 export interface CliSession {
   cliSessionId: string
