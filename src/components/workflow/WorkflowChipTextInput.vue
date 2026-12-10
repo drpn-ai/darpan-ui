@@ -1,7 +1,13 @@
 <template>
   <!-- DAR-UI-181: with suggestions, focus opens a list of them under the box (the schedule's people), narrowed by what is
        typed; a pick or Enter on a highlighted one adds it as a chip, Enter with none adds the typed text. -->
-  <div class="workflow-chip-text" :data-enter-submit="menuOpen ? 'off' : undefined">
+  <!-- DAR-UI-187: inline puts the pills first and the input after them on one underlined line, wrapping in its own
+       column (the schedule's To and Cc). -->
+  <div
+    class="workflow-chip-text"
+    :class="{ 'workflow-chip-text--inline': inline }"
+    :data-enter-submit="menuOpen ? 'off' : undefined"
+  >
     <input
       type="text"
       :data-testid="testId || 'workflow-chip-text-input'"
@@ -76,6 +82,8 @@ const props = withDefaults(
     placeholder: string
     disabled?: boolean
     testId?: string
+    /** Pills first, then the input, on one underlined line (DAR-UI-187). */
+    inline?: boolean
     /** A value it refuses stays typed, and `reject` names it, rather than becoming a chip. */
     accept?: (value: string) => boolean
     /** Values offered under the box (a label shown above the value), picked as they are; typed text still commits. */
@@ -212,5 +220,35 @@ defineExpose({ commitPendingValue })
 
 .workflow-chip-text-input {
   width: 100%;
+}
+
+/* DAR-UI-187: the row's pills become the line's items and sit before the input; the underline moves to the line. */
+.workflow-chip-text--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding-bottom: var(--space-1-5);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.workflow-chip-text--inline .workflow-select-chip-row {
+  display: contents;
+}
+
+.workflow-chip-text--inline .workflow-select-chip {
+  order: -1;
+}
+
+.workflow-chip-text--inline .workflow-chip-text-input {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.workflow-chip-text--inline .workflow-chip-text-menu {
+  top: calc(100% + 0.35rem);
 }
 </style>

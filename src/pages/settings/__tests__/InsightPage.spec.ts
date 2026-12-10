@@ -449,15 +449,12 @@ describe('InsightPage', () => {
     expect(sentTrigger()).toEqual({ afterAutomationId: 'A1' })
   })
 
-  // DAR-BE-463. Any schedule may be held to some weekdays; none picked is every day.
+  // DAR-BE-463. Any schedule may be held to some weekdays; none picked is every day. DAR-UI-187: a square per weekday.
   async function pickDays(wrapper: VueWrapper, days: string[]): Promise<void> {
-    await wrapper.find('[data-testid="script-schedule-day"]').trigger('click')
-    for (const day of days) {
-      await wrapper.find(`[data-testid="workflow-select-option"][data-option-value="${day}"]`).trigger('click')
-    }
+    for (const day of days) await wrapper.find(`[data-testid="script-schedule-day-${day}"]`).trigger('click')
   }
   function chips(wrapper: VueWrapper): string[] {
-    return wrapper.findAll('[data-testid="workflow-select-chip"]').map((chip) => chip.text())
+    return wrapper.findAll('[data-testid^="script-schedule-day-"][aria-pressed="true"]').map((day) => day.attributes('aria-label')!)
   }
 
   it('a schedule after an audit can be held to several days: the fact names them and Save sends them in week order (DAR-BE-463)', async () => {
@@ -465,7 +462,7 @@ describe('InsightPage', () => {
       afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-day')).toBe('Every day')
+    expect(chips(wrapper)).toEqual([])
     await pickDays(wrapper, ['SAT', 'MON'])
     expect(chips(wrapper)).toEqual(['Monday', 'Saturday'])
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
@@ -475,16 +472,15 @@ describe('InsightPage', () => {
     expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ afterAuditId: '100520', afterRunDay: 'MON,SAT' }))
   })
 
-  it('saved days open as chips, and taking the last one off sends the audit alone, every day (DAR-BE-463)', async () => {
+  it('saved days open pressed, and taking the last one off sends the audit alone, every day (DAR-BE-463)', async () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
       afterAuditName: 'Daily returns', afterRunDay: 'SAT' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays after Daily returns')
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     expect(chips(wrapper)).toEqual(['Saturday'])
-    expect(text(wrapper, 'script-schedule-day')).toBe('Add a day')
-    await wrapper.get('[aria-label="Remove Saturday"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-day')).toBe('Every day')
+    await pickDays(wrapper, ['SAT'])
+    expect(chips(wrapper)).toEqual([])
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
     await wrapper.find('[data-testid="script-save"]').trigger('click')
     await flushPromises()
@@ -527,7 +523,7 @@ describe('InsightPage', () => {
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     await choose(wrapper, 'script-schedule-when', 'time')
     expect(wrapper.find('[data-testid="script-schedule-audit"]').exists()).toBe(false)
-    expect(wrapper.find('.script-popup-pair').text()).toContain('Time · UTC')
+    expect(wrapper.find('.script-schedule-eyebrow').text()).toContain('When · UTC')
     await wrapper.find('[data-testid="script-schedule-time-hour"]').trigger('click')
     await wrapper.find('[data-testid="workflow-select-option"][data-option-value="10"]').trigger('click')
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
@@ -555,6 +551,15 @@ describe('InsightPage', () => {
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     expect(text(wrapper, 'script-schedule-when')).toBe('After a routine')
     expect(text(wrapper, 'script-schedule-automation')).toBe('Weekly NetSuite sync')
+  })
+
+  it('the schedule popup carries its on/off in the header; a day pressed twice is off again (DAR-UI-187)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(wrapper.find('.workflow-panel-header [data-testid="script-schedule-active"]').exists()).toBe(true)
+    expect(wrapper.find('.script-popup-toggle').exists()).toBe(false)
+    await pickDays(wrapper, ['FRI', 'FRI', 'TUE'])
+    expect(chips(wrapper)).toEqual(['Tuesday'])
   })
 
   it('without tenant admin the toggle is off-limits and says why', async () => {

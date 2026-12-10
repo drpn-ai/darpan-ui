@@ -17,6 +17,17 @@ describe('WorkflowChipTextInput', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['return_id', 'product_id'])
   })
 
+  it('inline puts every pill before the input on one line, and only when asked (DAR-UI-187)', async () => {
+    const inline = mount(WorkflowChipTextInput, {
+      props: { modelValue: ['a@x.co', 'b@x.co'], placeholder: 'name@company.com', inline: true },
+    })
+    expect(inline.get('.workflow-chip-text').classes()).toContain('workflow-chip-text--inline')
+    const pills = inline.findAll('[data-testid="workflow-chip-text-chip"]')
+    expect(pills.map((pill) => pill.text())).toEqual(['a@x.co', 'b@x.co'])
+    const stacked = mount(WorkflowChipTextInput, { props: { modelValue: ['a@x.co'], placeholder: 'name@company.com' } })
+    expect(stacked.get('.workflow-chip-text').classes()).not.toContain('workflow-chip-text--inline')
+  })
+
   it('ignores blank input and duplicate values on Enter', async () => {
     const wrapper = mount(WorkflowChipTextInput, {
       props: { modelValue: ['return_id'], placeholder: 'Add a column...' },

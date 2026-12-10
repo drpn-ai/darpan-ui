@@ -332,6 +332,13 @@
     <section class="popup-workflow-modal workflow-panel">
       <header class="workflow-panel-header">
         <h2 id="script-popup-title">{{ popupTitle }}</h2>
+        <!-- DAR-UI-187: the schedule's on/off is the header's bare switch, at the line's right end. -->
+        <AppToggleSwitch
+          v-if="activePopup === 'schedule'"
+          v-model="scheduleForm.isActive"
+          label="On schedule"
+          test-id="script-schedule-active"
+        />
       </header>
 
       <div class="workflow-step-wrapper">
@@ -350,88 +357,86 @@
           @submit="saveSchedule"
         >
           <InlineValidation v-if="popupError" tone="error" :message="popupError" data-testid="script-schedule-error" />
-          <div class="script-popup-pair">
-            <label class="wizard-input-shell">
-              <span v-explain="'scriptSchedule'" class="workflow-context-label">When</span>
+          <!-- DAR-UI-187: two groups, no boxes. WHEN: what it follows (or the time), then the weekdays it may run on
+               (none pressed = every day). SEND: the chat space, then To and Cc, their pills in one aligned column. -->
+          <div class="script-schedule-group">
+            <span v-explain="'scriptSchedule'" class="script-schedule-eyebrow">
+              When<template v-if="scheduleForm.when === 'time'"> · {{ timeZone || 'tenant zone' }}</template>
+            </span>
+            <div class="script-popup-pair">
               <AppSelect v-model="scheduleForm.when" :options="WHEN_OPTIONS" test-id="script-schedule-when" />
-            </label>
-            <label v-if="scheduleForm.when === 'audit'" class="wizard-input-shell">
-              <span class="workflow-context-label">Audit</span>
               <AppSelect
+                v-if="scheduleForm.when === 'audit'"
                 v-model="scheduleForm.afterAuditId"
                 :options="auditOptions"
                 placeholder="Pick an audit"
                 searchable
                 test-id="script-schedule-audit"
               />
-            </label>
-            <label v-else-if="scheduleForm.when === 'automation'" class="wizard-input-shell">
-              <span class="workflow-context-label">Routine</span>
               <AppSelect
+                v-else-if="scheduleForm.when === 'automation'"
                 v-model="scheduleForm.afterAutomationId"
                 :options="automationOptions"
                 placeholder="Pick a routine"
                 searchable
                 test-id="script-schedule-automation"
               />
-            </label>
-            <label v-else class="wizard-input-shell">
-              <span class="workflow-context-label">Time · {{ timeZone || 'tenant zone' }}</span>
-              <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Time" />
-            </label>
+              <WorkflowTimeSelect v-else v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Time" />
+            </div>
+            <div class="script-schedule-days" role="group" aria-label="Days" data-testid="script-schedule-day">
+              <button
+                v-for="day in DAY_OPTIONS"
+                :key="day.value"
+                type="button"
+                class="script-schedule-day"
+                :class="{ 'script-schedule-day--on': scheduleForm.days.includes(day.value) }"
+                :aria-label="day.label"
+                :aria-pressed="scheduleForm.days.includes(day.value) ? 'true' : 'false'"
+                :data-testid="`script-schedule-day-${day.value}`"
+                @click="toggleDay(day.value)"
+              >
+                {{ day.label.charAt(0) }}
+              </button>
+            </div>
           </div>
-          <label class="wizard-input-shell">
-            <span class="workflow-context-label">Day</span>
-            <WorkflowSelect
-              :model-value="scheduleForm.days"
-              :options="DAY_OPTIONS"
-              :placeholder="scheduleForm.days.length ? 'Add a day' : 'Every day'"
-              aria-label="Day"
-              multiple
-              test-id="script-schedule-day"
-              @update:model-value="scheduleForm.days = inWeekOrder([$event].flat())"
-            />
-          </label>
-          <label class="wizard-input-shell">
-            <span v-explain="'scriptPostTo'" class="workflow-context-label">Chat space</span>
+          <div class="script-schedule-group script-schedule-group--send">
+            <span v-explain="'scriptPostTo'" class="script-schedule-eyebrow">Send</span>
             <AppSelect
               v-model="scheduleForm.chatSpaceId"
               :options="chatSpaceOptions"
               placeholder="No chat"
               test-id="script-schedule-space"
             />
-          </label>
-          <label class="wizard-input-shell">
-            <span v-explain="'scriptEmailTo'" class="workflow-context-label">Email to</span>
-            <WorkflowChipTextInput
-              ref="emailToInput"
-              v-model="scheduleForm.emailTo"
-              placeholder="name@company.com"
-              test-id="script-schedule-email-to"
-              :suggestions="memberSuggestions"
-              :split-on="RECIPIENT_SEPARATORS"
-              :accept="isEmailAddress"
-              @reject="popupError = `${$event} is not an email address.`"
-              @update:pending="popupError = ''"
-            />
-          </label>
-          <label class="wizard-input-shell">
-            <span class="workflow-context-label">Cc</span>
-            <WorkflowChipTextInput
-              ref="emailCcInput"
-              v-model="scheduleForm.emailCc"
-              placeholder="name@company.com"
-              test-id="script-schedule-email-cc"
-              :suggestions="memberSuggestions"
-              :split-on="RECIPIENT_SEPARATORS"
-              :accept="isEmailAddress"
-              @reject="popupError = `${$event} is not an email address.`"
-              @update:pending="popupError = ''"
-            />
-          </label>
-          <div class="script-popup-toggle">
-            <AppToggleSwitch v-model="scheduleForm.isActive" label="On schedule" test-id="script-schedule-active" />
-            <span>On schedule</span>
+            <label class="script-schedule-recipients">
+              <span v-explain="'scriptEmailTo'" class="script-schedule-recipients-label">To</span>
+              <WorkflowChipTextInput
+                ref="emailToInput"
+                v-model="scheduleForm.emailTo"
+                inline
+                placeholder="name@company.com"
+                test-id="script-schedule-email-to"
+                :suggestions="memberSuggestions"
+                :split-on="RECIPIENT_SEPARATORS"
+                :accept="isEmailAddress"
+                @reject="popupError = `${$event} is not an email address.`"
+                @update:pending="popupError = ''"
+              />
+            </label>
+            <label class="script-schedule-recipients">
+              <span class="script-schedule-recipients-label">Cc</span>
+              <WorkflowChipTextInput
+                ref="emailCcInput"
+                v-model="scheduleForm.emailCc"
+                inline
+                placeholder="name@company.com"
+                test-id="script-schedule-email-cc"
+                :suggestions="memberSuggestions"
+                :split-on="RECIPIENT_SEPARATORS"
+                :accept="isEmailAddress"
+                @reject="popupError = `${$event} is not an email address.`"
+                @update:pending="popupError = ''"
+              />
+            </label>
           </div>
         </WorkflowStepForm>
 
@@ -534,7 +539,6 @@ import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import WorkflowChipTextInput, { type ChipSuggestion } from '../../components/workflow/WorkflowChipTextInput.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
-import WorkflowSelect from '../../components/workflow/WorkflowSelect.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
 import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../composables/useQueryRuns'
@@ -664,6 +668,12 @@ const {
   persist: persistSchedule, reread, runSaved,
 } = useQuerySchedule({ timeZone, chatSpaces, audits: scheduleAudits, automations: scheduleAutomations,
   userId: () => authStore.userId })
+
+/** DAR-UI-187. A weekday square turns its day on or off; the days stay in week order, none = every day. */
+function toggleDay(day: string): void {
+  const days = scheduleForm.value.days
+  scheduleForm.value.days = inWeekOrder(days.includes(day) ? days.filter((picked) => picked !== day) : [...days, day])
+}
 const { askText, askReply, askOptions, asking, previousDraft, ask, answer, putBackDraft } = useQueryAsk({
   draft,
   isBusy: () => busy.value,
@@ -1290,11 +1300,65 @@ onMounted(() => {
   gap: var(--space-2);
 }
 
-.script-popup-toggle {
-  display: flex;
-  align-items: center;
+/* DAR-UI-187: the schedule popup's two groups, set apart by space and one hairline, never boxes. */
+.script-schedule-group {
+  display: grid;
   gap: var(--space-2);
+}
+
+.script-schedule-group--send {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-soft);
+}
+
+.script-schedule-eyebrow {
+  color: var(--text-dim);
+  font-size: var(--type-eyebrow-size);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: uppercase;
+}
+
+.script-schedule-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.script-schedule-day {
+  min-height: 2.6rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+
+.script-schedule-day:hover {
+  border-color: var(--border);
   color: var(--text-soft);
+}
+
+.script-schedule-day--on,
+.script-schedule-day--on:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* To and Cc: the label in its own narrow column, so wrapped pills start under the first one. */
+.script-schedule-recipients {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: start;
+}
+
+.script-schedule-recipients-label {
+  padding-top: var(--space-1);
+  color: var(--text-dim);
+  font-size: var(--type-label-size);
 }
 
 .script-preview-text {
