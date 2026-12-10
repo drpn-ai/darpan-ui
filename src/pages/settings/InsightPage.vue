@@ -376,13 +376,21 @@
               />
             </label>
             <label v-else class="wizard-input-shell">
-              <span class="workflow-context-label">Daily at · {{ timeZone || 'tenant zone' }}</span>
-              <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Daily at" />
+              <span class="workflow-context-label">Time · {{ timeZone || 'tenant zone' }}</span>
+              <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Time" />
             </label>
           </div>
-          <label v-if="scheduleForm.when !== 'time'" class="wizard-input-shell">
+          <label class="wizard-input-shell">
             <span class="workflow-context-label">Day</span>
-            <AppSelect v-model="scheduleForm.afterRunDay" :options="DAY_OPTIONS" test-id="script-schedule-day" />
+            <WorkflowSelect
+              :model-value="scheduleForm.days"
+              :options="DAY_OPTIONS"
+              :placeholder="scheduleForm.days.length ? 'Add a day' : 'Every day'"
+              aria-label="Day"
+              multiple
+              test-id="script-schedule-day"
+              @update:model-value="scheduleForm.days = inWeekOrder([$event].flat())"
+            />
           </label>
           <label class="wizard-input-shell">
             <span v-explain="'scriptPostTo'" class="workflow-context-label">Chat space</span>
@@ -526,6 +534,7 @@ import StaticPageSection from '../../components/ui/StaticPageSection.vue'
 import StaticRecordTitle from '../../components/ui/StaticRecordTitle.vue'
 import WorkflowChipTextInput, { type ChipSuggestion } from '../../components/workflow/WorkflowChipTextInput.vue'
 import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
+import WorkflowSelect from '../../components/workflow/WorkflowSelect.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
 import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../composables/useQueryRuns'
@@ -546,7 +555,7 @@ import {
   type QueryCatalog,
   type ReadInput,
 } from '../../lib/queryRead'
-import { RECIPIENT_SEPARATORS, statusWords } from '../../lib/scriptDeployment'
+import { RECIPIENT_SEPARATORS, inWeekOrder, statusWords } from '../../lib/scriptDeployment'
 import { formatDateTime } from '../../lib/utils/date'
 import { isEmailAddress } from '../../lib/utils/strings'
 import { hintsFor } from '../../lib/mascotHints'

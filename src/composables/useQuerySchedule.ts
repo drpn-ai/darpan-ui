@@ -11,6 +11,8 @@ import type { TenantChatSpace } from '../lib/api/types'
 import {
   badRecipient,
   cronFromTime,
+  daysFromCron,
+  daysWords,
   formatRecipients,
   isFailedStatus,
   isOn,
@@ -19,6 +21,7 @@ import {
   sendsToWords,
   statusWords,
   timeFromCron,
+  weekDays,
 } from '../lib/scriptDeployment'
 import { formatDateTime } from '../lib/utils/date'
 import { SCHEDULE_WEEKDAY_OPTIONS } from './useCronExpression'
@@ -49,7 +52,7 @@ export interface StagedSchedule {
   cronExpression: string | null
   afterAuditId: string
   afterAutomationId: string
-  /** DAR-BE-463: MON..SUN with an after-run trigger; '' every run. */
+  /** DAR-BE-463: with an after-run trigger, its days as "MON,SAT"; '' every run. */
   afterRunDay: string
   isActive: boolean
   emailTo: string
@@ -64,7 +67,8 @@ export interface ScheduleForm {
   time: string
   afterAuditId: string
   afterAutomationId: string
-  afterRunDay: string
+  /** DAR-BE-463: the days it runs on, for every trigger; none is every day. */
+  days: string[]
   /** One address per pill (DAR-UI-181). */
   emailTo: string[]
   emailCc: string[]
@@ -89,13 +93,13 @@ export function toStagedSchedule(current: TenantQuerySchedule | null): StagedSch
 }
 
 export const WHEN_OPTIONS: { value: ScheduleTrigger; label: string }[] = [
-  { value: 'time', label: 'Daily at' },
+  { value: 'time', label: 'At a time' },
   { value: 'audit', label: 'After an audit' },
   { value: 'automation', label: 'After a routine' },
 ]
 
-/** DAR-BE-463. The one weekday an after-run schedule may be held to. */
-export const DAY_OPTIONS = [{ value: '', label: 'Every run' }, ...SCHEDULE_WEEKDAY_OPTIONS]
+/** DAR-BE-463. The weekdays any schedule may be held to: a time's go in its cron, an after-run's in afterRunDay. */
+export const DAY_OPTIONS = SCHEDULE_WEEKDAY_OPTIONS.map((option) => ({ ...option }))
 
 export interface QueryScheduleOptions {
   timeZone: Ref<string>
@@ -109,7 +113,7 @@ export interface QueryScheduleOptions {
 export function useQuerySchedule(options: QueryScheduleOptions) {
   const savedSchedule = ref<TenantQuerySchedule | null>(null)
   const schedule = ref<StagedSchedule | null>(null)
-  const scheduleForm = ref<ScheduleForm>({ when: 'time', time: '', afterAuditId: '', afterAutomationId: '', afterRunDay: '', emailTo: [],
+  const scheduleForm = ref<ScheduleForm>({ when: 'time', time: '', afterAuditId: '', afterAutomationId: '', days: [], emailTo: [],
     emailCc: [], chatSpaceId: '', isActive: false })
 
   const isOwner = computed(() => Boolean(savedSchedule.value?.ownerUserId) && savedSchedule.value?.ownerUserId === options.userId())
@@ -137,13 +141,13 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
     return choices.find((option) => option.value === id)?.label ?? id
   }
 
-  /** "Daily at 7:00 AM", "After Month close", "Saturdays after Month close". */
+  /** "Daily at 7:00 AM", "Saturdays at 7:00 AM", "After Month close", "Saturdays after Month close". */
   function triggerWords(current: StagedSchedule): string {
     if (current.trigger === 'time') return scheduleWords(current.cronExpression)
     const target = current.trigger === 'audit' ? targetName(auditOptions.value, current.afterAuditId)
       : targetName(automationOptions.value, current.afterAutomationId)
-    const day = SCHEDULE_WEEKDAY_OPTIONS.find((option) => option.value === current.afterRunDay)?.label
-    return day ? `${day}s after ${target}` : `After ${target}`
+    const days = daysWords(current.afterRunDay)
+    return days ? `${days} after ${target}` : `After ${target}`
   }
 
   /** The popup's Save is live once its trigger is chosen (a stored cron with no daily time counts: it is kept). */
@@ -180,16 +184,17 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
   }
 
   /** The popup opens on what is staged, or on a 09:00 start when nothing is. An after-run schedule keeps 09:00
-   *  ready behind Daily at. */
+   *  ready behind At a time. */
   function fillForm(): void {
     const current = schedule.value
     scheduleForm.value = current
       ? { when: current.trigger,
           time: current.trigger === 'time' ? timeFromCron(current.cronExpression) ?? '' : '09:00',
-          afterAuditId: current.afterAuditId, afterAutomationId: current.afterAutomationId, afterRunDay: current.afterRunDay,
+          afterAuditId: current.afterAuditId, afterAutomationId: current.afterAutomationId,
+          days: (current.trigger === 'time' ? daysFromCron(current.cronExpression) : current.afterRunDay).split(',').filter(Boolean),
           emailTo: parseRecipients(current.emailTo), emailCc: parseRecipients(current.emailCc), chatSpaceId: current.chatSpaceId,
           isActive: current.isActive }
-      : { when: 'time', time: '09:00', afterAuditId: '', afterAutomationId: '', afterRunDay: '', emailTo: [], emailCc: [], chatSpaceId: '',
+      : { when: 'time', time: '09:00', afterAuditId: '', afterAutomationId: '', days: [], emailTo: [], emailCc: [], chatSpaceId: '',
           isActive: false }
   }
 
@@ -197,17 +202,17 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
   function formTrigger(form: ScheduleForm): StagedTrigger | string {
     if (form.when === 'audit') {
       return form.afterAuditId
-        ? { trigger: 'audit', cronExpression: null, afterAuditId: form.afterAuditId, afterAutomationId: '', afterRunDay: form.afterRunDay }
+        ? { trigger: 'audit', cronExpression: null, afterAuditId: form.afterAuditId, afterAutomationId: '', afterRunDay: weekDays(form.days) }
         : 'Pick the audit it runs after.'
     }
     if (form.when === 'automation') {
       return form.afterAutomationId
         ? { trigger: 'automation', cronExpression: null, afterAuditId: '', afterAutomationId: form.afterAutomationId,
-          afterRunDay: form.afterRunDay }
+          afterRunDay: weekDays(form.days) }
         : 'Pick the routine it runs after.'
     }
-    // A cron that is not once a day shows no time; left untouched, it is kept as it is.
-    const cronExpression = form.time ? cronFromTime(form.time) : storedCron()
+    // A cron the popup does not write (not daily, not one weekday) shows no time; left untouched, it is kept as it is.
+    const cronExpression = form.time ? cronFromTime(form.time, weekDays(form.days)) : storedCron()
     return cronExpression
       ? { trigger: 'time', cronExpression, afterAuditId: '', afterAutomationId: '', afterRunDay: '' }
       : 'Pick the time it runs.'
@@ -257,7 +262,8 @@ export function useQuerySchedule(options: QueryScheduleOptions) {
     const day = staged.afterRunDay ? { afterRunDay: staged.afterRunDay } : {}
     if (staged.trigger === 'audit') return { afterAuditId: staged.afterAuditId, ...day }
     if (staged.trigger === 'automation') return { afterAutomationId: staged.afterAutomationId, ...day }
-    const time = timeFromCron(staged.cronExpression)
+    // a time held to a day (DAR-BE-463) goes as its weekly cron; dailyAt is every day
+    const time = daysFromCron(staged.cronExpression) ? null : timeFromCron(staged.cronExpression)
     return time ? { dailyAt: time } : { cronExpression: staged.cronExpression ?? undefined }
   }
 

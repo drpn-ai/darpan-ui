@@ -435,7 +435,7 @@ describe('InsightPage', () => {
   it('After a routine offers the routines, and Save sends only the routine (DAR-BE-452)', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-when')).toBe('Daily at')
+    expect(text(wrapper, 'script-schedule-when')).toBe('At a time')
     await choose(wrapper, 'script-schedule-when', 'automation')
     expect(wrapper.find('[data-testid="script-schedule-time"]').exists()).toBe(false)
     await wrapper.find('[data-testid="script-schedule-automation"]').trigger('click')
@@ -449,29 +449,42 @@ describe('InsightPage', () => {
     expect(sentTrigger()).toEqual({ afterAutomationId: 'A1' })
   })
 
-  // DAR-BE-463. An after-run schedule may be held to one weekday.
-  it('a schedule after an audit can be held to Saturdays: the fact says so and Save sends the day with the audit (DAR-BE-463)', async () => {
+  // DAR-BE-463. Any schedule may be held to some weekdays; none picked is every day.
+  async function pickDays(wrapper: VueWrapper, days: string[]): Promise<void> {
+    await wrapper.find('[data-testid="script-schedule-day"]').trigger('click')
+    for (const day of days) {
+      await wrapper.find(`[data-testid="workflow-select-option"][data-option-value="${day}"]`).trigger('click')
+    }
+  }
+  function chips(wrapper: VueWrapper): string[] {
+    return wrapper.findAll('[data-testid="workflow-select-chip"]').map((chip) => chip.text())
+  }
+
+  it('a schedule after an audit can be held to several days: the fact names them and Save sends them in week order (DAR-BE-463)', async () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
       afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-day')).toBe('Every run')
-    await choose(wrapper, 'script-schedule-day', 'SAT')
+    expect(text(wrapper, 'script-schedule-day')).toBe('Every day')
+    await pickDays(wrapper, ['SAT', 'MON'])
+    expect(chips(wrapper)).toEqual(['Monday', 'Saturday'])
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
-    expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays after Daily returns')
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Mondays and Saturdays after Daily returns')
     await wrapper.find('[data-testid="script-save"]').trigger('click')
     await flushPromises()
-    expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ afterAuditId: '100520', afterRunDay: 'SAT' }))
+    expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ afterAuditId: '100520', afterRunDay: 'MON,SAT' }))
   })
 
-  it('a saved day opens on it, and Every run sends the audit alone, which clears it (DAR-BE-463)', async () => {
+  it('saved days open as chips, and taking the last one off sends the audit alone, every day (DAR-BE-463)', async () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
       afterAuditName: 'Daily returns', afterRunDay: 'SAT' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays after Daily returns')
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(text(wrapper, 'script-schedule-day')).toBe('Saturday')
-    await choose(wrapper, 'script-schedule-day', '')
+    expect(chips(wrapper)).toEqual(['Saturday'])
+    expect(text(wrapper, 'script-schedule-day')).toBe('Add a day')
+    await wrapper.get('[aria-label="Remove Saturday"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-day')).toBe('Every day')
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
     await wrapper.find('[data-testid="script-save"]').trigger('click')
     await flushPromises()
@@ -479,12 +492,25 @@ describe('InsightPage', () => {
     expect((saveTenantQuerySchedule.mock.calls.at(-1)![0] as Record<string, unknown>).afterRunDay).toBeUndefined()
   })
 
-  it('Daily at has no Day (DAR-BE-463)', async () => {
+  it('At a time takes days too: Save sends the weekly cron and the fact reads Saturdays at (DAR-BE-463)', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
-    expect(wrapper.find('[data-testid="script-schedule-day"]').exists()).toBe(false)
-    await choose(wrapper, 'script-schedule-when', 'automation')
-    expect(wrapper.find('[data-testid="script-schedule-day"]').exists()).toBe(true)
+    expect(text(wrapper, 'script-schedule-when')).toBe('At a time')
+    await pickDays(wrapper, ['SAT'])
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays at 7:00 AM')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(sentTrigger()).toEqual({ cronExpression: '0 0 7 ? * SAT' })
+  })
+
+  it('a saved time on several days opens on them (DAR-BE-463)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: '0 30 7 ? * MON,WED,FRI' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Mondays, Wednesdays and Fridays at 7:30 AM')
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-when')).toBe('At a time')
+    expect(chips(wrapper)).toEqual(['Monday', 'Wednesday', 'Friday'])
   })
 
   it('After a routine needs a routine picked', async () => {
@@ -494,14 +520,14 @@ describe('InsightPage', () => {
     expect(wrapper.find('[data-testid="script-schedule-save"]').attributes('disabled')).toBeDefined()
   })
 
-  it('switching an after-audit schedule back to Daily at sends only the time (DAR-BE-452)', async () => {
+  it('switching an after-audit schedule back to At a time sends only the time (DAR-BE-452)', async () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
       afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     await choose(wrapper, 'script-schedule-when', 'time')
     expect(wrapper.find('[data-testid="script-schedule-audit"]').exists()).toBe(false)
-    expect(wrapper.find('.script-popup-pair').text()).toContain('Daily at · UTC')
+    expect(wrapper.find('.script-popup-pair').text()).toContain('Time · UTC')
     await wrapper.find('[data-testid="script-schedule-time-hour"]').trigger('click')
     await wrapper.find('[data-testid="workflow-select-option"][data-option-value="10"]').trigger('click')
     await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
@@ -518,7 +544,7 @@ describe('InsightPage', () => {
     expect(text(wrapper, 'script-fact-schedule')).toContain('After Month close')
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
     expect(text(wrapper, 'script-schedule-audit')).toBe('Month close')
-    expect(wrapper.find('.script-popup-pair').text()).not.toContain('Daily at ·')
+    expect(wrapper.find('.script-popup-pair').text()).not.toContain('Time ·')
   })
 
   it('a schedule after a routine reads After <routine> and opens on it (DAR-BE-452)', async () => {

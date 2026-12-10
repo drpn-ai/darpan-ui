@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badRecipient, cronFromTime, formatRecipients, isFailedStatus, parseRecipients, scheduleWords, statusWords, timeFromCron } from '../scriptDeployment'
+import { badRecipient, cronFromTime, daysFromCron, daysWords, formatRecipients, inWeekOrder, isFailedStatus, parseRecipients, scheduleWords, statusWords, timeFromCron, weekDays } from '../scriptDeployment'
 
 describe('scriptDeployment', () => {
   it('maps a daily time to a Quartz cron and back', () => {
@@ -9,10 +9,31 @@ describe('scriptDeployment', () => {
     expect(timeFromCron(cronFromTime('23:59'))).toBe('23:59')
   })
 
+  it('a time held to weekdays is a weekly cron, and back (DAR-BE-463)', () => {
+    expect(cronFromTime('09:00', 'SAT')).toBe('0 0 9 ? * SAT')
+    expect(cronFromTime('09:00', 'MON,SAT')).toBe('0 0 9 ? * MON,SAT')
+    expect(cronFromTime('09:00', '')).toBe('0 0 9 * * ?')
+    expect(timeFromCron('0 0 9 ? * MON')).toBe('09:00')
+    expect(timeFromCron('0 0 9 ? * MON,WED,FRI')).toBe('09:00')
+    expect(daysFromCron('0 0 9 ? * MON,WED,FRI')).toBe('MON,WED,FRI')
+    expect(daysFromCron('0 0 9 * * ?')).toBe('')
+    expect(timeFromCron('0 0 9 ? * MON-FRI')).toBeNull()
+    expect(timeFromCron('0 0 9 1 * ?')).toBeNull()
+  })
+
+  it('reads days in week order, once each; none or all seven is every day (DAR-BE-463)', () => {
+    expect(inWeekOrder(['SAT', 'MON', 'SAT'])).toEqual(['MON', 'SAT'])
+    expect(weekDays(['SAT', 'MON', 'SAT'])).toBe('MON,SAT')
+    expect(weekDays([])).toBe('')
+    expect(weekDays(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])).toBe('')
+    expect(daysWords('SAT')).toBe('Saturdays')
+    expect(daysWords('MON,SAT')).toBe('Mondays and Saturdays')
+    expect(daysWords('MON,WED,FRI')).toBe('Mondays, Wednesdays and Fridays')
+  })
+
   it('refuses what is not a daily time', () => {
     expect(cronFromTime('25:00')).toBeNull()
     expect(cronFromTime('9am')).toBeNull()
-    expect(timeFromCron('0 0 9 ? * MON')).toBeNull()
     expect(timeFromCron(null)).toBeNull()
   })
 
@@ -28,7 +49,9 @@ describe('scriptDeployment (DAR-UI-124)', () => {
     expect(scheduleWords('0 0 7 * * ?')).toBe('Daily at 7:00 AM')
     expect(scheduleWords('0 30 0 * * ?')).toBe('Daily at 12:30 AM')
     expect(scheduleWords('0 5 13 * * ?')).toBe('Daily at 1:05 PM')
-    expect(scheduleWords('0 0 9 ? * MON')).toBe('Cron 0 0 9 ? * MON')
+    expect(scheduleWords('0 0 9 ? * MON')).toBe('Mondays at 9:00 AM')
+    expect(scheduleWords('0 0 9 ? * MON,SAT')).toBe('Mondays and Saturdays at 9:00 AM')
+    expect(scheduleWords('0 0 9 1 * ?')).toBe('Cron 0 0 9 1 * ?')
   })
 
   it('counts a delivery or owner failure as failed, nothing to send as not', () => {

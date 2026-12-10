@@ -15628,7 +15628,7 @@ export interface components {
             afterAuditId?: string;
             /** @description DAR-BE-452. One of the tenant's automations: the schedule runs once each time its run ends complete (a failed or cancelled run does not fire it), instead of dailyAt, cronExpression or afterAuditId. */
             afterAutomationId?: string;
-            /** @description DAR-BE-463. With afterAuditId or afterAutomationId: MON..SUN, run only after that weekday's run (in the tenant's zone). Left out: every run; dropped with a time. */
+            /** @description DAR-BE-463. With afterAuditId or afterAutomationId: the weekdays to run on, e.g. "MON,SAT" (MON..SUN, in the tenant's zone); only runs that end on them fire it. Left out, or all seven: every run; dropped with a time (a time's days go in its cron, e.g. "0 0 9 ? * MON,SAT"). */
             afterRunDay?: string;
             isActive?: boolean;
             emailTo?: string;

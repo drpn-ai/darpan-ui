@@ -2,21 +2,48 @@
 // words for a run's status (moqui-jexl's statuses), and the email recipient list.
 import type { QueryRunStatus } from './api/scriptTypes'
 
-const DAILY_CRON = /^0 (\d{1,2}) (\d{1,2}) \* \* \?$/
+/** Once a day ("0 30 9 * * ?"), or on some weekdays ("0 30 9 ? * MON,SAT", DAR-BE-463). */
+const DAY = '(?:MON|TUE|WED|THU|FRI|SAT|SUN)'
+const TIME_CRON = new RegExp(`^0 (\\d{1,2}) (\\d{1,2}) (?:\\* \\* \\?|\\? \\* (${DAY}(?:,${DAY})*))$`)
+const DAY_NAMES: Record<string, string> = { MON: 'Monday', TUE: 'Tuesday', WED: 'Wednesday', THU: 'Thursday', FRI: 'Friday',
+  SAT: 'Saturday', SUN: 'Sunday' }
+const WEEK = Object.keys(DAY_NAMES)
 
-/** "09:30" -> "0 30 9 * * ?" (every day at that time); null for anything that is not HH:MM. */
-export function cronFromTime(time: string): string | null {
+/** DAR-BE-463. ["SAT", "MON"] -> ["MON", "SAT"]: week order, once each. */
+export function inWeekOrder(days: string[]): string[] {
+  return WEEK.filter((day) => days.includes(day))
+}
+
+/** DAR-BE-463. ["SAT", "MON"] -> "MON,SAT"; '' for none or all seven (every day). */
+export function weekDays(days: string[]): string {
+  const week = inWeekOrder(days)
+  return week.length === WEEK.length ? '' : week.join(',')
+}
+
+/** DAR-BE-463. "MON,WED,FRI" -> "Mondays, Wednesdays and Fridays"; '' for none. */
+export function daysWords(days: string): string {
+  const names = days.split(',').filter((day) => DAY_NAMES[day]).map((day) => `${DAY_NAMES[day]}s`)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
+}
+
+/** "09:30" -> "0 30 9 * * ?" (every day at that time), on days "MON,SAT" -> "0 30 9 ? * MON,SAT"; null for anything that is not HH:MM. */
+export function cronFromTime(time: string, days = ''): string | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim())
   if (!match) return null
   const hour = Number(match[1])
   const minute = Number(match[2])
   if (hour > 23 || minute > 59) return null
-  return `0 ${minute} ${hour} * * ?`
+  return days ? `0 ${minute} ${hour} ? * ${days}` : `0 ${minute} ${hour} * * ?`
 }
 
-/** "0 30 9 * * ?" -> "09:30"; null when the cron is not a once-a-day schedule. */
+/** "0 30 9 ? * MON,SAT" -> "MON,SAT"; '' for every day or a cron the popup does not write. */
+export function daysFromCron(cron: string | null | undefined): string {
+  return weekDays((TIME_CRON.exec((cron ?? '').trim())?.[3] ?? '').split(','))
+}
+
+/** "0 30 9 * * ?" or "0 30 9 ? * MON,SAT" -> "09:30"; null when the cron is neither. */
 export function timeFromCron(cron: string | null | undefined): string | null {
-  const match = DAILY_CRON.exec((cron ?? '').trim())
+  const match = TIME_CRON.exec((cron ?? '').trim())
   if (!match) return null
   const minute = Number(match[1])
   const hour = Number(match[2])
@@ -90,10 +117,12 @@ export function twelveHourTime(time: string): string {
   return `${hour % 12 === 0 ? 12 : hour % 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 
-/** "0 0 7 * * ?" -> "Daily at 7:00 AM"; a cron that is not once a day reads as itself. */
+/** "0 0 7 * * ?" -> "Daily at 7:00 AM", "0 0 7 ? * MON,SAT" -> "Mondays and Saturdays at 7:00 AM"; any other cron reads as itself. */
 export function scheduleWords(cron: string | null | undefined): string {
   const time = timeFromCron(cron)
-  return time ? `Daily at ${twelveHourTime(time)}` : `Cron ${cron ?? ''}`.trim()
+  if (!time) return `Cron ${cron ?? ''}`.trim()
+  const days = daysWords(daysFromCron(cron))
+  return days ? `${days} at ${twelveHourTime(time)}` : `Daily at ${twelveHourTime(time)}`
 }
 
 /** "2 addresses · #ops-daily": where a schedule sends; "nowhere" when it names neither. */
