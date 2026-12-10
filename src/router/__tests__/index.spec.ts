@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter, type RouteLocationNormalized } from 'vue-router'
 import router, { routes } from '../index'
+import { routerViewKeyFor } from '../../lib/routerViewKey'
 
 describe('router release scope', () => {
   const expectedRoutes = [
@@ -166,6 +167,24 @@ describe('router release scope', () => {
     expect(scroll(at('/audits/other'), from, null)).toEqual({ top: 0 })
     expect(scroll(from, at('/'), null)).toEqual({ top: 0 })
     expect(scroll(at('/reconciliation/diff?step=2'), at('/reconciliation/diff'), null)).toEqual({ top: 0 })
+  })
+
+  // DRP-232. A record pick on a run writes ?group and ?record. Keyed on the full path, the page remounted on every pick:
+  // the record list went back to page 1, the run was read again and the window jumped to the top.
+  it.each([
+    '/runs/RS_100012/104653',
+    '/reconciliation/run-result/RS_100012/returns-diff.json',
+  ])('keeps the run page %s mounted and in place when only its query changes', (path) => {
+    const at = (fullPath: string) => router.resolve(fullPath) as unknown as RouteLocationNormalized
+    const list = at(`${path}?group=bucket:file-2`)
+    const picked = at(`${path}?group=bucket:file-2&record=file-2-M298465-72`)
+    expect(picked.meta.queryKeepsPage).toBe(true)
+    expect(routerViewKeyFor(picked, { activeTenantUserGroupId: 'GORJANA' }))
+      .toBe(routerViewKeyFor(list, { activeTenantUserGroupId: 'GORJANA' }))
+    expect(router.options.scrollBehavior!(picked, list, null)).toBe(false)
+    // Another run is another page.
+    expect(routerViewKeyFor(at('/runs/RS_100012/104654'), { activeTenantUserGroupId: 'GORJANA' }))
+      .not.toBe(routerViewKeyFor(list, { activeTenantUserGroupId: 'GORJANA' }))
   })
 
   it.each([

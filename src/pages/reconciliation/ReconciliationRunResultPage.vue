@@ -1255,6 +1255,12 @@ function writeQuery(changes: Record<string, string | undefined>): void {
   }
   void router.replace({ query } as RouteLocationRaw)
 }
+// DRP-232. A query change keeps this page mounted (the route's queryKeepsPage), so a link to another group or record of
+// the open run, from the mascot, Cmd+K or a chat card, is followed here. A pick's own write carries the value the page
+// already holds, so it changes nothing.
+watch(() => queryString('group'), (group) => { pickedGroup.value = group })
+watch(() => queryString('record'), (record) => { pickedRecordKey.value = record })
+watch(() => queryString('tab'), (tab) => { agentWanted.value = tab === 'agent' })
 
 // DAR-UI-172. Run health's detail draws one step: the one picked, else the one the run stopped at (failed, running,
 // cancelled, no data), else the first read, as the mockup opens on it.

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { reactive } from 'vue'
 import { ApiCallError } from '../../../lib/api/client'
 import { setDefaultDisplayTimeZone } from '../../../lib/utils/date'
 
@@ -786,6 +787,28 @@ describe('ReconciliationRunResultPage', () => {
     const again = mount(ReconciliationRunResultPage)
     await flushPromises()
     expect(again.getComponent(RunRecordCard).props('card').subject).toBe(subject)
+  })
+
+  // DRP-232. A query change no longer remounts the page, so a link to another record of the open run (the mascot,
+  // Cmd+K, a chat card) is followed by the page itself; its own writes, the same values, change nothing.
+  it('follows a changed ?record and ?group while it stays mounted', async () => {
+    const live = reactive(route) as typeof route
+    useConclusionDocument({ rows: 30 })
+    const wrapper = mount(ReconciliationRunResultPage)
+    await flushPromises()
+    await openRecord(wrapper, 1)
+    const second = routerReplace.mock.calls.at(-1)?.[0] as { query: Record<string, string> }
+    const secondSubject = wrapper.getComponent(RunRecordCard).props('card').subject
+    await openRecord(wrapper, 0)
+    expect(wrapper.getComponent(RunRecordCard).props('card').subject).not.toBe(secondSubject)
+
+    Object.assign(live.query, { group: second.query.group, record: second.query.record })
+    await flushPromises()
+    expect(wrapper.getComponent(RunRecordCard).props('card').subject).toBe(secondSubject)
+
+    delete (live.query as Record<string, unknown>).record
+    await flushPromises()
+    expect(wrapper.findComponent(RunRecordCard).exists()).toBe(false)
   })
 
   // DAR-BE-450 (Aditi 2026-12-03: "bring back acknowledged, open and all filters").

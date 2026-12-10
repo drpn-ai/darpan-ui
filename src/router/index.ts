@@ -73,7 +73,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/reconciliation/run-result/:savedRunId/:outputFileName',
     name: 'reconciliation-run-result',
     component: () => import('../pages/reconciliation/ReconciliationRunResultPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Run Result' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Run Result', queryKeepsPage: true },
   },
   {
     // DAR-UI-156. Run, Retry and Run now land here on the click; it moves to the live run once the run exists.
@@ -84,11 +84,12 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     // DAR-UI-157 (Aditi: make the run-result URL short). One address for a run, live and finished: the page shows the
-    // result in place once the run names it. The name stays: the mascot hints are keyed on it.
+    // result in place once the run names it. The name stays: the mascot hints are keyed on it. DRP-232: a record or group
+    // pick changes only the query, so the page stays mounted, on its page of records and where it was scrolled.
     path: '/runs/:savedRunId/:runResultId',
     name: 'reconciliation-run-live',
     component: () => import('../pages/reconciliation/ReconciliationRunResultPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Run' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Run', queryKeepsPage: true },
   },
   {
     // The backend still sends this address (automation messages).
