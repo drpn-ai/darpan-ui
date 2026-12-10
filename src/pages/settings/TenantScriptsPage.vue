@@ -1,17 +1,17 @@
 <template>
   <StaticPageFrame>
     <template #hero>
-      <h1>Queries</h1>
+      <h1>Insights</h1>
     </template>
 
-    <LoadingState v-if="loading" noun="queries" />
+    <LoadingState v-if="loading" noun="insights" />
     <InlineValidation v-else-if="pageError" tone="error" :message="pageError" />
-    <p v-else-if="queries.length === 0" class="section-note" data-testid="queries-empty">No queries yet.</p>
+    <p v-else-if="queries.length === 0" class="section-note" data-testid="queries-empty">No insights yet.</p>
 
     <template v-if="queries.length > 0">
       <!-- No test id: one would add a mascot route anchor, and the seed with it. -->
       <InlineValidation v-if="pinError" tone="error" :message="pinError" />
-      <StaticPageSection title="Pinned Queries">
+      <StaticPageSection title="Pinned Insights">
         <div class="static-page-drop-zone" data-testid="pinned-queries" @dragover.prevent @drop="handleDrop('pinned', $event)">
           <div v-if="pinnedQueries.length > 0" class="static-page-tile-grid">
             <StaticPageTile
@@ -24,7 +24,7 @@
               @dragstart="handleDragStart(query.tenantQueryId, $event)"
             />
           </div>
-          <div v-else class="static-page-drop-hint" data-testid="pinned-empty-state">drag and drop queries to pin</div>
+          <div v-else class="static-page-drop-hint" data-testid="pinned-empty-state">drag and drop insights to pin</div>
         </div>
       </StaticPageSection>
 
@@ -62,14 +62,14 @@
         :disabled="!canEdit"
         needs="edit"
       >
-        New Query
+        New Insight
       </AppActionLink>
     </div>
   </StaticPageFrame>
 </template>
 
 <script setup lang="ts">
-// DAR-UI-138. /queries laid out like the Dashboard (HomePage): the user's Pinned Queries as a drop zone, then the rest as
+// DAR-UI-138. /queries laid out like the Dashboard (HomePage): the user's Pinned Insights as a drop zone, then the rest as
 // name-only tiles grouped by what they read. Pins are per user and per tenant; dragging saves them, reverting on failure.
 import { computed, onMounted, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -187,7 +187,7 @@ async function load(): Promise<void> {
     })
   } catch (error) {
     if ((error as { name?: string })?.name === 'AbortError') return
-    pageError.value = errorMessage(error, 'Could not load the queries.')
+    pageError.value = errorMessage(error, 'Could not load the insights.')
   } finally {
     loading.value = false
   }

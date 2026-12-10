@@ -944,19 +944,19 @@ function launcherAction(palette: { props: (name: string) => unknown }, id: strin
     expect(wrapper.find('[data-testid="command-action-navigate-oms"]').text()).toBe('Open HotWax Settings')
   })
 
-  // DAR-UI-138. Queries are a top-level page; Cmd+K finds them by their old name too.
-  it('lists Queries in Ask Darpan, found by queries or scripts, and opens /queries', async () => {
+  // DAR-UI-138, DAR-UI-184. Insights are a top-level page; Cmd+K finds them by their old names (queries, scripts) too.
+  it('lists Insights in Ask Darpan, found by insights, queries or scripts, and opens /insights', async () => {
     const wrapper = mountApp()
     await flushPromises()
 
     const palette = await openLauncher(wrapper)
     const queries = launcherAction(palette, 'navigate-queries') as LauncherAction & { aliases?: string[] }
-    expect(queries?.label).toBe('Queries')
-    expect(queries?.aliases).toEqual(expect.arrayContaining(['queries', 'scripts']))
+    expect(queries?.label).toBe('Insights')
+    expect(queries?.aliases).toEqual(expect.arrayContaining(['insights', 'insight', 'queries', 'query', 'scripts']))
 
     palette.vm.$emit('execute', queries)
     await flushPromises()
-    expect(push).toHaveBeenCalledWith('/queries')
+    expect(push).toHaveBeenCalledWith('/insights')
   })
 
   it('uses a reduced gap between the floating quick actions and Ask Darpan bubble', () => {

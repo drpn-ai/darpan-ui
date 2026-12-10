@@ -78,13 +78,13 @@
       Showing {{ savedRuns.length }} of {{ totalRunCount }} runs. Group counts cover what is shown.
     </p>
 
-    <!-- DAR-UI-138. Queries sit beside Create Run; with no other runs, Create Run lives in Other Runs instead. -->
+    <!-- DAR-UI-138, DAR-UI-184. Insights sit beside Create Run; with no other runs, Create Run lives in Other Runs instead. -->
     <div class="action-row">
       <RouterLink v-if="hasOtherRuns" class="static-page-action-tile" data-testid="dashboard-create-action" :to="createFlowRoute" @click="setDashboardOrigin">
         Create Run
       </RouterLink>
       <RouterLink class="static-page-action-tile" data-testid="dashboard-queries-action" :to="{ name: 'settings-tenant-scripts' }">
-        Queries
+        Insights
       </RouterLink>
       <button
         v-if="hasOtherRuns && hasNetSuiteChecks"

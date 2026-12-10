@@ -20,27 +20,48 @@ export const routes: RouteRecordRaw[] = [
     meta: { surfaceMode: 'static', staticPageLabel: 'Dashboard' },
   },
   {
-    // DAR-UI-138 (DAR-BE-334, was DAR-BE-164's scripts). The active tenant's queries, a top-level page: a read over
-    // what its audits keep and a JEXL script, run here or on a schedule by email and chat. The route names keep
-    // their old settings-tenant-script* form because the mascot hints are keyed on them.
-    path: '/queries',
+    // DAR-UI-138 (DAR-BE-334, was DAR-BE-164's scripts), DAR-UI-184 (Queries are Insights). The active tenant's
+    // insights, a top-level page: a read over what its audits keep and a JEXL script, run here or on a schedule by email
+    // and chat. The route names keep their old settings-tenant-script* form because the mascot hints are keyed on them.
+    path: '/insights',
     name: 'settings-tenant-scripts',
     component: () => import('../pages/settings/TenantScriptsPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Queries' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Insights' },
   },
   {
-    // DAR-UI-124, DAR-BE-334, DAR-UI-138. One query on a page of its own: its read, its script, its schedule and
+    // DAR-UI-124, DAR-BE-334, DAR-UI-138. One insight on a page of its own: its read, its script, its schedule and
     // this visit's runs. /new stays before the param route.
-    path: '/queries/new',
+    path: '/insights/new',
     name: 'settings-tenant-script-new',
     component: () => import('../pages/settings/TenantScriptPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Query' },
+    meta: { surfaceMode: 'static', staticPageLabel: 'Insight' },
+  },
+  {
+    path: '/insights/:tenantScriptId',
+    name: 'settings-tenant-script',
+    component: () => import('../pages/settings/TenantScriptPage.vue'),
+    meta: { surfaceMode: 'static', staticPageLabel: 'Insight' },
+  },
+  {
+    // DAR-UI-184. /queries was this page's address until Queries became Insights; old links land on the same insight.
+    path: '/queries',
+    name: 'insights-queries-legacy',
+    redirect: (to) => ({ name: 'settings-tenant-scripts', query: to.query, hash: to.hash }),
+  },
+  {
+    path: '/queries/new',
+    name: 'insights-query-new-legacy',
+    redirect: (to) => ({ name: 'settings-tenant-script-new', query: to.query, hash: to.hash }),
   },
   {
     path: '/queries/:tenantScriptId',
-    name: 'settings-tenant-script',
-    component: () => import('../pages/settings/TenantScriptPage.vue'),
-    meta: { surfaceMode: 'static', staticPageLabel: 'Query' },
+    name: 'insights-query-legacy',
+    redirect: (to) => ({
+      name: 'settings-tenant-script',
+      params: { tenantScriptId: to.params.tenantScriptId },
+      query: to.query,
+      hash: to.hash,
+    }),
   },
   {
     path: '/reconciliation/diff',
@@ -290,7 +311,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { surfaceMode: 'static', staticPageLabel: 'Config history' },
   },
   {
-    // DAR-UI-138. Queries moved out of Tenant Settings to /queries; old links land on the same query.
+    // DAR-UI-138. Queries moved out of Tenant Settings (now /insights, DAR-UI-184); old links land on the same insight.
     path: '/settings/tenant/scripts',
     name: 'settings-tenant-scripts-legacy',
     redirect: (to) => ({ name: 'settings-tenant-scripts', query: to.query, hash: to.hash }),

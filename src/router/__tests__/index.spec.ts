@@ -48,9 +48,13 @@ describe('router release scope', () => {
     { name: 'audit-run-start', path: '/audits/:audit/run', surfaceMode: 'workflow' },
     { name: 'audit-settings', path: '/audits/:audit/settings', surfaceMode: 'static', staticPageLabel: 'Audit settings' },
     // DAR-UI-138. Queries are top level; the names stay (the mascot hints are keyed on them).
-    { name: 'settings-tenant-scripts', path: '/queries', surfaceMode: 'static', staticPageLabel: 'Queries' },
-    { name: 'settings-tenant-script-new', path: '/queries/new', surfaceMode: 'static', staticPageLabel: 'Query' },
-    { name: 'settings-tenant-script', path: '/queries/:tenantScriptId', surfaceMode: 'static', staticPageLabel: 'Query' },
+    // DAR-UI-184. Queries are Insights now; /queries links land on the same insight.
+    { name: 'settings-tenant-scripts', path: '/insights', surfaceMode: 'static', staticPageLabel: 'Insights' },
+    { name: 'settings-tenant-script-new', path: '/insights/new', surfaceMode: 'static', staticPageLabel: 'Insight' },
+    { name: 'settings-tenant-script', path: '/insights/:tenantScriptId', surfaceMode: 'static', staticPageLabel: 'Insight' },
+    { name: 'insights-queries-legacy', path: '/queries', redirect: true },
+    { name: 'insights-query-new-legacy', path: '/queries/new', redirect: true },
+    { name: 'insights-query-legacy', path: '/queries/:tenantScriptId', redirect: true },
     { name: 'settings-tenant-scripts-legacy', path: '/settings/tenant/scripts', redirect: true },
     { name: 'settings-tenant-script-new-legacy', path: '/settings/tenant/scripts/new', redirect: true },
     { name: 'settings-tenant-script-legacy', path: '/settings/tenant/scripts/:tenantScriptId', redirect: true },
@@ -90,19 +94,22 @@ describe('router release scope', () => {
     expect(router.getRoutes().find((record) => record.name === 'connections-notifications')?.redirect).toEqual({ name: 'settings-notifications' })
   })
 
-  // DAR-UI-138. /queries/new is a new query, not one with the id "new".
-  it('resolves /queries/new before the query id route', () => {
-    expect(router.resolve('/queries/new').name).toBe('settings-tenant-script-new')
-    const one = router.resolve('/queries/100')
+  // DAR-UI-138, DAR-UI-184. /insights/new is a new insight, not one with the id "new".
+  it('resolves /insights/new before the insight id route', () => {
+    expect(router.resolve('/insights/new').name).toBe('settings-tenant-script-new')
+    const one = router.resolve('/insights/100')
     expect(one.name).toBe('settings-tenant-script')
     expect(one.params.tenantScriptId).toBe('100')
   })
 
-  // DAR-UI-138. Old Tenant Settings links land on the same query under /queries, with their query string.
+  // DAR-UI-138, DAR-UI-184. Old Tenant Settings and /queries links land on the same insight, with query and hash.
   it.each([
-    ['/settings/tenant/scripts?tab=runs#top', '/queries?tab=runs#top', 'settings-tenant-scripts'],
-    ['/settings/tenant/scripts/new?from=chat', '/queries/new?from=chat', 'settings-tenant-script-new'],
-    ['/settings/tenant/scripts/100?run=7', '/queries/100?run=7', 'settings-tenant-script'],
+    ['/settings/tenant/scripts?tab=runs#top', '/insights?tab=runs#top', 'settings-tenant-scripts'],
+    ['/settings/tenant/scripts/new?from=chat', '/insights/new?from=chat', 'settings-tenant-script-new'],
+    ['/settings/tenant/scripts/100?run=7', '/insights/100?run=7', 'settings-tenant-script'],
+    ['/queries?tab=runs', '/insights?tab=runs', 'settings-tenant-scripts'],
+    ['/queries/new', '/insights/new', 'settings-tenant-script-new'],
+    ['/queries/Q1?run=1#result', '/insights/Q1?run=1#result', 'settings-tenant-script'],
   ])('redirects %s to %s', async (from, to, name) => {
     const testRouter = createRouter({ history: createMemoryHistory(), routes })
     await testRouter.push(from)

@@ -639,7 +639,7 @@ describe('TenantScriptPage (query)', () => {
     await flushPromises()
 
     expect(replace).not.toHaveBeenCalled()
-    expect(text(wrapper, 'script-page-error')).toBe('The query is saved, but its schedule step failed: Chat space C1 is switched off.')
+    expect(text(wrapper, 'script-page-error')).toBe('The insight is saved, but its schedule step failed: Chat space C1 is switched off.')
     expect(text(wrapper, 'script-fact-sends-to')).toContain('1 address')
     expect(wrapper.find('[data-testid="script-save"]').classes('app-icon-action--dirty')).toBe(true)
 
@@ -686,9 +686,9 @@ describe('TenantScriptPage (query)', () => {
     listTenantQuerySchedules.mockResolvedValue({ schedules: [], timeZone: 'UTC' })
     const wrapper = await mountPage()
     const title = wrapper.find('[data-testid="script-name"]')
-    // Blank, with "New query" only as the muted placeholder: it reads as something still to fill in.
+    // Blank, with "New insight" only as the muted placeholder: it reads as something still to fill in.
     expect(title.text()).toBe('')
-    expect(title.attributes('data-placeholder')).toBe('New query')
+    expect(title.attributes('data-placeholder')).toBe('New insight')
     expect(title.classes()).toContain('static-page-inline-edit-title--empty')
 
     const save = wrapper.find('[data-testid="script-save"]')

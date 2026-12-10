@@ -7,7 +7,7 @@
         :model-value="draft.queryName"
         :placeholder="NEW_NAME"
         :editable="canEdit"
-        aria-label="Query name"
+        aria-label="Insight name"
         test-id="script-name"
         explain="scriptName"
         :toggle-label="toggleLabel"
@@ -17,10 +17,10 @@
         @update:model-value="renameDraft"
         @update:on="setOnSchedule"
       />
-      <h1 v-else>Query</h1>
+      <h1 v-else>Insight</h1>
     </template>
 
-    <LoadingState v-if="loading" noun="query" />
+    <LoadingState v-if="loading" noun="insight" />
     <InlineValidation v-if="pageError" tone="error" :message="pageError" data-testid="script-page-error" />
 
     <template v-if="draft">
@@ -34,7 +34,7 @@
             class="wizard-answer-control"
             type="text"
             placeholder="Which orders have been backordered for more than 3 days?"
-            aria-label="Ask for a query"
+            aria-label="Ask for an insight"
             data-testid="script-ask"
             data-needs="edit"
             :disabled="!canEdit || busy"
@@ -295,8 +295,8 @@
         <RouterLink
           :to="{ name: 'settings-tenant-scripts' }"
           class="app-icon-action app-icon-action--large"
-          aria-label="Back to queries"
-          title="Back to queries"
+          aria-label="Back to insights"
+          title="Back to insights"
           data-testid="script-back"
         >
           <AppIcon name="back" />
@@ -304,7 +304,7 @@
         <!-- Pressable without a name, so pressing it can say what is missing (the mascot reads this anchor). -->
         <span v-if="draft" class="script-save" :data-testid="nameMissing ? 'script-save-blocked' : undefined">
           <AppSaveAction
-            label="Save query"
+            label="Save insight"
             test-id="script-save"
             data-needs="edit"
             :dirty="dirty"
@@ -316,7 +316,7 @@
           v-if="draft?.tenantQueryId"
           type="button"
           class="app-icon-action app-icon-action--large app-icon-action--danger"
-          aria-label="Delete query"
+          aria-label="Delete insight"
           data-testid="script-delete"
           data-needs="edit"
           :disabled="!canEdit || busy"
@@ -581,7 +581,7 @@ const FUNCTIONS_DOCS_URL = 'https://developers.drpn.ai/tenant-queries/functions'
 /** DRP-188. The send preview shows each file's header and this many rows: enough to check the columns before Send now. */
 const PREVIEW_ROWS = 5
 /** A new query's name starts blank and shows this, muted, as its placeholder: it still has to be given. */
-const NEW_NAME = 'New query'
+const NEW_NAME = 'New insight'
 /** A new query reads the tenant's first audit, so the example runs as it opens; blank only when the tenant has none. */
 function starterRead(auditId = ''): string {
   return `{
@@ -699,7 +699,7 @@ const popupTitle = computed(() => {
   switch (activePopup.value) {
     case 'schedule': return 'Schedule'
     case 'preview': return 'Preview send'
-    case 'delete': return 'Delete query'
+    case 'delete': return 'Delete insight'
     default: return ''
   }
 })
@@ -740,7 +740,7 @@ async function load(tenantQueryId: string): Promise<void> {
     if (tenantQueryId) {
       const query = (listed?.queries ?? []).find((item) => item.tenantQueryId === tenantQueryId) ?? null
       if (!query) {
-        pageError.value = 'No such query in this tenant.'
+        pageError.value = 'No such insight in this tenant.'
         return
       }
       saved.value = query
@@ -749,7 +749,7 @@ async function load(tenantQueryId: string): Promise<void> {
     resetDraft()
   } catch (error) {
     if ((error as { name?: string })?.name === 'AbortError') return
-    pageError.value = errorMessage(error, 'Could not load the query.')
+    pageError.value = errorMessage(error, 'Could not load the insight.')
   } finally {
     loading.value = false
   }
@@ -778,7 +778,7 @@ async function loadChoices(): Promise<void> {
   if (agent.status === 'rejected') agentReady.value = false
   if (reads.status === 'rejected') {
     catalog.value = null
-    catalogError.value = errorMessage(reads.reason, 'Could not read what queries can read; sources show as ids.')
+    catalogError.value = errorMessage(reads.reason, 'Could not read what insights can read; sources show as ids.')
   }
   fillStarterAudit()
 }
@@ -898,7 +898,7 @@ async function deleteQuery(): Promise<void> {
     closePopup()
     void router.push({ name: 'settings-tenant-scripts' })
   } catch (error) {
-    popupError.value = errorMessage(error, 'Could not delete the query.')
+    popupError.value = errorMessage(error, 'Could not delete the insight.')
   } finally {
     popupBusy.value = false
   }
@@ -918,7 +918,7 @@ async function runDraft(): Promise<void> {
     })
     addRun(nextRunLabel(), out.result)
   } catch (error) {
-    runError.value = errorMessage(error, 'Could not run the query.')
+    runError.value = errorMessage(error, 'Could not run the insight.')
   } finally {
     running.value = false
   }
@@ -956,8 +956,8 @@ async function save(): Promise<void> {
     baseline.value = snapshot()
   } catch (error) {
     pageError.value = savedId
-      ? `The query is saved, but its schedule step failed: ${errorMessage(error, 'try Save again.')}`
-      : errorMessage(error, 'Could not save the query.')
+      ? `The insight is saved, but its schedule step failed: ${errorMessage(error, 'try Save again.')}`
+      : errorMessage(error, 'Could not save the insight.')
   } finally {
     saving.value = false
   }

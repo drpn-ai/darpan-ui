@@ -75,7 +75,7 @@ describe('TenantScriptsPage (/queries)', () => {
 
   it('shows the pins in pin order, name only', async () => {
     const wrapper = await mountPage()
-    expect(wrapper.find('h1').text()).toBe('Queries')
+    expect(wrapper.find('h1').text()).toBe('Insights')
     expect(tileNames(wrapper, 'pinned-queries')).toEqual(['Late payments', 'Unmatched orders'])
     expect(wrapper.find('[data-testid="pinned-empty-state"]').exists()).toBe(false)
   })
@@ -83,7 +83,7 @@ describe('TenantScriptsPage (/queries)', () => {
   it('offers the drop hint when nothing is pinned, and drops pins of deleted queries', async () => {
     listTenantQueries.mockResolvedValue({ queries: QUERIES, library: [], limits: {}, pinnedQueryIds: ['999'] })
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="pinned-empty-state"]').text()).toBe('drag and drop queries to pin')
+    expect(wrapper.find('[data-testid="pinned-empty-state"]').text()).toBe('drag and drop insights to pin')
   })
 
   it('groups the rest by what they read, script only last, and hides an empty group', async () => {
@@ -93,7 +93,7 @@ describe('TenantScriptsPage (/queries)', () => {
     expect(tileNames(wrapper, 'query-group-script-only')).toEqual(['Refund total', 'Broken read'])
     // Unmatched orders is the only run-result query and it is pinned.
     expect(wrapper.find('[data-testid="query-group-run-results"]').exists()).toBe(false)
-    expect(sectionTitles(wrapper)).toEqual(['Pinned Queries', 'Audit findings · 1', 'Kept records · 1', 'Script only · 2'])
+    expect(sectionTitles(wrapper)).toEqual(['Pinned Insights', 'Audit findings · 1', 'Kept records · 1', 'Script only · 2'])
   })
 
   it('links each tile to its query', async () => {
@@ -103,7 +103,7 @@ describe('TenantScriptsPage (/queries)', () => {
     expect(tile.attributes('draggable')).toBe('true')
   })
 
-  it('pins a query dropped on Pinned Queries at the end, and unpins one dropped on a group', async () => {
+  it('pins a query dropped on Pinned Insights at the end, and unpins one dropped on a group', async () => {
     const wrapper = await mountPage()
     await drop(wrapper, 'pinned-queries', '100')
     expect(saveTenantQueryPins).toHaveBeenLastCalledWith({ pinnedQueryIds: ['600', '200', '100'] })
@@ -135,10 +135,10 @@ describe('TenantScriptsPage (/queries)', () => {
     expect(wrapper.text()).not.toContain('Pins are read-only right now.')
   })
 
-  it('offers New Query to editors; viewers see it disabled and still pin', async () => {
+  it('offers New Insight to editors; viewers see it disabled and still pin', async () => {
     const wrapper = await mountPage()
     const create = wrapper.find('[data-testid="query-new"]')
-    expect(create.text()).toBe('New Query')
+    expect(create.text()).toBe('New Insight')
     expect(JSON.parse(create.attributes('data-to')!)).toEqual({ name: 'settings-tenant-script-new' })
     expect(create.attributes('aria-disabled')).toBeUndefined()
     expect(create.attributes('data-needs')).toBe('edit')
@@ -146,7 +146,7 @@ describe('TenantScriptsPage (/queries)', () => {
     permissions.canEditTenantSettings = false
     const viewer = await mountPage()
     const disabled = viewer.get('[data-testid="query-new"]')
-    expect(disabled.text()).toBe('New Query')
+    expect(disabled.text()).toBe('New Insight')
     expect(disabled.attributes('aria-disabled')).toBe('true')
     expect(disabled.attributes('href')).toBeUndefined()
     expect(disabled.attributes('data-to')).toBeUndefined()
@@ -158,7 +158,7 @@ describe('TenantScriptsPage (/queries)', () => {
   it('says so when there are no queries', async () => {
     listTenantQueries.mockResolvedValue({ queries: [], library: [], limits: {} })
     const wrapper = await mountPage()
-    expect(wrapper.find('[data-testid="queries-empty"]').text()).toBe('No queries yet.')
+    expect(wrapper.find('[data-testid="queries-empty"]').text()).toBe('No insights yet.')
     expect(wrapper.find('[data-testid="pinned-queries"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="query-new"]').exists()).toBe(true)
   })

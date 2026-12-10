@@ -333,13 +333,14 @@ const staticCommandActions: CommandAction[] = [
     aliases: ['new run', 'new flowchart', 'new chart'],
   },
   {
-    // DAR-UI-138. Queries are a top-level page, open to everyone who can open the app (as the page itself is).
+    // DAR-UI-138, DAR-UI-184. Insights (were Queries) are a top-level page, open to everyone who can open the app (as
+    // the page itself is). The old words stay as aliases so they still find it.
     id: 'navigate-queries',
-    label: 'Queries',
+    label: 'Insights',
     description: 'Ask your data a question and send the answer.',
     group: 'Navigate',
-    to: '/queries',
-    aliases: ['queries', 'query', 'scripts', 'script', 'jexl', 'scheduled query', 'new query'],
+    to: '/insights',
+    aliases: ['insights', 'insight', 'new insight', 'scheduled insight', 'queries', 'query', 'scripts', 'script', 'jexl', 'scheduled query', 'new query'],
   },
   {
     id: 'navigate-run-reconciliation',

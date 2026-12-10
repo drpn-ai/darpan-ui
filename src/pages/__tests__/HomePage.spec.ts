@@ -389,17 +389,17 @@ describe('HomePage', () => {
     })
     expect(wrapper.findAll('[data-testid="other-runs"] .static-page-tile')).toHaveLength(0)
     // DAR-UI-138. Queries stay reachable with no runs, and Create Run is not doubled.
-    expect(wrapper.get('[data-testid="dashboard-queries-action"]').text()).toBe('Queries')
-    expect(wrapper.findAll('.static-page-action-tile').map((tile) => tile.text())).toEqual(['Create Run', 'Queries'])
+    expect(wrapper.get('[data-testid="dashboard-queries-action"]').text()).toBe('Insights')
+    expect(wrapper.findAll('.static-page-action-tile').map((tile) => tile.text())).toEqual(['Create Run', 'Insights'])
   })
 
   // DAR-UI-138. Queries are their own page, opened from the Dashboard beside Create Run.
-  it('puts Queries beside Create Run when there are other runs', async () => {
+  it('puts Insights beside Create Run when there are other runs', async () => {
     const wrapper = mount(HomePage)
     await flushPromises()
 
     const row = wrapper.get('.action-row')
-    expect(row.findAll('.static-page-action-tile').map((tile) => tile.text())).toEqual(['Create Run', 'Queries'])
+    expect(row.findAll('.static-page-action-tile').map((tile) => tile.text())).toEqual(['Create Run', 'Insights'])
     expect(JSON.parse(wrapper.get('[data-testid="dashboard-queries-action"]').attributes('data-to') ?? '{}')).toEqual({
       name: 'settings-tenant-scripts',
     })

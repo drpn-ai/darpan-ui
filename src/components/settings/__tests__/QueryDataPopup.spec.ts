@@ -59,7 +59,7 @@ describe('QueryDataPopup', () => {
   it('opens on the input as it is, and saves it untouched', async () => {
     const wrapper = mountPopup()
     expect(wrapper.find('#query-data-title').text()).toBe('Data')
-    expect(wrapper.find('.wizard-question').text()).toBe('What should this query read?')
+    expect(wrapper.find('.wizard-question').text()).toBe('What should this insight read?')
     expect(wrapper.find('[data-testid="query-data-kind-auditFindings"]').classes()).toContain('workflow-shortcut-choice-card--active')
     expect(wrapper.find('[data-testid="query-data-source"]').text()).toContain('Month-close audit')
     expect((wrapper.find('[data-testid="query-data-window"]').element as HTMLInputElement).value).toBe('30')

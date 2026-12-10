@@ -8,7 +8,7 @@
       <div class="workflow-step-wrapper">
         <WorkflowStepForm
           class="workflow-form--popup-compact workflow-form--edit-single-page workflow-form--dense-popup"
-          question="What should this query read?"
+          question="What should this insight read?"
           primary-label="Save"
           primary-action-variant="save"
           primary-test-id="query-data-save"
