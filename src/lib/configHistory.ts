@@ -32,7 +32,7 @@ const COUNTED: { key: keyof ConfigVersionCounts; one: string; many: string }[] =
   { key: 'statements', one: 'statement', many: 'statements' },
   { key: 'checks', one: 'check', many: 'checks' },
   { key: 'runs', one: 'run', many: 'runs' },
-  { key: 'queries', one: 'query', many: 'queries' },
+  { key: 'queries', one: 'NetSuite query', many: 'NetSuite queries' },
   { key: 'connections', one: 'connection', many: 'connections' },
   { key: 'automations', one: 'routine', many: 'routines' },
   { key: 'lifecycles', one: 'lifecycle', many: 'lifecycles' },

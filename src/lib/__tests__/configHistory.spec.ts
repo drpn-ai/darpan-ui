@@ -67,7 +67,7 @@ describe('configHistory', () => {
   })
 
   it('counts what a version holds, skipping what it has none of', () => {
-    expect(countsSummary(version().counts)).toBe('1 audit · 2 statements · 3 checks · 1 query · 1 connection')
+    expect(countsSummary(version().counts)).toBe('1 audit · 2 statements · 3 checks · 1 NetSuite query · 1 connection')
     expect(countsSummary({ runs: 2, automations: 1 })).toBe('2 runs · 1 routine')
     expect(countsSummary({ lifecycles: 2 })).toBe('2 lifecycles')
     expect(countsSummary({})).toBe('Empty')
