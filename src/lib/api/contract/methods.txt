@@ -44,6 +44,7 @@ admin.KnowledgeAdminServices.publish#ProductKnowledge
 admin.KnowledgeAdminServices.retire#KnowledgeEntry
 admin.KnowledgeAdminServices.search#Knowledge
 admin.KnowledgeAdminServices.store#KnowledgeEntry
+admin.LoopAdminServices.issue#LoopKey
 admin.MembershipAdminServices.add#TenantMember
 admin.MembershipAdminServices.remove#TenantMember
 admin.MembershipAdminServices.send#TenantWelcome
@@ -289,6 +290,7 @@ facade.ReconciliationFacadeServices.unsubscribe#RunNotification
 facade.RunConclusionFacadeServices.create#RunConclusionCode
 facade.RunConclusionFacadeServices.get#RunConclusions
 facade.RunConclusionFacadeServices.save#RunConclusions
+facade.RunConclusionFacadeServices.set#ConclusionKind
 facade.SearchFacadeServices.search#NavigationTargets
 facade.SettingsFacadeServices.create#GraphqlApiKey
 facade.SettingsFacadeServices.delete#NsAuthConfig

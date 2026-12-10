@@ -449,6 +449,44 @@ describe('InsightPage', () => {
     expect(sentTrigger()).toEqual({ afterAutomationId: 'A1' })
   })
 
+  // DAR-BE-463. An after-run schedule may be held to one weekday.
+  it('a schedule after an audit can be held to Saturdays: the fact says so and Save sends the day with the audit (DAR-BE-463)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
+      afterAuditName: 'Daily returns' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-day')).toBe('Every run')
+    await choose(wrapper, 'script-schedule-day', 'SAT')
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays after Daily returns')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(saveTenantQuerySchedule).toHaveBeenCalledWith(expect.objectContaining({ afterAuditId: '100520', afterRunDay: 'SAT' }))
+  })
+
+  it('a saved day opens on it, and Every run sends the audit alone, which clears it (DAR-BE-463)', async () => {
+    listTenantQuerySchedules.mockResolvedValue({ schedules: [schedule({ cronExpression: null, afterAuditId: '100520',
+      afterAuditName: 'Daily returns', afterRunDay: 'SAT' })], timeZone: 'UTC' })
+    const wrapper = await mountPage()
+    expect(text(wrapper, 'script-fact-schedule')).toContain('Saturdays after Daily returns')
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(text(wrapper, 'script-schedule-day')).toBe('Saturday')
+    await choose(wrapper, 'script-schedule-day', '')
+    await wrapper.find('[data-testid="script-schedule-save"]').trigger('click')
+    await wrapper.find('[data-testid="script-save"]').trigger('click')
+    await flushPromises()
+    expect(sentTrigger()).toEqual({ afterAuditId: '100520' })
+    expect((saveTenantQuerySchedule.mock.calls.at(-1)![0] as Record<string, unknown>).afterRunDay).toBeUndefined()
+  })
+
+  it('Daily at has no Day (DAR-BE-463)', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')
+    expect(wrapper.find('[data-testid="script-schedule-day"]').exists()).toBe(false)
+    await choose(wrapper, 'script-schedule-when', 'automation')
+    expect(wrapper.find('[data-testid="script-schedule-day"]').exists()).toBe(true)
+  })
+
   it('After a routine needs a routine picked', async () => {
     const wrapper = await mountPage()
     await wrapper.find('[data-testid="script-fact-schedule"]').trigger('click')

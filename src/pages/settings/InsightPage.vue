@@ -380,6 +380,10 @@
               <WorkflowTimeSelect v-model="scheduleForm.time" test-id="script-schedule-time" aria-label="Daily at" />
             </label>
           </div>
+          <label v-if="scheduleForm.when !== 'time'" class="wizard-input-shell">
+            <span class="workflow-context-label">Day</span>
+            <AppSelect v-model="scheduleForm.afterRunDay" :options="DAY_OPTIONS" test-id="script-schedule-day" />
+          </label>
           <label class="wizard-input-shell">
             <span v-explain="'scriptPostTo'" class="workflow-context-label">Chat space</span>
             <AppSelect
@@ -525,7 +529,7 @@ import WorkflowStepForm from '../../components/workflow/WorkflowStepForm.vue'
 import WorkflowTimeSelect from '../../components/workflow/WorkflowTimeSelect.vue'
 import { useQueryAsk } from '../../composables/useQueryAsk'
 import { outcomeFile, queryErrorText as errorText, useQueryRuns } from '../../composables/useQueryRuns'
-import { WHEN_OPTIONS, querySchedules, useQuerySchedule, type ScheduleTarget } from '../../composables/useQuerySchedule'
+import { DAY_OPTIONS, WHEN_OPTIONS, querySchedules, useQuerySchedule, type ScheduleTarget } from '../../composables/useQuerySchedule'
 import { agentFacade, scriptFacade } from '../../lib/api/facade'
 import { errorMessage } from '../../lib/api/client'
 import { automations as automationList, chatSpaceNames, tenantMembers, tenantQueries } from '../../lib/api/queries'

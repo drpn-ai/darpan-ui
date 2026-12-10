@@ -141,6 +141,8 @@ export interface TenantQuerySchedule {
   afterAuditName?: string | null
   afterAutomationId?: string | null
   afterAutomationName?: string | null
+  /** DAR-BE-463: MON..SUN, only that weekday's run fires it; null: every run. */
+  afterRunDay?: string | null
   timeZone: string | null
   isActive: boolean | 'Y' | 'N'
   ownerUserId: string | null
@@ -171,6 +173,8 @@ export interface SaveTenantQuerySchedulePayload {
   cronExpression?: string
   afterAuditId?: string
   afterAutomationId?: string
+  /** DAR-BE-463: with an after-id, MON..SUN; left out, every run. */
+  afterRunDay?: string
   isActive: boolean
   emailTo?: string
   emailCc?: string
