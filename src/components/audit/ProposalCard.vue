@@ -5,6 +5,7 @@
       <span class="audit-proposal-status" data-testid="proposal-status">{{ STATUS_LABELS[status] ?? status }}</span>
     </header>
 
+    <p v-if="proposal.reasonText" class="audit-proposal-note" data-testid="proposal-reason">{{ proposal.reasonText }}</p>
     <p v-if="note" class="audit-proposal-note" data-testid="proposal-note">{{ note }}</p>
     <LoadingState v-if="planning" noun="the plan" />
     <dl v-if="plan" class="audit-proposal-change">
@@ -95,6 +96,8 @@ const STATUS_LABELS: Record<string, string> = {
 }
 const PROVENANCE_LABELS: Record<string, string> = {
   SUPPORTED: 'From what was said and read in this conversation.',
+  // DAR-UI-192: every value traced to what was said or read; nothing to add.
+  PASS: '',
 }
 
 const status = ref(props.proposal.status)

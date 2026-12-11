@@ -8,6 +8,7 @@ vi.mock('../client', async (importOriginal) => {
 import { callService } from '../client'
 import { agentFacade } from '../facade'
 import { isIdempotentReadMethod } from '../retry'
+import { openAgentProposals } from '../queries'
 
 const call = vi.mocked(callService)
 
@@ -32,6 +33,15 @@ describe('agent facade methods', () => {
       ['facade.AgentChangeFacadeServices.reject#AuditChange', { proposalId: 'P2', reason: 'not this one' }],
       ['facade.AgentChangeFacadeServices.revert#AuditChange', { proposalId: 'P1' }],
     ])
+  })
+
+  // DAR-UI-192: the drafts the agent made on its own (the run triage), read for the audit and run pages.
+  it('lists the tenant\'s open agent proposals through one named, cached read', async () => {
+    call.mockResolvedValueOnce({ proposals: [{ proposalId: 'P1' }] })
+    expect(openAgentProposals.key).toBe('agent.proposals:OPEN:AGENT')
+    await expect(openAgentProposals.fetch()).resolves.toEqual({ proposals: [{ proposalId: 'P1' }] })
+    expect(call.mock.calls[0]!.slice(0, 2)).toEqual(['facade.AgentChangeFacadeServices.list#AuditChangeProposals', { status: 'OPEN', origin: 'AGENT' }])
+    expect(isIdempotentReadMethod('facade.AgentChangeFacadeServices.list#AuditChangeProposals')).toBe(true)
   })
 
   it('never retries a turn or an approval, and may retry the panel reads', () => {

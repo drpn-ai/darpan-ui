@@ -3,6 +3,7 @@ import type {
   ApplyAuditChangeResponse,
   GetAgentConversationResponse,
   GetAgentStatusResponse,
+  ListAuditChangeProposalsResponse,
   PlanAuditChangeResponse,
   RejectAuditChangeResponse,
   RevertAuditChangeResponse,
@@ -1057,6 +1058,7 @@ const AGENT = {
   applyAuditChange: 'facade.AgentChangeFacadeServices.apply#AuditChange',
   rejectAuditChange: 'facade.AgentChangeFacadeServices.reject#AuditChange',
   revertAuditChange: 'facade.AgentChangeFacadeServices.revert#AuditChange',
+  listAuditChangeProposals: 'facade.AgentChangeFacadeServices.list#AuditChangeProposals',
 }
 
 export const agentFacade = {
@@ -1085,6 +1087,11 @@ export const agentFacade = {
   /** Drafts the undo of an applied change as a new, planned proposal; it applies only when approved. */
   revertAuditChange(payload: Params<'RevertAuditChange'>, signal?: AbortSignal): Promise<RevertAuditChangeResponse> {
     return callService<RevertAuditChangeResponse>(AGENT.revertAuditChange, payload, signal)
+  },
+  /** DAR-UI-192. The tenant's proposals, newest first (at most 100); editors and admins only. */
+  async listAuditChangeProposals(payload: Params<'ListAuditChangeProposals'>, signal?: AbortSignal): Promise<ListAuditChangeProposalsResponse> {
+    const result = await callService<Partial<ListAuditChangeProposalsResponse>>(AGENT.listAuditChangeProposals, payload, signal)
+    return { proposals: result.proposals ?? [] }
   },
 }
 

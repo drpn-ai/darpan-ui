@@ -10,6 +10,20 @@
       <StaticFactStrip v-if="card.facts.length" :facts="card.facts" test-id="agent-finding-basics" />
     </div>
     <p v-else class="audit-agent-note" data-testid="agent-about">{{ about }}</p>
+    <!-- DAR-UI-192. Drafts the agent made on its own (the run triage), in no one's conversation: this audit's runs, or this run. -->
+    <section v-if="ownDrafts.length" class="audit-agent-proposals" aria-label="From the agent" data-testid="agent-own-drafts">
+      <p class="audit-agent-note">From the agent</p>
+      <ProposalCard
+        v-for="proposal in ownDrafts"
+        :key="proposal.proposalId"
+        :proposal="proposal"
+        :can-approve="canApprove"
+        :replan-key="appliedCount"
+        @planned="onPlanned"
+        @changed="onProposalChanged"
+        @reverted="(next) => mergeProposals([next])"
+      />
+    </section>
     <ol v-if="shownMessages.length" class="audit-agent-thread">
       <li
         v-for="message in shownMessages"
@@ -134,7 +148,9 @@ import StaticFactStrip from '../ui/StaticFactStrip.vue'
 import ProposalCard, { OPEN_PROPOSAL_STATUSES } from './ProposalCard.vue'
 import { agentFacade } from '../../lib/api/facade'
 import { ApiCallError } from '../../lib/api/client'
-import type { AgentProposal, AgentQuestion, AgentTurnOutcome, PlanAuditChangeResponse } from '../../lib/api/agentTypes'
+import { cachedRead } from '../../lib/api/readCache'
+import { auditSettings, openAgentProposals } from '../../lib/api/queries'
+import type { AgentProposal, AgentQuestion, AgentTurnOutcome, ListedAuditChangeProposal, PlanAuditChangeResponse } from '../../lib/api/agentTypes'
 import type { DraftPreview } from '../../lib/agentDrafts'
 
 // DAR-UI-104. The embedded agent on the audit page (DAR-BE-159); every reply, a refusal included, is the server's words.
@@ -181,6 +197,10 @@ const sending = ref(false)
 const error = ref('')
 const masked = ref<string[]>([])
 const proposals = ref<AgentProposal[]>([])
+// DAR-UI-192. The agent's own open drafts, tenant-wide, each with the run it changes; and the runs this panel is about
+// (null: unknown, so every draft shows).
+const agentDrafts = ref<Array<{ savedRunId: string; proposal: AgentProposal }>>([])
+const draftRunIds = ref<ReadonlySet<string> | null>(null)
 const highlightedId = ref('')
 // DAR-UI-117. How many changes were applied here; each one moves the audit, so the open cards plan again.
 const appliedCount = ref(0)
@@ -200,7 +220,15 @@ const shownMessages = computed(() => messages.value.filter((message) => message.
 const about = computed(() => ['About', (props.run
   ? [props.run.recordKey, props.run.runName || props.run.savedRunId]
   : [props.findingId, props.auditName || props.auditCode]).filter(Boolean).join(' · ')].join(' '))
-const previews = computed<DraftPreview[]>(() => proposals.value.flatMap((proposal) => {
+// A draft already in the conversation stays in the thread.
+const ownDrafts = computed(() => {
+  const inThread = new Set(proposals.value.map((proposal) => proposal.proposalId))
+  const runs = draftRunIds.value
+  return agentDrafts.value
+    .filter((draft) => (!runs || runs.has(draft.savedRunId)) && !inThread.has(draft.proposal.proposalId))
+    .map((draft) => draft.proposal)
+})
+const previews = computed<DraftPreview[]>(() => [...ownDrafts.value, ...proposals.value].flatMap((proposal) => {
   const plan = plans.value[proposal.proposalId]
   if (!plan || !OPEN_PROPOSAL_STATUSES.has(proposal.status)) return []
   return [{ proposalId: proposal.proposalId, kind: proposal.kind, before: plan.before, after: plan.after, backtest: plan.backtest ?? proposal.backtest }]
@@ -239,6 +267,8 @@ function onPlanned(planned: { proposalId: string; plan: PlanAuditChangeResponse 
 function onProposalChanged(change: { proposalId: string; status: string }): void {
   proposals.value = proposals.value.map((proposal) =>
     proposal.proposalId === change.proposalId ? { ...proposal, status: change.status } : proposal)
+  agentDrafts.value = agentDrafts.value.map((draft) =>
+    draft.proposal.proposalId === change.proposalId ? { ...draft, proposal: { ...draft.proposal, status: change.status } } : draft)
   if (change.status === 'APPLIED') {
     appliedCount.value += 1
     emit('applied')
@@ -286,6 +316,50 @@ async function reload(): Promise<void> {
     // failing (5xx), it may still be there: keep the id for the next visit and say why the thread is empty.
     if (loadError instanceof ApiCallError && (loadError.status ?? 0) >= 500) error.value = loadError.message
     else writeStored(null)
+  }
+}
+
+function draftOf(row: ListedAuditChangeProposal): AgentProposal {
+  return {
+    proposalId: row.proposalId,
+    kind: row.kind,
+    status: row.status,
+    statusMessage: row.statusMessage ?? null,
+    provenanceStatus: row.provenanceStatus ?? null,
+    blockedIds: row.unconfirmedIds?.length ? row.unconfirmedIds : null,
+    backtest: row.backtest ?? null,
+    reasonText: row.reasonText ?? null,
+  }
+}
+
+/** DAR-UI-192. The runs the agent's drafts must change to show here: this run, or the audit's checks' runs. */
+async function loadDraftRuns(): Promise<void> {
+  if (props.run) {
+    draftRunIds.value = new Set([props.run.savedRunId])
+    return
+  }
+  if (!props.auditCode) return
+  const query = auditSettings(props.auditCode)
+  try {
+    await cachedRead(query.key, () => query.fetch(abort.signal), (got) => {
+      const runs = (got.settings?.statements ?? []).flatMap((statement) => statement.checks.map((check) => check.savedRunId))
+      draftRunIds.value = new Set(runs.filter((id): id is string => Boolean(id)))
+    })
+  } catch {
+    // Unreadable: every open draft of the tenant shows rather than none.
+  }
+}
+
+/** DAR-UI-192. The agent's open drafts; only the ones a card can still decide (an invalid one has no action). */
+async function loadAgentDrafts(): Promise<void> {
+  try {
+    await cachedRead(openAgentProposals.key, () => openAgentProposals.fetch(abort.signal), (got) => {
+      agentDrafts.value = got.proposals
+        .filter((row) => OPEN_PROPOSAL_STATUSES.has(row.status) && row.target?.savedRunId)
+        .map((row) => ({ savedRunId: row.target!.savedRunId!, proposal: draftOf(row) }))
+    })
+  } catch {
+    // Refused or unreachable: the panel shows the conversation alone.
   }
 }
 
@@ -351,7 +425,11 @@ async function send(text: string, typed = false): Promise<void> {
   }
 }
 
-onMounted(() => void reload())
+onMounted(() => {
+  void reload()
+  void loadDraftRuns()
+  void loadAgentDrafts()
+})
 </script>
 
 <style scoped>

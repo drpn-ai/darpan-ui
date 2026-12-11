@@ -1,4 +1,4 @@
-import { auditFacade, configFacade, peakFacade, pulseFacade, reconciliationFacade, scriptFacade, settingsFacade } from './facade'
+import { agentFacade, auditFacade, configFacade, peakFacade, pulseFacade, reconciliationFacade, scriptFacade, settingsFacade } from './facade'
 import { loadSyncPulseView } from '../syncPulseView'
 import type { ReadQuery } from './readCache'
 import { nsAccountLabels } from '../nsAccountLabel'
@@ -223,6 +223,16 @@ export function auditSettings(audit: string) {
     key: `audit.settings:${audit}`,
     fetch: (signal?: AbortSignal) => auditFacade.getAuditSettings({ audit }, signal),
   }
+}
+
+/**
+ * DAR-UI-192. The drafts the agent made that still wait on a person (OPEN: drafted, planned, stale, invalid), tenant-wide:
+ * the run triage's own included, which sit in no one's conversation. The audit and run pages' agent panels each keep
+ * their own runs' drafts from this one answer.
+ */
+export const openAgentProposals = {
+  key: 'agent.proposals:OPEN:AGENT',
+  fetch: (signal?: AbortSignal) => agentFacade.listAuditChangeProposals({ status: 'OPEN', origin: 'AGENT' }, signal),
 }
 
 export const configVersions = {

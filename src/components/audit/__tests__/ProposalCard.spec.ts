@@ -131,6 +131,15 @@ describe('ProposalCard', () => {
     expect(wrapper.get('[data-testid="proposal-provenance"]').text()).toContain('F-99')
   })
 
+  // DAR-UI-192: a draft the agent made on its own has no conversation; its reason says why, and a passed check says nothing.
+  it('shows the draft\'s reason, and no provenance line when it passed', async () => {
+    const wrapper = mountCard({ proposal: proposal({ provenanceStatus: 'PASS', reasonText: 'F-12 matches the cause Return not credited.' }) })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="proposal-reason"]').text()).toBe('F-12 matches the cause Return not credited.')
+    expect(wrapper.find('[data-testid="proposal-provenance"]').exists()).toBe(false)
+    expect(mountCard().find('[data-testid="proposal-reason"]').exists()).toBe(false)
+  })
+
   it('approves with the hash of the plan shown', async () => {
     applyAuditChange.mockResolvedValueOnce({ appliedVersionId: 'V7', status: 'APPLIED', statusMessage: null })
     const wrapper = mountCard()

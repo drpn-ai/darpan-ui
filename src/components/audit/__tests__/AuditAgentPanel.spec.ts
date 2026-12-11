@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { ApiCallError } from '../../../lib/api/client'
 import { installLocalStorageStub } from '../../../test/localStorage'
 import type { SendAgentTurnResponse } from '../../../lib/api/agentTypes'
@@ -12,16 +12,20 @@ import type { DraftPreview } from '../../../lib/agentDrafts'
 const getAgentConversation = vi.hoisted(() => vi.fn())
 const sendAgentTurn = vi.hoisted(() => vi.fn())
 const planAuditChange = vi.hoisted(() => vi.fn())
+const listAuditChangeProposals = vi.hoisted(() => vi.fn())
+const getAuditSettings = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../lib/api/facade', () => ({
   agentFacade: {
     getAgentConversation,
     sendAgentTurn,
     planAuditChange,
+    listAuditChangeProposals,
     applyAuditChange: vi.fn(),
     rejectAuditChange: vi.fn(),
     revertAuditChange: vi.fn(),
   },
+  auditFacade: { getAuditSettings },
 }))
 
 import AuditAgentPanel, { agentConversationKey, agentRunConversationKey, clearAgentConversations } from '../AuditAgentPanel.vue'
@@ -29,6 +33,25 @@ import ProposalCard from '../ProposalCard.vue'
 
 function turn(overrides: Partial<SendAgentTurnResponse> = {}): SendAgentTurnResponse {
   return { conversationId: 'C1', outcome: 'DONE', reply: 'It is open because the return has no credit memo.', proposals: [], tickets: [], question: null, masked: [], ...overrides }
+}
+
+function settingsWith(savedRunIds: Array<string | null>) {
+  return { settings: { audit: { id: 'month-close', name: 'Month close', period: 'month' }, statements: [
+    { id: 'R1', code: 'R1', text: 'Every order is billed', active: true,
+      checks: savedRunIds.map((savedRunId, at) => ({ id: `C${at}`, label: `Check ${at}`, savedRunId, runName: null })) },
+  ] } }
+}
+
+// DAR-UI-192. A draft the run triage made on its own (origin AGENT, its own conversation), as list#AuditChangeProposals has it.
+function listed(proposalId: string, savedRunId: string, overrides: Record<string, unknown> = {}) {
+  return { proposalId, kind: 'CONCLUSION_ROWS', status: 'DRAFT', origin: 'AGENT', provenanceStatus: 'PASS', unconfirmedIds: [],
+    target: { savedRunId }, reasonText: `Why ${proposalId}`, backtest: { supported: true, closed: 2 }, runTriage: true, ...overrides }
+}
+
+/** The ids of the cards in the From the agent group. */
+function ownDraftIds(wrapper: VueWrapper): string[] {
+  return wrapper.get('[data-testid="agent-own-drafts"]').findAllComponents(ProposalCard)
+    .map((card: VueWrapper) => (card.props() as { proposal: { proposalId: string } }).proposal.proposalId)
 }
 
 function mountPanel(props: Record<string, unknown> = {}) {
@@ -46,6 +69,8 @@ describe('AuditAgentPanel', () => {
     vi.clearAllMocks()
     installLocalStorageStub()
     planAuditChange.mockResolvedValue({ planHash: 'H1', before: {}, after: {}, backtest: null, status: 'PLANNED', statusMessage: null })
+    listAuditChangeProposals.mockResolvedValue({ proposals: [] })
+    getAuditSettings.mockResolvedValue(settingsWith(['RS_1', 'RS_2']))
   })
 
   it('says what the next message is about: the open finding, and always the audit', async () => {
@@ -340,4 +365,78 @@ describe('AuditAgentPanel', () => {
       expect(wrapper.findAll('[data-testid="agent-message"]').map((m) => m.text())).toEqual(['Why is this one here?'])
     })
   })
+
+  // DAR-UI-192. The drafts the run triage made on its own sit in no one's conversation; the panel lists the open ones for
+  // this audit's runs (or this run) above the thread, as cards that plan, approve and reject like the thread's own.
+  describe('drafts from the agent', () => {
+    const run = { savedRunId: 'RS_1', runResultId: '104035', recordKey: '', runName: 'Returns - NetSuite' }
+
+    it('lists the open drafts for the audit\'s runs above the thread, as cards', async () => {
+      listAuditChangeProposals.mockResolvedValue({ proposals: [
+        listed('P1', 'RS_1', { provenanceStatus: 'BLOCKED', unconfirmedIds: ['RETURN_X'] }),
+        listed('P2', 'RS_9'),
+        listed('P3', 'RS_2', { status: 'INVALID' }),
+        listed('P4', 'RS_2', { status: 'PLANNED' }),
+      ] })
+      const wrapper = mountPanel()
+      await flushPromises()
+
+      expect(listAuditChangeProposals).toHaveBeenCalledWith({ status: 'OPEN', origin: 'AGENT' }, expect.any(AbortSignal))
+      expect(getAuditSettings).toHaveBeenCalledWith({ audit: 'month-close' }, expect.any(AbortSignal))
+      expect(wrapper.get('[data-testid="agent-own-drafts"]').text()).toContain('From the agent')
+      expect(ownDraftIds(wrapper)).toEqual(['P1', 'P4'])
+      const cards = wrapper.findAllComponents(ProposalCard)
+      expect(cards[0]!.props('proposal')).toMatchObject({ kind: 'CONCLUSION_ROWS', blockedIds: ['RETURN_X'], reasonText: 'Why P1' })
+      expect(cards[0]!.props('canApprove')).toBe(true)
+      // Above the thread and the box to write in.
+      const html = wrapper.html()
+      expect(html.indexOf('agent-own-drafts')).toBeLessThan(html.indexOf('agent-send'))
+    })
+
+    it('shows a draft once: one already in the conversation stays in the thread', async () => {
+      window.localStorage.setItem(agentConversationKey('TEN_A', 'month-close'), 'C3')
+      getAgentConversation.mockResolvedValueOnce({ auditId: 'X', findingId: null, messages: [],
+        proposals: [{ proposalId: 'P1', kind: 'CONCLUSION_ROWS', status: 'DRAFT', statusMessage: null, provenanceStatus: 'PASS', blockedIds: null, backtest: null }] })
+      listAuditChangeProposals.mockResolvedValue({ proposals: [listed('P1', 'RS_1'), listed('P2', 'RS_2')] })
+      const wrapper = mountPanel()
+      await flushPromises()
+      expect(ownDraftIds(wrapper)).toEqual(['P2'])
+      expect(wrapper.findAllComponents(ProposalCard).map((c) => c.props('proposal').proposalId)).toEqual(['P2', 'P1'])
+    })
+
+    it('keeps a decided draft on its card, and tells the page when one is applied', async () => {
+      listAuditChangeProposals.mockResolvedValue({ proposals: [listed('P1', 'RS_1')] })
+      const wrapper = mountPanel()
+      await flushPromises()
+      wrapper.getComponent(ProposalCard).vm.$emit('changed', { proposalId: 'P1', status: 'APPLIED' })
+      await flushPromises()
+      expect(wrapper.getComponent(ProposalCard).props('proposal').status).toBe('APPLIED')
+      expect(wrapper.emitted('applied')).toHaveLength(1)
+    })
+
+    it('on a run, lists only that run\'s drafts and reads no audit', async () => {
+      listAuditChangeProposals.mockResolvedValue({ proposals: [listed('P1', 'RS_1'), listed('P2', 'RS_2')] })
+      const wrapper = mountPanel({ auditCode: undefined, findingId: undefined, run })
+      await flushPromises()
+      expect(getAuditSettings).not.toHaveBeenCalled()
+      expect(ownDraftIds(wrapper)).toEqual(['P1'])
+    })
+
+    it('lists every open draft when the audit\'s runs cannot be read', async () => {
+      getAuditSettings.mockRejectedValueOnce(new ApiCallError('Darpan cannot be reached right now.', 503))
+      listAuditChangeProposals.mockResolvedValueOnce({ proposals: [listed('P1', 'RS_1'), listed('P2', 'RS_9')] })
+      const wrapper = mountPanel()
+      await flushPromises()
+      expect(ownDraftIds(wrapper)).toEqual(['P1', 'P2'])
+    })
+
+    it('shows the conversation alone, with no error, when the drafts cannot be read', async () => {
+      listAuditChangeProposals.mockRejectedValueOnce(new ApiCallError('Audit change proposals are for editors and admins, as in the app.', 403))
+      const refused = mountPanel({ auditCode: 'weekly' })
+      await flushPromises()
+      expect(refused.find('[data-testid="agent-own-drafts"]').exists()).toBe(false)
+      expect(refused.find('[data-testid="agent-error"]').exists()).toBe(false)
+    })
+  })
+
 })

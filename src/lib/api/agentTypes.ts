@@ -44,6 +44,34 @@ export interface AgentProposal {
   /** Identifiers the proposal names that nothing the person said or the agent read supports. */
   blockedIds: string[] | null
   backtest: Record<string, unknown> | null
+  /** DAR-UI-192. Why the draft was made; a draft the agent made on its own (the run triage) has no conversation to say it. */
+  reasonText?: string | null
+}
+
+/**
+ * DAR-UI-192. One proposal as list#AuditChangeProposals has it (AuditChangePlanner.view, without before/after); empty
+ * fields are left out. origin AGENT is a proposal with a conversation: a person's chat or the run triage's own.
+ */
+export interface ListedAuditChangeProposal {
+  proposalId: string
+  kind: AuditChangeKind
+  status: string
+  statusMessage?: string
+  origin?: 'PERSON' | 'AGENT' | 'LOOP' | 'FOLD'
+  provenanceStatus?: string
+  /** Values nothing said or read supports; filled only when provenanceStatus is BLOCKED. */
+  unconfirmedIds?: string[]
+  target?: { savedRunId?: string } & Record<string, unknown>
+  reasonText?: string
+  planHash?: string
+  backtest?: Record<string, unknown>
+  updated?: string
+  /** Made by the in-run triage. */
+  runTriage?: boolean
+}
+
+export interface ListAuditChangeProposalsResponse {
+  proposals: ListedAuditChangeProposal[]
 }
 
 export interface AgentTicket {
