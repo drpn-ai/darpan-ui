@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 const files = ['../AuditFindingDetail.vue', '../AuditColumns.vue']
 
 function factsColumns(source: string): string[] {
-  return [...source.matchAll(/\.audit-facts\s*\{[^}]*?grid-template-columns:\s*([^;]+);/g)].map((m) => m[1].trim())
+  return [...source.matchAll(/\.audit-facts\s*\{[^}]*?grid-template-columns:\s*([^;]+);/g)].map((m) => (m[1] ?? "").trim())
 }
 
 describe('the amounts list keeps room for the value', () => {
