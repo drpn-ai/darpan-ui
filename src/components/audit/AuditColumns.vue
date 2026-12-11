@@ -1259,7 +1259,8 @@ function statementText(id: string): string {
 
 .audit-facts {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  /* DRP-245: a long label (R9's return total) wraps at 45% so its value always shows; max-content gave it the row. */
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
   margin: 0;
   font-size: var(--type-label-size);
@@ -1267,6 +1268,7 @@ function statementText(id: string): string {
 
 .audit-facts dt {
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .audit-facts dd {
