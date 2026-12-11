@@ -142,7 +142,13 @@ describe('InsightPage', () => {
     expect(getTenantQueryCatalog).toHaveBeenCalledTimes(1)
     const row = wrapper.find('[data-testid="script-read-input"]')
     expect(row.find('.query-read__name').text()).toBe('orders')
-    expect(row.find('[data-testid="script-read-sentence"]').text().replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS. Keeps id status')
+    expect(row.find('[data-testid="script-read-sentence"]').text().replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS. Keeps id status.')
+    // DRP-239: "Keeps" and the first kept field share one no-wrap run; field chips sit inline at the text's height.
+    const keep = row.find('.query-read__keep')
+    expect(keep.text().replace(/\s+/g, ' ')).toBe('Keeps id')
+    expect(keep.find('.query-read__part--field').exists()).toBe(true)
+    expect(row.findAll('.query-read__part--field').map((chip) => chip.classes())).toEqual([
+      expect.not.arrayContaining(['workflow-select-chip']), expect.not.arrayContaining(['workflow-select-chip'])])
     expect(text(wrapper, 'script-fact-schedule')).toContain('Daily at 7:00 AM')
     expect(text(wrapper, 'script-fact-sends-to')).toContain('2 addresses · #ops-daily')
     expect(text(wrapper, 'script-fact-last-run')).toMatch(/· sent$/)
@@ -221,7 +227,7 @@ describe('InsightPage', () => {
     await wrapper.find('[data-testid="query-data-save"]').trigger('click')
     expect(wrapper.find('[data-testid="query-data-popup"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="script-save"]').classes('app-icon-action--dirty')).toBe(true)
-    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS, orderDate in the last 7 days. Keeps id status qty')
+    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS, orderDate in the last 7 days. Keeps id status qty.')
 
     await wrapper.find('[data-testid="script-run"]').trigger('click')
     await flushPromises()
@@ -258,7 +264,7 @@ describe('InsightPage', () => {
   it('without the catalog the read shows ids and the popup says why', async () => {
     getTenantQueryCatalog.mockRejectedValue(new ApiCallError('Catalog unavailable.'))
     const wrapper = await mountPage()
-    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of DS_ORDERS. Keeps id status')
+    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of DS_ORDERS. Keeps id status.')
     await wrapper.findAll('[data-testid="script-read-part"]')[0]!.trigger('click')
     expect(text(wrapper, 'query-data-catalog-error')).toContain('Catalog unavailable.')
   })
@@ -406,7 +412,7 @@ describe('InsightPage', () => {
     const json = wrapper.find('[data-testid="script-read"]')
     expect((json.element as HTMLTextAreaElement).value).toBe(READ)
     await json.setValue(READ.replace('"status"', '"qty"'))
-    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS. Keeps id qty')
+    expect(text(wrapper, 'script-read-sentence').replace(/\s+/g, ' ')).toBe('Records of HotWax DS_ORDERS. Keeps id qty.')
     expect(wrapper.find('[data-testid="script-save"]').classes('app-icon-action--dirty')).toBe(true)
     await toggle.trigger('click')
     expect(wrapper.find('[data-testid="script-read"]').exists()).toBe(false)

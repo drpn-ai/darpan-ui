@@ -32,6 +32,8 @@ export type ReadPartRole = 'text' | 'kind' | 'source' | 'where' | 'window' | 'fi
 export interface ReadPart {
   role: ReadPartRole
   text: string
+  /** Words drawn before this part that never part from it at a line end ("Keeps " before the first kept field). */
+  lead?: string
 }
 
 export const MAX_INPUTS = 10
@@ -203,25 +205,33 @@ export function valueFrom(text: string, op: string): unknown {
   return text.trim()
 }
 
-function conditionWords(condition: ReadCondition): string {
-  const field = String(condition.field ?? '')
+/** A finding's statement reads as "statement", whichever name the input gives it (DRP-239). */
+const FINDING_FIELD_WORDS: Record<string, string> = { statementCode: 'statement' }
+
+function conditionWords(condition: ReadCondition, source: unknown): string {
+  const raw = String(condition.field ?? '')
+  const field = source === 'auditFindings' ? FINDING_FIELD_WORDS[raw] ?? raw : raw
   if (NO_VALUE_OPS.has(condition.op)) return `${field} ${opWords(condition.op)}`
   if (condition.op === 'between' && Array.isArray(condition.value)) {
     return `${field} is between ${valueText(condition.value[0])} and ${valueText(condition.value[1])}`
   }
-  return `${field} ${opWords(condition.op)} ${valueText(condition.value)}`
+  // Statement codes read in number order (R1, R2, R10), not the order they were picked in.
+  const value = field === 'statement' && source === 'auditFindings' && Array.isArray(condition.value)
+    ? [...condition.value].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
+    : condition.value
+  return `${field} ${opWords(condition.op)} ${valueText(value)}`
 }
 
-function whereWords(where: Record<string, unknown>, nested = false): string {
+function whereWords(where: Record<string, unknown>, source: unknown, nested = false): string {
   if (Array.isArray(where.and)) {
-    const text = where.and.filter(isMap).map((item) => whereWords(item, true)).join(' and ')
+    const text = where.and.filter(isMap).map((item) => whereWords(item, source, true)).join(' and ')
     return nested ? `(${text})` : text
   }
   if (Array.isArray(where.or)) {
-    const text = where.or.filter(isMap).map((item) => whereWords(item, true)).join(' or ')
+    const text = where.or.filter(isMap).map((item) => whereWords(item, source, true)).join(' or ')
     return `(${text})`
   }
-  return conditionWords(where as ReadCondition)
+  return conditionWords(where as ReadCondition, source)
 }
 
 // ---- what the popup cannot change
@@ -247,7 +257,7 @@ function daysWords(days: number): string {
 }
 
 /** The input as a sentence: "Open findings of Month-close audit, where statement is R5, first found in the last 30 days.
- *  Keeps recordKey headline". */
+ *  Keeps recordKey headline." "Keeps " rides on the first kept field as its lead, so the two share a line. */
 export function describeInput(input: ReadInput, catalog: QueryCatalog | null): ReadPart[] {
   const parts: ReadPart[] = []
   const text = (value: string) => parts.push({ role: 'text', text: value })
@@ -262,7 +272,7 @@ export function describeInput(input: ReadInput, catalog: QueryCatalog | null): R
 
   if (isMap(input.where)) {
     text(', where ')
-    parts.push({ role: 'where', text: whereWords(input.where) })
+    parts.push({ role: 'where', text: whereWords(input.where, source) })
   }
 
   const days = windowDays(input)
@@ -291,12 +301,13 @@ export function describeInput(input: ReadInput, catalog: QueryCatalog | null): R
 
   const fields = inputFields(input)
   if (fields.length) {
-    text('. Keeps ')
+    text('. ')
     fields.forEach((field, index) => {
       if (index) text(' ')
-      parts.push({ role: 'field', text: field })
+      parts.push(index ? { role: 'field', text: field } : { role: 'field', text: field, lead: 'Keeps ' })
     })
   }
+  text('.')
   return parts
 }
 

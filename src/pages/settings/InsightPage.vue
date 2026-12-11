@@ -110,18 +110,23 @@
             <span class="workflow-select-chip query-read__name">{{ row.name || '—' }}</span>
             <p class="query-read__sentence" data-testid="script-read-sentence">
               <template v-for="(part, partIndex) in row.parts" :key="partIndex">
-                <span v-if="part.role === 'text' || !row.editable">{{ part.text }}</span>
-                <button
-                  v-else
-                  type="button"
-                  class="query-read__part"
-                  :class="{ 'workflow-select-chip query-read__part--field': part.role === 'field' }"
-                  data-testid="script-read-part"
-                  :disabled="busy"
-                  @click="openData(index)"
-                >
-                  {{ part.text }}
-                </button>
+                <span v-if="part.role === 'text'">{{ part.text }}</span>
+                <!-- DRP-239: a part's lead ("Keeps ") and the part never part at a line end. -->
+                <span v-else :class="{ 'query-read__keep': part.lead }">
+                  <span v-if="part.lead">{{ part.lead }}</span>
+                  <span v-if="!row.editable">{{ part.text }}</span>
+                  <button
+                    v-else
+                    type="button"
+                    class="query-read__part"
+                    :class="{ 'query-read__part--field': part.role === 'field' }"
+                    data-testid="script-read-part"
+                    :disabled="busy"
+                    @click="openData(index)"
+                  >
+                    {{ part.text }}
+                  </button>
+                </span>
               </template>
               <span v-if="row.limits.length" class="query-read__limits" data-testid="script-read-limits">
                 Change it in the JSON: it has {{ row.limits.join(', ') }}.
@@ -1159,12 +1164,20 @@ onMounted(() => {
   cursor: default;
 }
 
+/* A kept field: a small chip at the text's height that wraps like a word (DRP-239). */
 .query-read__part--field {
   padding: 0 var(--space-1-5);
   border: 1px solid color-mix(in oklab, var(--text) 14%, transparent);
   border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: var(--type-meta-size);
   text-decoration: none;
-  line-height: 1.6;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.query-read__keep {
+  white-space: nowrap;
 }
 
 .query-read__limits {

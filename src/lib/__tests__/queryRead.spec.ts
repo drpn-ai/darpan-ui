@@ -25,8 +25,8 @@ const findings = {
   window: { field: 'firstFoundDate', lastDays: 30 },
 }
 
-function words(parts: { text: string }[]): string {
-  return parts.map((part) => part.text).join('')
+function words(parts: { text: string; lead?: string }[]): string {
+  return parts.map((part) => `${part.lead ?? ''}${part.text}`).join('')
 }
 
 describe('queryRead', () => {
@@ -56,25 +56,38 @@ describe('queryRead', () => {
 
   it('tells an input by name from the catalog', () => {
     const parts = describeInput(findings, catalog)
-    expect(words(parts)).toBe('Open findings of Month-close audit, where statement is R5 and state is open, first found in the last 30 days. Keeps recordKey headline')
+    expect(words(parts)).toBe('Open findings of Month-close audit, where statement is R5 and state is open, first found in the last 30 days. Keeps recordKey headline.')
     expect(parts.filter((part) => part.role === 'field').map((part) => part.text)).toEqual(['recordKey', 'headline'])
-    expect(parts.map((part) => part.role)).toEqual(['kind', 'text', 'source', 'text', 'where', 'text', 'window', 'text', 'field', 'text', 'field'])
+    expect(parts.map((part) => part.role)).toEqual(['kind', 'text', 'source', 'text', 'where', 'text', 'window', 'text', 'field', 'text', 'field', 'text'])
+    // "Keeps" rides on the first kept field, so the two never part at a line end (DRP-239).
+    expect(parts.filter((part) => part.role === 'field').map((part) => part.lead)).toEqual(['Keeps ', undefined])
+  })
+
+  it('reads a findings statement as "statement", its codes in number order (DRP-239)', () => {
+    const input = { ...findings, fields: ['findingId'], window: undefined,
+      where: { field: 'statementCode', op: 'in', value: ['R2', 'R11', 'R1', 'R4', 'R8', 'R10', 'R6', 'R7'] } }
+    expect(words(describeInput(input, catalog)))
+      .toBe('Open findings of Month-close audit, where statement is one of R1, R2, R4, R6, R7, R8, R10, R11. Keeps findingId.')
+    // A dataset field of that name is the dataset\'s own: left as it is.
+    expect(words(describeInput({ name: 'd', source: 'dataset', datasetId: 'DS_X', fields: ['a'],
+      where: { field: 'statementCode', op: 'in', value: ['B', 'A'] } }, null)))
+      .toBe('Records of DS_X, where statementCode is one of B, A. Keeps a.')
   })
 
   it('falls back to ids without the catalog', () => {
     expect(words(describeInput(findings, null))).toContain('Open findings of 100510,')
     expect(words(describeInput({ name: 'd', source: 'runResult', savedRunId: 'RS_1', fields: ['key'] }, null)))
-      .toBe('The latest result of RS_1. Keeps key')
+      .toBe('The latest result of RS_1. Keeps key.')
     expect(words(describeInput({ name: 'd', source: 'dataset', datasetId: 'DS_X', fields: ['a'], window: { field: 'shipDate', lastDays: 1 } }, catalog)))
-      .toBe('Records of DS_X, shipDate in the last 1 day. Keeps a')
+      .toBe('Records of DS_X, shipDate in the last 1 day. Keeps a.')
   })
 
   it("names a dataset by its system, and its window by the dataset's window field", () => {
     const input = { name: 'orders', source: 'dataset', datasetId: 'DS_ORDERS', fields: ['orderId'], window: { field: 'x', lastDays: 7 },
       where: { field: 'status', op: 'in', value: ['A', 'B'] } }
-    expect(words(describeInput(input, catalog))).toBe('Records of HotWax DS_ORDERS, where status is one of A, B, orderDate in the last 7 days. Keeps orderId')
+    expect(words(describeInput(input, catalog))).toBe('Records of HotWax DS_ORDERS, where status is one of A, B, orderDate in the last 7 days. Keeps orderId.')
     expect(words(describeInput({ ...findings, includeClosed: true, where: undefined, window: undefined }, catalog)))
-      .toBe('All findings of Month-close audit. Keeps recordKey headline')
+      .toBe('All findings of Month-close audit. Keeps recordKey headline.')
   })
 
   it('flags what the popup cannot change', () => {
@@ -85,7 +98,7 @@ describe('queryRead', () => {
       measures: [{ fn: 'count', as: 'n' }], orderBy: ['-n'] })).toEqual(['it reads entity', 'groups', 'measures', 'an order'])
     const grouped = describeInput({ name: 'x', source: 'dataset', datasetId: 'DS_ORDERS', groupBy: ['status'],
       measures: [{ fn: 'count', as: 'n' }], orderBy: ['-n'], where: { or: [{ field: 'a', op: 'is-null' }, { field: 'b', op: 'between', value: [1, 5] }] } }, catalog)
-    expect(words(grouped)).toBe('Records of HotWax DS_ORDERS, where (a is empty or b is between 1 and 5), by status, count as n, ordered by n descending')
+    expect(words(grouped)).toBe('Records of HotWax DS_ORDERS, where (a is empty or b is between 1 and 5), by status, count as n, ordered by n descending.')
   })
 
   it('reads a where as a flat list of conditions and writes one back', () => {
